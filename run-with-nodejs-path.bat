@@ -1,0 +1,6 @@
+@echo off
+echo Ajout du chemin Node.js au PATH...
+set PATH=C:\Users\adamb\nodejs;%PATH%
+echo Démarrage du serveur PromptWatch FR...
+cd /d %~dp0
+C:\Users\adamb\nodejs\node.exe src/server.js

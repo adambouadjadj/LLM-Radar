@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PromptWatch FR - Dashboard</title>
+  <!-- Bootstrap (pour la compatibilité avec le reste du site) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  
+  <!-- CSS personnalisé existant -->
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../css/custom-theme.css">
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#10B981',
+            'primary-text': '#333333',
+            'chart-blue': '#3B82F6',
+            'chart-green': '#10B981',
+            'chart-purple': '#8B5CF6',
+            'chart-orange': '#F59E0B',
+            'chart-red': '#EF4444',
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Chart.js pour les graphiques -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <!-- En-tête commun -->
+  <header class="navbar navbar-expand-lg navbar-light bg-light border-bottom">
+    <div class="container">
+      <a class="navbar-brand" href="/">PromptWatch FR</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item">
+            <a class="nav-link" href="/">Accueil</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link active" href="/dashboard">Dashboard</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenu principal avec barre latérale -->
+  <div class="flex flex-col md:flex-row min-h-screen bg-gray-100">
+    <!-- Barre latérale -->
+    <aside class="w-full md:w-64 bg-white p-6 shadow-lg md:min-h-screen">
+      <div class="mb-8">
+        <!-- Section de sélection de projet (simulée) -->
+        <div class="p-3 rounded-lg border border-gray-200 bg-gray-50">
+          <h3 class="text-sm font-semibold text-gray-700">AB Croisière</h3>
+          <p class="text-xs text-gray-500 truncate">https://www.abcroisiere.co...</p>
+        </div>
+      </div>
+
+      <nav>
+        <ul>
+          <li class="mb-1">
+            <a href="#" class="flex items-center px-3 py-2 text-gray-700 hover:bg-gray-200 rounded-md font-medium bg-gray-200">
+              <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10v11h6M9 5v16h6V5M15 10v11h6M4 7h16"></path></svg>
+              Dashboard
+            </a>
+          </li>
+          <li class="mb-1">
+            <a href="#" class="flex items-center px-3 py-2 text-gray-700 hover:bg-gray-200 rounded-md">
+              <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v11.494m0 0a8.485 8.485 0 0011.522 0M12 17.747a8.485 8.485 0 01-11.522 0M12 17.747L12 6.253z"></path></svg>
+              Brand book
+            </a>
+          </li>
+          <li class="mb-1">
+            <a href="#" class="flex items-center px-3 py-2 text-gray-700 hover:bg-gray-200 rounded-md">
+              <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+              Competitors
+            </a>
+          </li>
+          <li class="mb-4">
+            <a href="#" class="flex items-center px-3 py-2 text-gray-700 hover:bg-gray-200 rounded-md">
+              <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+              Personas
+            </a>
+          </li>
+
+          <li class="mb-2">
+            <h4 class="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Monitoring</h4>
+          </li>
+          <li class="mb-1">
+            <a href="#" class="flex items-center px-3 py-2 text-gray-700 hover:bg-gray-200 rounded-md">
+              <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+              Monitors
+            </a>
+          </li>
+          <!-- Ajoutez d'autres liens de monitoring ici -->
+
+          <li class="mb-2 mt-4">
+            <h4 class="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Analytics</h4>
+          </li>
+          <li class="mb-1">
+            <a href="#" class="flex items-center px-3 py-2 text-gray-700 hover:bg-gray-200 rounded-md">
+               <svg class="w-5 h-5 mr-2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+              Analytics
+            </a>
+          </li>
+          <!-- Ajoutez d'autres liens d'analytics ici -->
+        </ul>
+      </nav>
+    </aside>
+
+    <!-- Zone de contenu principale -->
+    <main class="flex-1 p-6 md:p-10">
+      <div class="max-w-7xl mx-auto"> <!-- Ajout d'un conteneur pour limiter la largeur du contenu -->
+    <div class="row">
+      <div class="col-12">
+        <h1 class="mb-4">Dashboard</h1>
+        
+        <!-- Zone pour les composants shadcn/ui -->
+        <div id="dashboard-app">
+                    <!-- Ligne 1: KPIs -->
+          <div id="kpi-section" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- KPIs injectés par JS: Analyse en cours, Prompt en cours, Réponses totales, Mention de marque organique (valeur) -->
+          </div>
+
+          <!-- Ligne 2: Utilisation Modèle, Top Domaines, Mentions Marques (liste) -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Utilisation du modèle (graphique donut) -->
+            <div id="model-usage-donut-section" class="p-6 bg-white rounded-lg shadow">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Utilisation du modèle</h2>
+                <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">Last 30 days</span>
+              </div>
+              <div class="flex flex-col items-center justify-center h-56">
+                <div class="relative w-44 h-44">
+                  <canvas id="model-usage-chart"></canvas>
+                  <div class="absolute inset-0 flex items-center justify-center flex-col">
+                    <span id="model-usage-value" class="text-4xl font-bold text-gray-800">8</span>
+                    <span class="text-xs text-gray-500">réponses</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Top domaines cités -->
+            <div id="top-cited-domains-section" class="p-6 bg-white rounded-lg shadow">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Top domaines cités</h2>
+                <div class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">Monitoring in progress...</div>
+              </div>
+              <div class="overflow-y-auto max-h-56 pr-1">
+                <ul id="top-cited-domains-list" class="space-y-2.5">
+                  <li class="text-gray-400 text-center py-4">Chargement...</li>
+                </ul>
+              </div>
+            </div>
+            
+            <!-- Mention de marque organique -->
+            <div id="organic-brand-mentions-list-section" class="p-6 bg-white rounded-lg shadow">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Mention de marque organique</h2>
+                <div class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">Competitor mentions in organic responses</div>
+              </div>
+              <div class="overflow-y-auto max-h-56 pr-1">
+                <ul id="organic-brand-mentions-detailed-list" class="space-y-1.5">
+                  <li class="text-gray-400 text-center py-4">Chargement...</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ligne 3: Compteur de réponses/modèles -->
+          <div id="response-count-by-model-section" class="p-6 bg-white rounded-lg shadow mb-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-semibold text-gray-800">Compteur de réponses/modèles</h2>
+              <div class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">The number of responses generated by each model over time</div>
+            </div>
+            <div class="h-72">
+              <canvas id="response-count-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+      </div> <!-- Fin du conteneur max-w-7xl -->
+    </main> <!-- Fin de la zone de contenu principale -->
+  </div> <!-- Fin du flex container pour sidebar/main -->
+
+  <!-- Pied de page -->
+  <footer class="bg-light py-4 mt-5 border-top">
+    <div class="container text-center">
+      <p>© 2025 PromptWatch FR - Tous droits réservés</p>
+    </div>
+  </footer>
+
+  <!-- Scripts Bootstrap -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  
+  <!-- Script principal du dashboard -->
+  <script src="./js/dashboard.js" type="module"></script>
+</body>
+</html>

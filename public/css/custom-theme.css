@@ -1,0 +1,173 @@
+/* Custom Theme CSS pour PromptWatch FR */
+
+/* ===== PALETTE DE COULEURS ===== */
+:root {
+  --primary: #10B981;      /* Vert émeraude - couleur principale */
+  --primary-dark: #059669; /* Vert émeraude foncé - hover */
+  --primary-light: #D1FAE5; /* Vert émeraude très clair - fond */
+  --primary-text: #065F46; /* Vert émeraude très foncé - texte */
+  
+  --secondary: #0d6efd;    /* Bleu - couleur secondaire */
+  --secondary-light: #cfe2ff; /* Bleu clair - fond */
+  
+  --danger: #dc3545;       /* Rouge - erreurs */
+  --danger-light: #f8d7da; /* Rouge clair - fond */
+  
+  --success: #198754;      /* Vert - succès */
+  
+  --gray-light: #f8f9fa;   /* Gris clair - fond */
+  --gray-medium: #e9ecef;  /* Gris moyen - bordures */
+  --gray-dark: #6c757d;    /* Gris foncé - texte secondaire */
+}
+
+/* ===== STYLES GÉNÉRAUX ===== */
+body {
+  background-color: var(--gray-light);
+}
+
+/* ===== BOUTONS ===== */
+.btn-primary, 
+.btn-success, 
+.btn-info {
+  background-color: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: white !important;
+}
+
+.btn-primary:hover, 
+.btn-success:hover,
+.btn-info:hover {
+  background-color: var(--primary-dark) !important;
+  border-color: var(--primary-dark) !important;
+}
+
+/* Bouton copié */
+.copy-btn.copied {
+  background-color: var(--success) !important;
+  color: white !important;
+  border-color: var(--success) !important;
+}
+
+/* ===== FORMULAIRES ===== */
+.form-control:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 0.25rem rgba(16, 185, 129, 0.25) !important;
+}
+
+/* ===== STEPPER ===== */
+/* Cercles d'étape */
+.step-circle {
+  background-color: var(--gray-medium);
+  color: var(--gray-dark);
+  border-color: var(--gray-medium);
+}
+
+.step.active .step-circle {
+  background-color: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+.step.completed .step-circle {
+  background-color: var(--success);
+  color: white;
+  border-color: var(--success);
+}
+
+/* Lignes du stepper */
+.step-line {
+  background-color: var(--gray-medium);
+}
+
+.step.active + .step-line,
+.step.completed + .step-line {
+  background-color: var(--primary);
+}
+
+/* Labels du stepper */
+.step-label {
+  color: var(--gray-dark);
+}
+
+.step.active .step-label {
+  color: var(--primary);
+  font-weight: bold;
+}
+
+.step.completed .step-label {
+  color: var(--success);
+}
+
+/* Titre des étapes */
+.step-title {
+  color: var(--primary);
+}
+
+/* Compatibilité avec l'ancien markup si nécessaire */
+.stepper-item.active .step-counter {
+  background-color: var(--primary) !important;
+  border-color: var(--primary) !important;
+}
+
+/* ===== NAVIGATION ET TABS ===== */
+/* Progress bar */
+.progress-bar {
+  background-color: var(--primary) !important;
+}
+
+/* Tabs styling */
+.nav-tabs .nav-link.active {
+  color: var(--primary) !important;
+  border-bottom-color: var(--primary) !important;
+}
+
+.nav-tabs .nav-link:hover {
+  border-bottom-color: var(--primary-dark) !important;
+}
+
+/* ===== CARDS ET CONTENEURS ===== */
+/* Cards styling */
+.card-header {
+  border-bottom: 2px solid var(--primary) !important;
+}
+
+/* Contenus modaux */
+.raw-response-content,
+.response-metadata {
+  background-color: var(--gray-light);
+}
+
+/* ===== ALERTES ===== */
+.alert-success {
+  background-color: var(--primary-light) !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-text) !important;
+}
+
+/* ===== TABLEAUX ===== */
+/* Hover sur les lignes */
+.table-hover tbody tr:hover {
+  background-color: rgba(16, 185, 129, 0.1) !important;
+}
+
+/* Style pour les tableaux de résultats */
+.table-success {
+  background-color: var(--secondary-light) !important; /* Bleu clair */
+}
+
+.table-danger {
+  background-color: var(--danger-light) !important; /* Rouge clair */
+}
+
+/* ===== BADGES ET INDICATEURS ===== */
+/* Badge "visible" */
+.badge-visible {
+  background-color: var(--secondary) !important;
+  color: white !important;
+}
+
+/* Badge "non visible" */
+.badge-not-visible {
+  background-color: var(--danger) !important;
+  color: white !important;
+}

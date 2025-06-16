@@ -1,0 +1,160 @@
+/* Styles pour PromptWatch FR - Structure et Layout */
+
+/* ===== STRUCTURE DE BASE ===== */
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+header {
+  padding: 2rem 0;
+  border-bottom: 1px solid #e9ecef;
+  margin-bottom: 2rem;
+}
+
+/* ===== COMPOSANTS ===== */
+/* Cards */
+.card {
+  border-radius: 10px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  margin-bottom: 2rem;
+}
+
+.card-header {
+  border-radius: 10px 10px 0 0 !important;
+}
+
+/* Formulaires */
+.form-control:focus {
+  /* Les couleurs seront définies dans custom-theme.css */
+  box-shadow: 0 0 0 0.25rem rgba(0, 0, 0, 0.1);
+}
+
+/* Éléments de chargement */
+#loading {
+  padding: 2rem;
+}
+
+/* Éléments de liste */
+.feature-item {
+  margin-bottom: 0.5rem;
+}
+
+/* Alertes */
+.alert {
+  border-radius: 10px;
+}
+
+/* ===== NAVIGATION ET ESPACEMENT ===== */
+/* Ajouter de l'espace en bas des boutons de navigation */
+.step-navigation {
+  margin-bottom: 3rem;
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid #e9ecef;
+}
+
+/* ===== ANIMATIONS ===== */
+/* Animation de highlight pour les résultats d'analyse */
+.highlight-animation {
+  animation: highlight-pulse 2s ease-in-out;
+}
+
+@keyframes highlight-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.4); }
+  70% { box-shadow: 0 0 0 10px rgba(255, 193, 7, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+}
+
+/* Animation pour le chargement */
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+.spinner-border {
+  animation: spinner-border 1.5s linear infinite, pulse 2s infinite;
+}
+
+/* ===== MODALS ET CONTENUS ===== */
+/* Styles pour le modal de réponse brute */
+.raw-response-content {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  max-height: 500px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 0.9rem;
+  padding: 1rem;
+  border-radius: 0.25rem;
+}
+
+.response-metadata {
+  padding: 0.75rem;
+  border-radius: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.copy-btn {
+  transition: all 0.2s;
+}
+
+/* ===== STEPPER HORIZONTAL ===== */
+.stepper-container {
+  padding: 20px 0;
+}
+
+.stepper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto;
+  max-width: 800px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.step-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  margin-bottom: 8px;
+  border: 2px solid;
+  transition: all 0.3s ease;
+}
+
+.step.completed .step-circle::after {
+  content: '\2713'; /* Unicode checkmark */
+  font-weight: bold;
+}
+
+.step-line {
+  flex-grow: 1;
+  height: 3px;
+  margin: 0 10px;
+  position: relative;
+  top: -20px;
+  z-index: 0;
+  max-width: 100px;
+}
+
+.step-label {
+  font-size: 0.85rem;
+  text-align: center;
+  font-weight: 500;
+}
+
+/* Styles pour les étapes */
+.step-content {
+  transition: all 0.3s ease;
+}

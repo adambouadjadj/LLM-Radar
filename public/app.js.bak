@@ -1,0 +1,1374 @@
+// Script principal pour PromptWatch FR
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Éléments DOM
+  const urlForm = document.getElementById('url-form');
+  const websiteUrlInput = document.getElementById('website-url');
+  const analyzeBtn = document.getElementById('analyze-btn');
+  const loadingIndicator = document.getElementById('loading');
+  const errorMessage = document.getElementById('error-message');
+  const saveBtn = document.getElementById('save-btn');
+  const runAnalysisBtn = document.getElementById('run-analysis-btn');
+  const infoPromptsContainer = document.getElementById('info-prompts-container');
+  const transacPromptsContainer = document.getElementById('transac-prompts-container');
+  const copyPromptsBtn = document.getElementById('copy-prompts-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  
+  // Éléments du stepper
+  const steps = document.querySelectorAll('.step');
+  const stepContents = document.querySelectorAll('.step-content');
+  const nextButtons = document.querySelectorAll('.next-step');
+  const prevButtons = document.querySelectorAll('.prev-step');
+  const navStep1 = document.getElementById('nav-step-1');
+  
+  // Éléments de la section d'analyse LLM
+  const analysisLoading = document.getElementById('analysis-loading');
+  const analysisError = document.getElementById('analysis-error');
+  const analysisResultsDiv = document.getElementById('analysis-results');
+  const analysisSummary = document.getElementById('analysis-summary');
+  const analysisResultsTable = document.getElementById('analysis-results-table');
+  const analysisResultsSection = document.getElementById('analysisResultsSection');
+  
+  // Fonction pour naviguer entre les étapes
+  function goToStep(stepNumber) {
+    // Masquer toutes les étapes
+    stepContents.forEach(content => content.classList.add('d-none'));
+    
+    // Afficher l'étape demandée
+    document.getElementById(`step-${stepNumber}`).classList.remove('d-none');
+    
+    // Mettre à jour le stepper
+    steps.forEach((step, index) => {
+      if (index + 1 < stepNumber) {
+        // Étapes précédentes (complétées)
+        step.classList.remove('active');
+        step.classList.add('completed');
+      } else if (index + 1 === stepNumber) {
+        // Étape actuelle
+        step.classList.add('active');
+        step.classList.remove('completed');
+      } else {
+        // Étapes suivantes (non complétées)
+        step.classList.remove('active');
+        step.classList.remove('completed');
+      }
+    });
+    
+    // Si on passe à l'étape 3 et qu'il y a un message de succès en attente, l'afficher
+    if (stepNumber === 3 && window.pendingSuccessMessage) {
+      const successMessage = document.createElement('div');
+      successMessage.className = 'alert alert-success alert-dismissible fade show mt-3';
+      successMessage.innerHTML = `
+        ${window.pendingSuccessMessage.text}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      `;
+      document.querySelector('#step-3 .card-body').prepend(successMessage);
+      
+      // Supprimer automatiquement le message après 5 secondes
+      setTimeout(() => {
+        successMessage.classList.remove('show');
+        setTimeout(() => successMessage.remove(), 500);
+      }, 5000);
+      
+      // Réinitialiser le message en attente
+      window.pendingSuccessMessage = null;
+    }
+    
+    // Sauvegarder l'étape actuelle dans localStorage
+    localStorage.setItem('currentStep', stepNumber);
+  }
+  
+  // Événements pour les boutons suivant/précédent
+  nextButtons.forEach(button => {
+    button.addEventListener('click', async () => {
+      const nextStep = parseInt(button.dataset.next);
+      
+      // Si on est à l'étape 2 et qu'on passe à l'étape 3, générer les prompts d'abord
+      if (button.closest('#nav-step-2') && nextStep === 3) {
+        // Générer les prompts avant de passer à l'étape suivante
+        const success = await generatePrompts();
+        if (success) {
+          goToStep(nextStep);
+        }
+      } else {
+        // Comportement normal pour les autres étapes
+        goToStep(nextStep);
+      }
+    });
+  });
+  
+  prevButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      const prevStep = parseInt(button.dataset.prev);
+      goToStep(prevStep);
+    });
+  });
+  
+  // Fonction pour réinitialiser l'application
+  restartBtn.addEventListener('click', () => {
+    if (confirm('Voulez-vous vraiment recommencer l\'analyse ? Toutes les données non sauvegardées seront perdues.')) {
+      // Réinitialiser les formulaires et les conteneurs
+      urlForm.reset();
+      document.getElementById('edit-form').reset();
+      infoPromptsContainer.innerHTML = '';
+      transacPromptsContainer.innerHTML = '';
+      featuresContainer.innerHTML = '';
+      analysisResultsTable.innerHTML = '';
+      
+      // Masquer les messages d'erreur et les résultats
+      errorMessage.classList.add('d-none');
+      analysisError.classList.add('d-none');
+      analysisResultsDiv.classList.add('d-none');
+      
+      // Réinitialiser les variables globales
+      currentProjectId = null;
+      analysisResult = null;
+      generatedPrompts = null;
+      
+      // Nettoyer le localStorage
+      localStorage.removeItem('currentProjectId');
+      localStorage.removeItem('currentStep');
+      
+      // Retourner à l'étape 1
+      goToStep(1);
+      
+      // Afficher un message de confirmation
+      alert('L\'analyse a été réinitialisée avec succès.');
+    }
+  });
+  
+  // Champs du formulaire de résultats
+  const descriptionCourte = document.getElementById('description-courte');
+  const descriptionLongue = document.getElementById('description-longue');
+  const featuresContainer = document.getElementById('features-container');
+  const personaNom = document.getElementById('persona-nom');
+  const personaAge = document.getElementById('persona-age');
+  const personaProfil = document.getElementById('persona-profil');
+  const personaObjectifs = document.getElementById('persona-objectifs');
+  
+  // État global
+  let analysisResult = null;
+  let currentProjectId = null;
+  let generatedPrompts = null;
+  let analysisResults = null;
+  
+  // Initialiser le stepper au chargement de la page
+  initStepper();
+  
+  // Soumission du formulaire d'URL
+  urlForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const websiteUrl = websiteUrlInput.value.trim();
+    if (!websiteUrl) {
+      showError('Veuillez entrer une URL valide');
+      return;
+    }
+    
+    try {
+      showLoading();
+      hideError();
+      
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ url: websiteUrl })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Erreur lors de l\'analyse');
+      }
+      
+      const data = await response.json();
+      console.log('Données reçues:', data);
+      
+      // Mise à jour de l'état global
+      currentProjectId = data.project_id;
+      analysisResult = data;
+      
+      // Sauvegarde de l'ID du projet dans localStorage
+      localStorage.setItem('currentProjectId', currentProjectId);
+      
+      // Affichage des résultats
+      populateResultsForm(data);
+      
+      // Passer à l'étape 2
+      goToStep(2);
+    } catch (error) {
+      console.error('Erreur lors de l\'analyse:', error);
+      showError(error.message || 'Une erreur est survenue lors de l\'analyse');
+    } finally {
+      hideLoading();
+    }
+  });
+  
+  // Remplissage du formulaire avec les résultats
+  function populateResultsForm(data) {
+    // Descriptions
+    descriptionCourte.value = data.description_courte || '';
+    descriptionLongue.value = data.description_longue || '';
+    
+    // Features
+    featuresContainer.innerHTML = '';
+    if (data.features && Array.isArray(data.features)) {
+      data.features.forEach((feature, index) => {
+        const featureDiv = document.createElement('div');
+        featureDiv.className = 'feature-item input-group mb-2';
+        featureDiv.innerHTML = `
+          <span class="input-group-text">${index + 1}</span>
+          <input type="text" class="form-control feature-input" value="${feature}" data-index="${index}">
+        `;
+        featuresContainer.appendChild(featureDiv);
+      });
+    }
+    
+    // Persona
+    if (data.persona) {
+      personaNom.value = data.persona.nom || '';
+      personaAge.value = data.persona.age || '';
+      personaProfil.value = data.persona.profil || '';
+      personaObjectifs.value = data.persona.objectifs || '';
+    }
+  }
+  
+  // Sauvegarde des modifications
+  saveBtn.addEventListener('click', async () => {
+    // Vérification de l'ID du projet
+    if (!currentProjectId) {
+      alert('Erreur: Aucun projet n\'est actuellement chargé.');
+      return;
+    }
+    
+    // Récupération des valeurs modifiées
+    const updatedData = {
+      description_courte: descriptionCourte.value,
+      description_longue: descriptionLongue.value,
+      features: Array.from(document.querySelectorAll('.feature-input')).map(input => input.value),
+      persona: {
+        nom: personaNom.value,
+        age: personaAge.value,
+        profil: personaProfil.value,
+        objectifs: personaObjectifs.value
+      }
+    };
+    
+    // Mise à jour de l'état global
+    analysisResult = updatedData;
+    
+    try {
+      // Envoi des données mises à jour au serveur
+      const response = await fetch('/api/projects/' + currentProjectId, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ...updatedData,
+          project_id: currentProjectId
+        })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Erreur lors de la sauvegarde');
+      }
+      
+      // Affichage d'une confirmation sous forme de toast
+      const successToast = document.createElement('div');
+      successToast.className = 'alert alert-success alert-dismissible fade show mt-3';
+      successToast.innerHTML = `
+        <strong>Succès !</strong> Modifications enregistrées avec succès.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      `;
+      
+      // Insérer le message après le bouton de sauvegarde
+      saveBtn.parentNode.insertBefore(successToast, saveBtn.nextSibling);
+      
+      // Supprimer automatiquement le message après 4 secondes
+      setTimeout(() => {
+        successToast.classList.remove('show');
+        setTimeout(() => successToast.remove(), 500);
+      }, 4000);
+      
+      console.log('Données mises à jour pour le projet', currentProjectId);
+    } catch (error) {
+      console.error('Erreur lors de la sauvegarde:', error);
+      
+      // Affichage d'une erreur sous forme de notification
+      const errorToast = document.createElement('div');
+      errorToast.className = 'alert alert-danger alert-dismissible fade show mt-3';
+      errorToast.innerHTML = `
+        <strong>Erreur !</strong> Impossible d'enregistrer les modifications: ${error.message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      `;
+      
+      // Insérer le message après le bouton de sauvegarde
+      saveBtn.parentNode.insertBefore(errorToast, saveBtn.nextSibling);
+      
+      // Supprimer automatiquement le message après 6 secondes
+      setTimeout(() => {
+        errorToast.classList.remove('show');
+        setTimeout(() => errorToast.remove(), 500);
+      }, 6000);
+    }
+  });
+  
+  // Fonction pour générer les prompts
+  async function generatePrompts() {
+    // Vérification de l'ID du projet
+    if (!currentProjectId) {
+      // Afficher un message d'erreur sous le bouton au lieu d'une alerte
+      const errorDiv = document.createElement('div');
+      errorDiv.className = 'alert alert-danger mt-3';
+      errorDiv.innerHTML = `<strong>Erreur :</strong> Aucun projet n'est actuellement chargé.`;
+      
+      const navContainer = document.getElementById('nav-step-2');
+      navContainer.parentNode.insertBefore(errorDiv, navContainer.nextSibling);
+      
+      setTimeout(() => {
+        errorDiv.classList.add('fade');
+        setTimeout(() => errorDiv.remove(), 500);
+      }, 5000);
+      
+      return false;
+    }
+    
+    try {
+      console.log('Début de la génération des prompts pour le projet ID:', currentProjectId);
+      
+      // Supprimer tout message d'erreur précédent
+      const previousError = document.querySelector('#nav-step-2 + .alert-danger');
+      if (previousError) previousError.remove();
+      
+      // Créer et afficher un indicateur de chargement plus visible
+      const step2Content = document.getElementById('step-2');
+      const loadingOverlay = document.createElement('div');
+      loadingOverlay.className = 'position-absolute top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center bg-white bg-opacity-75';
+      loadingOverlay.style.zIndex = '1000';
+      loadingOverlay.innerHTML = `
+        <div class="text-center">
+          <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
+            <span class="visually-hidden">Chargement...</span>
+          </div>
+          <p class="mt-3 fw-bold">Génération des prompts en cours...</p>
+          <p class="text-muted small">Cette opération peut prendre quelques instants</p>
+        </div>
+      `;
+      step2Content.style.position = 'relative';
+      step2Content.appendChild(loadingOverlay);
+      
+      // Désactiver le bouton suivant
+      const nextButton = document.querySelector('#nav-step-2 .next-step');
+      const originalButtonText = nextButton.innerHTML;
+      nextButton.disabled = true;
+      nextButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Génération...';
+      
+      // Récupération des valeurs actuelles
+      const projectData = {
+        description_courte: descriptionCourte.value,
+        description_longue: descriptionLongue.value,
+        features: Array.from(document.querySelectorAll('.feature-input')).map(input => input.value),
+        persona: {
+          nom: personaNom.value,
+          age: personaAge.value,
+          profil: personaProfil.value,
+          objectifs: personaObjectifs.value
+        }
+      };
+      
+      // Mise à jour du projet avant de générer les prompts
+      console.log('Mise à jour des données du projet avant génération des prompts');
+      await fetch(`/api/projects/${currentProjectId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(projectData)
+      });
+      
+      // Appel à l'API de génération de prompts
+      console.log('Génération de prompts pour le projet', currentProjectId);
+      const response = await fetch(`/api/projects/${currentProjectId}/generate-prompts`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Erreur lors de la génération des prompts');
+      }
+      
+      // Récupération des prompts générés
+      const result = await response.json();
+      generatedPrompts = result.prompts;
+      
+      // Affichage des prompts générés
+      displayPrompts(generatedPrompts);
+      
+      // Supprimer l'overlay de chargement
+      const loadingOverlayElement = document.querySelector('#step-2 > div.position-absolute');
+      if (loadingOverlayElement) {
+        loadingOverlayElement.remove();
+      }
+      
+      // Rétablir le bouton
+      nextButton.disabled = false;
+      nextButton.innerHTML = originalButtonText;
+      
+      // Préparer un message de succès temporaire pour l'étape 3
+      // On le stocke dans une variable globale pour l'ajouter après la navigation
+      window.pendingSuccessMessage = {
+        text: `<strong>Succès !</strong> 4 prompts ont été générés avec succès.`,
+        count: 4
+      };
+      
+      return true;
+    } catch (error) {
+      console.error('Erreur lors de la génération des prompts:', error);
+      
+      // Supprimer l'overlay de chargement en cas d'erreur
+      const loadingOverlayError = document.querySelector('#step-2 > div.position-absolute');
+      if (loadingOverlayError) {
+        loadingOverlayError.remove();
+      }
+      
+      // Rétablir le bouton en cas d'erreur
+      const nextButton = document.querySelector('#nav-step-2 .next-step');
+      nextButton.disabled = false;
+      nextButton.innerHTML = 'Suivant <i class="bi bi-arrow-right"></i>';
+      
+      // Afficher un message d'erreur sous le bouton
+      const errorDiv = document.createElement('div');
+      errorDiv.className = 'alert alert-danger mt-3';
+      errorDiv.innerHTML = `
+        <strong>Erreur :</strong> ${error.message || 'Une erreur est survenue lors de la génération des prompts'}.
+        <p class="mb-0 mt-2">Veuillez vérifier les données saisies et réessayer.</p>
+      `;
+      
+      // Insérer le message d'erreur après les boutons de navigation
+      const navContainer = document.getElementById('nav-step-2');
+      navContainer.parentNode.insertBefore(errorDiv, navContainer.nextSibling);
+      
+      // Supprimer le message après 8 secondes
+      setTimeout(() => {
+        errorDiv.classList.add('fade');
+        setTimeout(() => errorDiv.remove(), 500);
+      }, 8000);
+      
+      return false;
+    }
+  }
+  
+  // Copie de tous les prompts
+  copyPromptsBtn.addEventListener('click', () => {
+    if (!generatedPrompts) {
+      alert('Aucun prompt n\'est disponible pour la copie.');
+      return;
+    }
+    
+    // Préparation du texte à copier
+    const infoPrompts = generatedPrompts.informationnels || [];
+    const transacPrompts = generatedPrompts.transactionnels || [];
+    const marquePrompts = generatedPrompts.marque || [];
+    const concurrentielPrompts = generatedPrompts.concurrentiel || [];
+    
+    const textToCopy = [
+      '--- PROMPT INFORMATIONNEL ---',
+      ...infoPrompts.map((prompt, index) => `${index + 1}. ${prompt}`),
+      '',
+      '--- PROMPTS TRANSACTIONNELS ---',
+      ...transacPrompts.map((prompt, index) => `${index + 1}. ${prompt}`),
+      '',
+      '--- PROMPT MARQUE ---',
+      ...marquePrompts.map((prompt, index) => `${index + 1}. ${prompt}`),
+      '',
+      '--- PROMPT CONCURRENTIEL ---',
+      ...concurrentielPrompts.map((prompt, index) => `${index + 1}. ${prompt}`)
+    ].join('\n');
+    
+    // Copie dans le presse-papier
+    navigator.clipboard.writeText(textToCopy)
+      .then(() => {
+        alert('Tous les prompts ont été copiés dans le presse-papier !');
+      })
+      .catch(err => {
+        console.error('Erreur lors de la copie:', err);
+        alert('Erreur lors de la copie des prompts.');
+      });
+  });
+  
+  // Gestion du bouton d'analyse LLM
+  document.getElementById('run-analysis-btn').addEventListener('click', async function() {
+    // Récupérer l'ID du projet depuis l'URL si disponible (pour compatibilité avec les routes)
+    const urlParams = new URLSearchParams(window.location.search);
+    const projectIdFromUrl = urlParams.get('project_id');
+    
+    // Utiliser l'ID du projet depuis l'URL ou depuis l'état global
+    const projectId = projectIdFromUrl || currentProjectId;
+    
+    // Vérifier si nous avons un ID de projet valide
+    if (!projectId) {
+      alert('Veuillez d\'abord analyser un site web et générer des prompts.');
+      return;
+    }
+    
+    // Mettre à jour l'état global si nécessaire
+    if (projectIdFromUrl && !currentProjectId) {
+      currentProjectId = projectIdFromUrl;
+    }
+    
+    console.log(`Lancement de l'analyse LLM pour le projet ${projectId}`);
+    
+    // Passer à l'étape 4
+    goToStep(4);
+    
+    // Afficher le loader dans l'étape 4
+    document.getElementById('analysis-loading').classList.remove('d-none');
+    document.getElementById('analysis-results').classList.add('d-none');
+    document.getElementById('analysis-error').classList.add('d-none');
+    
+    try {
+      console.log(`Lancement de l'analyse pour le projet ${projectId}`);
+      
+      // Créer une promesse avec timeout pour éviter que l'utilisateur ne soit bloqué trop longtemps
+      const fetchWithTimeout = async (url, options, timeout = 120000) => {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), timeout);
+        
+        try {
+          const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+          });
+          clearTimeout(id);
+          return response;
+        } catch (error) {
+          clearTimeout(id);
+          throw error;
+        }
+      };
+      
+      // Afficher un message indiquant que l'analyse peut prendre du temps
+      document.getElementById('analysis-loading-message').textContent = 
+        "L'analyse LLM est en cours. Cela peut prendre jusqu'à 2 minutes selon le nombre de prompts...";
+      
+      const response = await fetchWithTimeout(
+        `/api/projects/${projectId}/run-analysis`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        },
+        120000 // 2 minutes timeout
+      );
+      
+      if (!response.ok) {
+        throw new Error(`Erreur HTTP: ${response.status} - ${await response.text()}`);
+      }
+      
+      const results = await response.json();
+      console.log('Résultats reçus:', results);
+      
+      // Masquer le loader
+      document.getElementById('analysis-loading').classList.add('d-none');
+      
+      // Afficher les résultats
+      document.getElementById('analysis-results').classList.remove('d-none');
+      displayAnalysisResults(results);
+    } catch (error) {
+      console.error('Erreur lors de l\'analyse LLM:', error);
+      
+      // Masquer le loader
+      document.getElementById('analysis-loading').classList.add('d-none');
+      
+      // Afficher l'erreur
+      const errorElement = document.getElementById('analysis-error');
+      
+      // Messages d'erreur plus conviviaux
+      let errorMessage = '';
+      
+      if (error.name === 'AbortError') {
+        errorMessage = "L'analyse a pris trop de temps et a été interrompue. Veuillez réessayer ou contacter l'administrateur si le problème persiste.";
+      } else if (error.message.includes('Timeout')) {
+        errorMessage = "L'analyse a dépassé le temps imparti. Cela peut être dû à un grand nombre de prompts ou à une surcharge du serveur.";
+      } else if (error.message.includes('404')) {
+        errorMessage = "Ressource introuvable. Vérifiez que le projet existe toujours dans la base de données.";
+      } else if (error.message.includes('500')) {
+        errorMessage = "Erreur interne du serveur. Vérifiez les logs du serveur pour plus de détails.";
+      } else {
+        errorMessage = `Erreur lors de l'analyse LLM: ${error.message}`;
+      }
+      
+      errorElement.innerHTML = `<strong>Erreur:</strong> ${errorMessage}<br><small>Si le problème persiste, vérifiez la console du navigateur (F12) pour plus de détails.</small>`;
+      errorElement.classList.remove('d-none');
+    }
+  });
+  
+  // Fonctions utilitaires pour l'interface
+  function showLoading() {
+    loadingIndicator.classList.remove('d-none');
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Analyse en cours...';
+  }
+  
+  function hideLoading() {
+    loadingIndicator.classList.add('d-none');
+    analyzeBtn.disabled = false;
+    analyzeBtn.innerHTML = 'Analyser';
+  }
+  
+  function showError(message) {
+    errorMessage.textContent = message;
+    errorMessage.classList.remove('d-none');
+  }
+  
+  function hideError() {
+    errorMessage.textContent = '';
+    errorMessage.classList.add('d-none');
+  }
+  
+  // Initialisation du stepper au chargement de la page
+  function initStepper() {
+    // Vérifier si une étape est sauvegardée dans localStorage
+    const savedStep = localStorage.getItem('currentStep');
+    if (savedStep) {
+      goToStep(parseInt(savedStep));
+    } else {
+      // Par défaut, commencer à l'étape 1
+      goToStep(1);
+    }
+    
+    // Vérifier si un ID de projet est sauvegardé
+    const savedProjectId = localStorage.getItem('currentProjectId');
+    if (savedProjectId) {
+      currentProjectId = savedProjectId;
+      console.log('Projet chargé depuis localStorage:', currentProjectId);
+      
+      // Charger les données du projet
+      loadProjectData(savedProjectId);
+    }
+  }
+  
+  // Fonction pour charger les données d'un projet existant
+  async function loadProjectData(projectId) {
+    try {
+      console.log(`Chargement des données du projet ${projectId}...`);
+      
+      // Récupérer les données du projet
+      const response = await fetch(`/api/projects/${projectId}`);
+      
+      if (!response.ok) {
+        throw new Error(`Erreur lors du chargement du projet: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      console.log('Données du projet chargées:', data);
+      
+      // Mettre à jour l'état global
+      analysisResult = data;
+      
+      // Remplir le formulaire avec les données
+      populateResultsForm(data);
+      
+      // Vérifier si des prompts ont été générés
+      const promptsResponse = await fetch(`/api/projects/${projectId}/prompts`);
+      
+      if (promptsResponse.ok) {
+        const promptsData = await promptsResponse.json();
+        
+        if (promptsData && promptsData.length > 0) {
+          // Structurer les prompts comme attendu par displayPrompts
+          const formattedPrompts = {
+            informationnels: promptsData.filter(p => p.type === 'informationnel').map(p => p.prompt),
+            transactionnels: promptsData.filter(p => p.type === 'transactionnel').map(p => p.prompt)
+          };
+          
+          generatedPrompts = formattedPrompts;
+          displayPrompts(formattedPrompts);
+        }
+      }
+    } catch (error) {
+      console.error('Erreur lors du chargement du projet:', error);
+      // Ne pas afficher d'erreur à l'utilisateur, simplement réinitialiser
+      localStorage.removeItem('currentProjectId');
+      localStorage.removeItem('currentStep');
+      goToStep(1);
+    }
+  }
+  
+  // Fonctions utilitaires pour l'analyse LLM
+  function showAnalysisLoading() {
+    analysisLoading.classList.remove('d-none');
+    runAnalysisBtn.disabled = true;
+    runAnalysisBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Analyse en cours...';
+  }
+
+  function hideAnalysisLoading() {
+    analysisLoading.classList.add('d-none');
+    runAnalysisBtn.disabled = false;
+    runAnalysisBtn.innerHTML = 'Lancer l\'analyse LLM';
+  }
+
+  function showAnalysisError(message) {
+    analysisError.textContent = message;
+    analysisError.classList.remove('d-none');
+  }
+
+  function hideAnalysisError() {
+    analysisError.textContent = '';
+    analysisError.classList.add('d-none');
+  }
+
+  // Fonction utilitaire pour obtenir un nom d'affichage convivial du modèle
+  function getModelDisplayName(modelId) {
+    const modelDisplayNames = {
+      'gpt-4o': 'GPT-4o',
+      'gpt-4o-search-preview': 'GPT-4o Search',
+      'gpt-4': 'GPT-4',
+      'gpt-3.5-turbo': 'GPT-3.5 Turbo',
+      'sonar': 'Perplexity Sonar',
+      'sonar-pro': 'Perplexity Sonar Pro',
+      'claude-3-opus': 'Claude 3 Opus',
+      'claude-3-sonnet': 'Claude 3 Sonnet'
+    };
+    
+    return modelDisplayNames[modelId] || modelId;
+  }
+
+  function displayAnalysisResults(resultsByModel) {
+  console.log('Résultats d\'analyse reçus par modèle:', resultsByModel);
+  
+  // Vérifier que les éléments DOM existent avant de les utiliser
+  const analysisResultsDiv = document.getElementById('analysisResultsSection');
+  const analysisSummary = document.getElementById('analysisSummary');
+  const modelsTabs = document.getElementById('modelsTabs');
+  const tabsContent = document.getElementById('modelsTabsContent');
+  const analysisResults = document.getElementById('analysisResults');
+  
+  if (!analysisSummary || !analysisResults || !analysisResultsDiv) {
+    console.error('Erreur: Éléments DOM manquants pour l\'affichage des résultats d\'analyse');
+    return;
+  }
+  
+  // Initialiser le stockage pour les résultats normalisés
+  window.normalizedRunsByModel = {};
+
+  // Vider les conteneurs
+  analysisSummary.innerHTML = '';
+  analysisResults.innerHTML = '';
+  
+  // Vérifier si on a des résultats à afficher
+  if (!resultsByModel || Object.keys(resultsByModel).length === 0) {
+    analysisSummary.innerHTML = `
+      <div class="alert alert-info">
+        Aucun résultat d'analyse disponible.
+      </div>
+    `;
+    return;
+  }
+  
+  // Calculer les totaux
+  const models = Object.keys(resultsByModel);
+  let totalRuns = 0;
+  let uniquePrompts = new Set();
+  
+  // Compter les runs et prompts uniques
+  Object.values(resultsByModel).forEach(modelData => {
+    if (modelData.runs) {
+      totalRuns += modelData.runs.length;
+      modelData.runs.forEach(run => {
+        if (run.prompt_id) uniquePrompts.add(run.prompt_id);
+      });
+    }
+  });
+  
+  // Affichage du résumé global
+  analysisSummary.innerHTML = `
+    <div class="alert alert-info">
+      ${totalRuns} résultats d'analyse sur ${uniquePrompts.size} prompts avec ${models.length} modèles LLM.
+    </div>
+  `;
+  
+  // Créer la structure des onglets
+  const tabsHtml = `
+    <ul class="nav nav-tabs" id="modelsTabs" role="tablist">
+      ${models.map((model, index) => {
+        const isActive = index === 0;
+        const id = `model-${model.replace(/[^a-z0-9]/gi, '-')}`;
+        const displayName = getModelDisplayName(model);
+        return `
+          <li class="nav-item" role="presentation">
+            <button 
+              class="nav-link ${isActive ? 'active' : ''}" 
+              id="${id}-tab" 
+              data-bs-toggle="tab" 
+              data-bs-target="#${id}-content" 
+              type="button" 
+              role="tab" 
+              aria-controls="${id}-content" 
+              aria-selected="${isActive ? 'true' : 'false'}"
+            >
+              ${displayName}
+            </button>
+          </li>
+        `;
+      }).join('')}
+    </ul>
+    <div class="tab-content" id="modelsTabsContent">
+      ${models.map((model, index) => {
+        const isActive = index === 0;
+        const id = `model-${model.replace(/[^a-z0-9]/gi, '-')}`;
+        return `
+          <div 
+            class="tab-pane fade ${isActive ? 'show active' : ''}" 
+            id="${id}-content" 
+            role="tabpanel" 
+            aria-labelledby="${id}-tab"
+          >
+            <div class="table-responsive mt-3" id="table-container-${model}">
+              <table class="table table-striped table-hover">
+                <thead>
+                  <tr>
+                    <th>Prompt</th>
+                    <th>Visible</th>
+                    <th>Position</th>
+                    <th>Score</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-${model}">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+  
+  // Ajouter la structure des onglets au conteneur
+  analysisResults.innerHTML = tabsHtml;
+  
+  // Pour chaque modèle, traiter et afficher les résultats
+  models.forEach(model => {
+    const modelData = resultsByModel[model];
+    const tbodyId = `tbody-${model}`;
+    const tbody = document.getElementById(tbodyId);
+    
+    if (!tbody) {
+      console.error(`Élément tbody avec id ${tbodyId} non trouvé`);
+      return;
+    }
+    
+    // Initialiser le stockage pour ce modèle
+    window.normalizedRunsByModel[model] = [];
+    
+    // Vérifier si ce modèle a des résultats
+    if (!modelData || !modelData.runs || !modelData.runs.length) {
+      const emptyRow = document.createElement('tr');
+      emptyRow.innerHTML = `<td colspan="5" class="text-center">Aucun résultat disponible pour ce modèle</td>`;
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    
+    // Pour chaque résultat de ce modèle
+    modelData.runs.forEach((run, index) => {
+      // Normaliser les données
+      const normalizedRun = {
+        prompt: run.prompt || (run.prompts && run.prompts.content) || 'Prompt non disponible',
+        score: Number(run.score) || Number(run.visibility_score) || 0,
+        citation_position: run.citation_position || 'unknown',
+        is_visible: Boolean(run.is_visible),
+        model: model,
+        full_response: run.full_response || run.response_text || '',
+        prompt_id: run.prompt_id || '',
+        project_id: run.project_id || '',
+        url_cited: run.url_cited || ''
+      };
+      
+      // Stocker pour utilisation dans le modal
+      window.normalizedRunsByModel[model][index] = normalizedRun;
+      
+      // Créer la ligne du tableau
+      const row = document.createElement('tr');
+      
+      // Classe conditionnelle selon la visibilité et le score
+      const score = normalizedRun.score;
+      const isVisible = normalizedRun.is_visible;
+      
+      if (isVisible) {
+        row.classList.add('table-success');
+      } else if (score >= 70) {
+        row.classList.add('table-success');
+      } else if (score >= 30) {
+        row.classList.add('table-warning');
+      } else {
+        row.classList.add('table-danger');
+      }
+      
+      // Préparer l'aperçu du prompt
+      const promptPreview = normalizedRun.prompt.substring(0, 50) + (normalizedRun.prompt.length > 50 ? '...' : '');
+      
+      // Formater la position pour l'affichage
+      let positionDisplay = 'Non cité';
+      if (normalizedRun.is_visible) {
+        switch(normalizedRun.citation_position) {
+          case 'top':
+            positionDisplay = 'Haut ⬆️';
+            break;
+          case 'middle':
+            positionDisplay = 'Milieu ➡️';
+            break;
+          case 'bottom':
+            positionDisplay = 'Bas ⬇️';
+            break;
+          default:
+            positionDisplay = 'Visible ✔️';
+        }
+      }
+
+      // Construire la ligne du tableau
+      row.innerHTML = `
+        <td>${promptPreview}</td>
+        <td>${normalizedRun.is_visible ? '✅' : '❌'}</td>
+        <td>${positionDisplay}</td>
+        <td>${normalizedRun.score}</td>
+        <td>
+          <button 
+            class="btn btn-sm btn-primary view-details" 
+            data-model="${model}" 
+            data-index="${index}"
+          >
+            Voir détails
+          </button>
+        </td>
+      `;
+      
+      // Ajouter la ligne au tableau
+      tbody.appendChild(row);
+    });
+  });
+  
+  // Ajouter des gestionnaires d'événements pour les boutons "Voir détails"
+  document.querySelectorAll('.view-details').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const model = this.getAttribute('data-model');
+      const index = parseInt(this.getAttribute('data-index'));
+      
+      if (window.normalizedRunsByModel && window.normalizedRunsByModel[model] && window.normalizedRunsByModel[model][index]) {
+        const run = window.normalizedRunsByModel[model][index];
+        
+        // Afficher les détails dans le modal
+        const modal = new bootstrap.Modal(document.getElementById('responseModal'));
+        
+        // Remplir les informations du modal
+        document.getElementById('modal-prompt-id').textContent = run.prompt_id || 'Non disponible';
+        document.getElementById('modal-score').textContent = run.score;
+        document.getElementById('modal-model').textContent = getModelDisplayName(run.model);
+        document.getElementById('modal-position').textContent = run.is_visible ? 
+          (run.citation_position || 'Position non spécifiée') : 'Non visible';
+        
+        // Contenu du prompt et réponse
+        document.getElementById('prompt-content').textContent = run.prompt || 'Non disponible';
+        document.getElementById('raw-response-content').textContent = run.full_response || 'Non disponible';
+        
+        // Ouvrir le modal
+        modal.show();
+      }
+    });
+  });
+}  // Afficher un message si aucun résultat n'est disponible pour aucun modèle
+    if (!Object.keys(resultsByModel).length) {
+      console.log('Aucun résultat d\'analyse disponible');
+      const noResultsMsg = document.createElement('div');
+      noResultsMsg.className = 'alert alert-info';
+      noResultsMsg.textContent = 'Aucun résultat d\'analyse disponible.';
+      resultsContainer.appendChild(noResultsMsg);
+    }
+  }
+  
+  // Fonction pour copier du texte dans le presse-papier
+  function copyToClipboard(text, button) {
+    navigator.clipboard.writeText(text || '');
+    button.textContent = 'Copié !';
+    button.classList.add('copied');
+    
+    setTimeout(() => {
+      button.textContent = 'Copier';
+      button.classList.remove('copied');
+    }, 2000);
+  }
+  
+  // Fonction pour mettre en évidence et scroller vers les résultats d'analyse
+  function highlightAnalysisResults() {
+    // Récupérer dynamiquement analysisResultsSection au moment où on en a besoin
+    const resultsSection = document.getElementById('analysisResultsSection');
+    
+    // Scroll vers la section des résultats si l'élément existe
+    if (resultsSection) {
+      // Ajouter un highlight temporaire pour attirer l'attention
+      resultsSection.classList.add('highlight-animation');
+      
+      // Scroll vers la section
+      resultsSection.scrollIntoView({ behavior: 'smooth' });
+      
+      // Retirer le highlight après 2 secondes
+      setTimeout(() => {
+        resultsSection.classList.remove('highlight-animation');
+      }, 2000);
+    } else {
+      console.error('Erreur: Élément de résultats d\'analyse non trouvé');
+    }
+  }
+  
+  // Appeler la fonction de highlight après l'affichage des résultats d'analyse
+  document.addEventListener('DOMContentLoaded', () => {
+    // Ajouter des gestionnaires pour les boutons de copie dans le modal
+    const copyPromptBtn = document.getElementById('copy-prompt');
+    if (copyPromptBtn) {
+      copyPromptBtn.addEventListener('click', function() {
+        const promptContent = document.getElementById('prompt-content');
+        copyToClipboard(promptContent.textContent, this);
+      });
+    }
+    
+    const copyResponseBtn = document.getElementById('copy-response');
+    if (copyResponseBtn) {
+      copyResponseBtn.addEventListener('click', function() {
+        const responseContent = document.getElementById('raw-response-content');
+        copyToClipboard(responseContent.textContent, this);
+      });
+    }
+  });
+
+// Fonction pour afficher les prompts générés
+function displayPrompts(prompts) {
+  // Récupérer le conteneur pour tous les prompts
+  const allPromptsContainer = document.getElementById('all-prompts-container');
+  allPromptsContainer.innerHTML = '';
+  
+  // Créer un tableau pour stocker tous les prompts avec leurs types
+  const allPrompts = [];
+  
+  // Ajouter les prompts informationnels (1 prompt)
+  const infoPrompts = prompts.informationnels || [];
+  infoPrompts.forEach((prompt, index) => {
+    allPrompts.push({
+      text: prompt,
+      type: 'informationnel',
+      color: 'info',
+      icon: 'bi-info-circle'
+    });
+  });
+  
+  // Ajouter le prompt transactionnel (1 prompt)
+  const transacPrompts = prompts.transactionnels || [];
+  transacPrompts.forEach((prompt, index) => {
+    allPrompts.push({
+      text: prompt,
+      type: 'transactionnel',
+      color: 'success',
+      icon: 'bi-cart'
+    });
+  });
+  
+  // Ajouter le prompt marque (1 prompt)
+  if (prompts.marque && prompts.marque.length > 0) {
+    prompts.marque.forEach((prompt, index) => {
+      allPrompts.push({
+        text: prompt,
+        type: 'marque',
+        color: 'primary',
+        icon: 'bi-building'
+      });
+    });
+  }
+  
+  // Ajouter le prompt concurrentiel (1 prompt)
+  if (prompts.concurrentiel && prompts.concurrentiel.length > 0) {
+    prompts.concurrentiel.forEach((prompt, index) => {
+      allPrompts.push({
+        text: prompt,
+        type: 'concurrentiel',
+        color: 'warning',
+        icon: 'bi-graph-up'
+      });
+    });
+  }
+  
+  // Afficher tous les prompts avec leurs labels
+  allPrompts.forEach((prompt, index) => {
+    const promptElement = createPromptElementWithLabel(prompt.text, prompt.type, index, prompt.color, prompt.icon);
+    allPromptsContainer.appendChild(promptElement);
+  });
+    
+    // Ajout du bouton pour sauvegarder les prompts
+    const savePromptsBtn = document.createElement('button');
+    savePromptsBtn.className = 'btn btn-success mt-4 mb-4'; // Changer en vert (btn-success) et ajouter margin-bottom
+    savePromptsBtn.textContent = 'Enregistrer les prompts';
+    savePromptsBtn.addEventListener('click', savePrompts);
+    
+    // Ajout du bouton après les deux conteneurs
+    const saveButtonContainer = document.createElement('div');
+    saveButtonContainer.className = 'text-center mt-4 mb-4'; // Ajouter margin-bottom
+    saveButtonContainer.appendChild(savePromptsBtn);
+    
+    // Suppression de l'ancien bouton s'il existe
+    const existingSaveButton = document.querySelector('#save-prompts-btn-container');
+    if (existingSaveButton) {
+      existingSaveButton.remove();
+    }
+    
+    saveButtonContainer.id = 'save-prompts-btn-container';
+    
+    // Récupérer dynamiquement promptsSection au moment où on en a besoin
+    const promptsSection = document.getElementById('prompts-section');
+    if (promptsSection) {
+      promptsSection.appendChild(saveButtonContainer);
+    } else {
+      console.warn('Attention: élément prompts-section non trouvé dans le DOM');
+      // Fallback: ajouter après les conteneurs de prompts
+      transacPromptsContainer.parentNode.appendChild(saveButtonContainer);
+    }
+  }
+  
+  // Fonction pour créer un élément de prompt éditable
+  function createPromptElement(promptText, type, index) {
+    const promptContainer = document.createElement('div');
+    promptContainer.className = 'mb-3 prompt-container';
+    promptContainer.dataset.type = type;
+    promptContainer.dataset.index = index;
+    
+    const textarea = document.createElement('textarea');
+    textarea.className = 'form-control prompt-input';
+    textarea.rows = 4;
+    textarea.value = promptText;
+    
+    promptContainer.appendChild(textarea);
+    return promptContainer;
+  }
+  
+  // Nouvelle fonction pour créer un élément prompt avec un label
+  function createPromptElementWithLabel(promptText, type, index, color, icon) {
+    const promptContainer = document.createElement('div');
+    promptContainer.className = 'mb-4 prompt-container card border-' + color;
+    promptContainer.dataset.type = type;
+    promptContainer.dataset.index = index;
+    
+    // Créer l'en-tête avec le label
+    const header = document.createElement('div');
+    header.className = 'card-header bg-' + color + ' bg-opacity-25 d-flex align-items-center';
+    
+    // Ajouter l'icône
+    const iconElement = document.createElement('i');
+    iconElement.className = 'bi ' + icon + ' me-2';
+    header.appendChild(iconElement);
+    
+    // Ajouter le texte du label
+    const labelText = document.createElement('span');
+    labelText.className = 'fw-bold text-capitalize';
+    labelText.textContent = `Prompt ${type}`;
+    header.appendChild(labelText);
+    
+    // Ajouter le numéro du prompt
+    const promptNumber = document.createElement('span');
+    promptNumber.className = 'ms-auto badge bg-' + color;
+    promptNumber.textContent = `#${index + 1}`;
+    header.appendChild(promptNumber);
+    
+    // Créer le corps de la carte avec le textarea
+    const body = document.createElement('div');
+    body.className = 'card-body';
+    
+    const textarea = document.createElement('textarea');
+    textarea.className = 'form-control prompt-input';
+    textarea.rows = 4;
+    textarea.value = promptText;
+    body.appendChild(textarea);
+    
+    // Assembler la carte
+    promptContainer.appendChild(header);
+    promptContainer.appendChild(body);
+    
+    return promptContainer;
+  }
+  
+  // Fonction pour sauvegarder les prompts dans la base de données
+  async function savePrompts() {
+    if (!currentProjectId) {
+      // Créer une notification d'erreur au lieu d'une alerte
+      const errorToast = document.createElement('div');
+      errorToast.className = 'alert alert-danger alert-dismissible fade show mt-3';
+      errorToast.innerHTML = `
+        <strong>Erreur !</strong> Aucun projet n'est actuellement chargé.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      `;
+      
+      // Insérer après le bouton de sauvegarde
+      const saveBtn = document.querySelector('#save-prompts-btn-container button');
+      if (saveBtn) {
+        saveBtn.parentNode.insertBefore(errorToast, saveBtn.nextSibling);
+      } else {
+        // Fallback si le bouton n'est pas trouvé
+        document.querySelector('#prompts-section').appendChild(errorToast);
+      }
+      
+      // Supprimer automatiquement après 6 secondes
+      setTimeout(() => {
+        errorToast.classList.remove('show');
+        setTimeout(() => errorToast.remove(), 500);
+      }, 6000);
+      
+      return;
+    }
+    
+    try {
+      // Récupération de tous les prompts édités depuis le conteneur unique
+      const allPromptsContainer = document.getElementById('all-prompts-container');
+      const allPromptElements = Array.from(allPromptsContainer.querySelectorAll('.prompt-container'));
+      
+      // Préparation des données pour l'API
+      const promptsData = {
+        project_id: currentProjectId,
+        prompts: []
+      };
+      
+      // Parcourir tous les prompts et les ajouter à la liste
+      allPromptElements.forEach(container => {
+        const type = container.dataset.type;
+        const textarea = container.querySelector('.prompt-input');
+        
+        if (textarea && textarea.value.trim()) {
+          let apiType = 'info'; // Type par défaut
+          
+          // Mapper le type d'affichage au type API
+          switch (type) {
+            case 'informationnel':
+              apiType = 'info';
+              break;
+            case 'transactionnel':
+              apiType = 'transac';
+              break;
+            case 'marque':
+              apiType = 'marque';
+              break;
+            case 'concurrentiel':
+              apiType = 'concurrent';
+              break;
+          }
+          
+          promptsData.prompts.push({
+            type: apiType,
+            prompt: textarea.value
+          });
+        }
+      });
+      
+      console.log('Prompts à sauvegarder:', promptsData.prompts);
+      
+      // Envoi des prompts au serveur
+      const response = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(promptsData)
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Erreur lors de la sauvegarde des prompts');
+      }
+      
+      // Mise à jour de l'état global avec tous les types de prompts
+      // Organiser les prompts par type
+      const infoPrompts = [];
+      const transacPrompts = [];
+      const marquePrompts = [];
+      const concurrentielPrompts = [];
+      
+      promptsData.prompts.forEach(item => {
+        switch(item.type) {
+          case 'info':
+            infoPrompts.push(item.prompt);
+            break;
+          case 'transac':
+            transacPrompts.push(item.prompt);
+            break;
+          case 'marque':
+            marquePrompts.push(item.prompt);
+            break;
+          case 'concurrent':
+            concurrentielPrompts.push(item.prompt);
+            break;
+        }
+      });
+      
+      // Mettre à jour l'état global
+      generatedPrompts = {
+        informationnels: infoPrompts,
+        transactionnels: transacPrompts,
+        marque: marquePrompts,
+        concurrentiel: concurrentielPrompts
+      };
+      
+      console.log('État global des prompts mis à jour:', generatedPrompts);
+      
+      // Affichage d'une confirmation sous forme de toast
+      const successToast = document.createElement('div');
+      successToast.className = 'alert alert-success alert-dismissible fade show mt-3';
+      successToast.innerHTML = `
+        <strong>Succès !</strong> Prompts enregistrés avec succès.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      `;
+      
+      // Insérer le message après le bouton de sauvegarde
+      const saveBtn = document.querySelector('#save-prompts-btn-container button');
+      if (saveBtn) {
+        saveBtn.parentNode.insertBefore(successToast, saveBtn.nextSibling);
+      } else {
+        // Fallback si le bouton n'est pas trouvé
+        document.querySelector('#prompts-section').appendChild(successToast);
+      }
+      
+      // Supprimer automatiquement le message après 4 secondes
+      setTimeout(() => {
+        successToast.classList.remove('show');
+        setTimeout(() => successToast.remove(), 500);
+      }, 4000);
+      
+      console.log('Prompts sauvegardés pour le projet', currentProjectId);
+    } catch (error) {
+      console.error('Erreur lors de la sauvegarde des prompts:', error);
+      
+      // Affichage d'une erreur sous forme de notification
+      const errorToast = document.createElement('div');
+      errorToast.className = 'alert alert-danger alert-dismissible fade show mt-3';
+      errorToast.innerHTML = `
+        <strong>Erreur !</strong> Impossible d'enregistrer les prompts: ${error.message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      `;
+      
+      // Insérer le message après le bouton de sauvegarde
+      const saveBtn = document.querySelector('#save-prompts-btn-container button');
+      if (saveBtn) {
+        saveBtn.parentNode.insertBefore(errorToast, saveBtn.nextSibling);
+      } else {
+        // Fallback si le bouton n'est pas trouvé
+        document.querySelector('#prompts-section').appendChild(errorToast);
+      }
+      
+      // Supprimer automatiquement le message après 6 secondes
+      setTimeout(() => {
+        errorToast.classList.remove('show');
+        setTimeout(() => errorToast.remove(), 500);
+      }, 6000);
+    }
+  }
+});
