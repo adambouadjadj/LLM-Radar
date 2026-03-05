@@ -2,7 +2,7 @@ require('dotenv').config();
 const { createClient } = require('@supabase/supabase-js');
 
 // URL et clé API Supabase
-const SUPABASE_URL = 'https://yeppljeqwicrfnhkdnii.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
 // Création du client Supabase
