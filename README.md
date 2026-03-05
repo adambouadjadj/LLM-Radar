@@ -1,108 +1,100 @@
-# PromptWatch FR
+# LLM Radar — AI-Powered GEO Monitoring Tool
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/)
-[![Dependencies Status](https://david-dm.org/yourusername/promptwatch-fr.svg)](https://david-dm.org/yourusername/promptwatch-fr)
+Track and analyze brand visibility across ChatGPT, Perplexity, Gemini and other LLMs.
 
-## 📋 Description
+> **Status:** In active development — v1 private beta
 
-PromptWatch FR est un outil SaaS qui analyse la présence d'un site web dans les réponses générées par les IA (ChatGPT, Claude, Perplexity, etc.) à partir de prompts auto-générés, pour mesurer la visibilité d'une marque.
+---
 
-## ✨ Fonctionnalités
+## What it does
 
-- **Analyse de visibilité** : Évalue la présence d'un site web dans les réponses des IA
-- **Génération de prompts** : Crée automatiquement des requêtes pertinentes
-- **Analyse LLM** : Utilise des modèles de langage avancés pour l'analyse
-- **Tableau de bord** : Interface intuitive pour suivre les résultats
-- **Base de données** : Stockage sécurisé des analyses et des résultats
+LLM Radar monitors how and where a brand appears in AI-generated responses across major LLM platforms. As generative search reshapes organic visibility, traditional SEO metrics no longer capture the full picture. LLM Radar fills that gap by systematically querying AI engines, analyzing brand mentions, and tracking visibility trends over time.
 
-## 🚀 Installation
+---
 
-### Prérequis
+## Features
 
-- Node.js 18 ou supérieur
-- Compte Supabase
-- Clé API OpenAI
+- **Multi-LLM monitoring** — Query ChatGPT, Perplexity, Gemini and other LLMs simultaneously to benchmark visibility across platforms
+- **Fan-out query analysis** — Auto-generate semantically varied prompts from a seed query to capture the full surface area of brand exposure
+- **Competitive benchmarking** — Compare brand presence against competitors within the same AI-generated responses
+- **Sentiment analysis** — Evaluate the tone and context of brand mentions, not just their presence
+- **Historical tracking** — Store and visualize visibility trends over time to measure the impact of GEO/AEO initiatives
 
-### Configuration
+---
 
-1. **Cloner le dépôt**
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Runtime | Node.js |
+| Server | Express |
+| Database | Supabase (PostgreSQL) |
+| LLM APIs | OpenAI API, Perplexity API |
+| Frontend | Vanilla JS, Tailwind CSS |
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 18+
+- Supabase account
+- OpenAI API key
+- Perplexity API key
+
+### Setup
+
+1. Clone the repo
    ```bash
-   git clone https://github.com/yourusername/promptwatch-fr.git
-   cd promptwatch-fr
+   git clone https://github.com/zhanpyu/LLM-Radar.git
+   cd LLM-Radar
    ```
 
-2. **Installer les dépendances**
+2. Install dependencies
    ```bash
    npm install
    ```
 
-3. **Configurer les variables d'environnement**
-   Créez un fichier `.env` à la racine du projet :
-   ```env
-   # Supabase
-   SUPABASE_URL=votre-url-supabase
-   SUPABASE_KEY=votre-cle-supabase
-   
-   # OpenAI
-   OPENAI_API_KEY=votre-cle-openai
-   
-   # Configuration du serveur
-   PORT=3000
-   NODE_ENV=development
+3. Configure environment variables
+   ```bash
+   cp .env.example .env
+   # Fill in your API keys in .env
    ```
 
-4. **Exécuter les migrations**
+4. Run database migrations
    ```bash
    npm run migrate
    ```
 
-5. **Démarrer le serveur**
+5. Start the server
    ```bash
-   # Mode développement (avec rechargement automatique)
-   npm run dev
-   
-   # Ou en production
-   npm start
+   npm run dev     # development
+   npm start       # production
    ```
 
-6. **Accéder à l'application**
-   Ouvrez votre navigateur et accédez à [http://localhost:3000](http://localhost:3000)
+---
 
-## 🏗️ Structure du projet
+## Project Structure
 
 ```
-promptwatch-fr/
-├── public/                  # Fichiers statiques (HTML, CSS, JS)
+LLM-Radar/
+├── public/             # Static frontend (HTML, CSS, JS)
 ├── src/
-│   ├── agents/             # Agents d'analyse
-│   ├── db/                  # Configuration et gestion de la base de données
-│   ├── llm/                 # Modèles et prompts LLM
-│   ├── migrations/          # Migrations de base de données
-│   ├── monitors/            # Logique de surveillance
-│   └── server.js            # Point d'entrée du serveur
-├── scripts/                 # Scripts utilitaires
-│   └── db/                  # Scripts de base de données
-├── .env.example             # Exemple de configuration
-├── .eslintrc.json           # Configuration ESLint
-├── .prettierrc              # Configuration Prettier
-└── package.json             # Dépendances et scripts
+│   ├── agents/         # LLM query agents
+│   ├── monitors/       # Brand monitoring logic
+│   ├── llm/            # LLM config and prompt templates
+│   ├── db/             # Database client and config
+│   ├── services/       # Business logic layer
+│   ├── controllers/    # Route handlers
+│   └── server.js       # Entry point
+├── scripts/db/         # Database utilities and migrations
+├── .env.example        # Environment variables template
+└── package.json
 ```
 
-## 🛠️ Commandes utiles
+---
 
-- `npm start` - Démarrer le serveur en production
-- `npm run dev` - Démarrer en mode développement avec rechargement automatique
-- `npm run migrate` - Exécuter les migrations de base de données
-- `npm run check-db` - Vérifier la structure de la base de données
-- `npm run lint` - Vérifier la qualité du code
-- `npm run format` - Formater le code automatiquement
+## License
 
-## 🤝 Contribution
-
-Les contributions sont les bienvenues ! N'hésitez pas à ouvrir une issue ou une pull request.
-
-## 📄 Licence
-
-Ce projet est sous licence MIT. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
-- Bootstrap pour le design
+MIT
