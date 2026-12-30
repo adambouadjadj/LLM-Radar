@@ -9,6 +9,7 @@ Point d'entrée. Se lit sur GitHub, ou dans Obsidian en ouvrant le dossier `docs
 | Ce qui a été décidé, et pourquoi | [decisions.md](decisions.md) |
 | Ce qui s'est passé, session par session | [journal/](journal/README.md) |
 | Ce qu'on sait, avec date et source | [connaissances/](connaissances/README.md) |
+| Ce qui est cadré et reste à coder | [fiches/notation-marques-claude.md](fiches/notation-marques-claude.md) |
 
 Les règles pour les agents de code sont dans `AGENTS.md`, à la racine.
 
