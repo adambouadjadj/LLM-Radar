@@ -35,11 +35,11 @@ export function creerLancement(projetId: number, o: OptionsLancement): number {
   const projet = lireProjet(projetId);
   if (!projet) throw new Error('Projet introuvable.');
   const moteurs = MOTEURS.filter((m) => o.moteurs.includes(m));
-  if (!moteurs.length) throw new Error('Choisis au moins un moteur.');
+  if (!moteurs.length) throw new Error('Choisissez au moins un moteur.');
   if (!Number.isInteger(o.repetitions) || o.repetitions < 1 || o.repetitions > 20) throw new Error('Le nombre de répétitions va de 1 à 20.');
   if (!projet.demo) {
     const sansCle = moteurs.filter((m) => !lireCle(m));
-    if (sansCle.length) throw new Error(`Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoute-la dans les réglages.`);
+    if (sansCle.length) throw new Error(`Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.`);
   }
   const prompts = listerPrompts(projetId).filter((p) => p.statut === 'actif' && (!o.prompts || o.prompts.includes(p.id)));
   if (!prompts.length) throw new Error('Aucun prompt actif à lancer.');

@@ -4,6 +4,14 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Aucun chiffre ne mélange les moteurs, chaque KPI se lit moteur par moteur | Conditions différentes : une moyenne changerait avec le mélange, pas avec la marque | Agent, à valider |
+| 2026-12-30 | Identité : un trait par réponse, rose réservé à la marque suivie, police Martian Grotesk, thèmes clair et sombre. Palette émeraude abandonnée | Une donnée dense se lit mieux quand une seule couleur porte un sens. Voir [design](../design/README.md) | Agent, à valider |
+| 2026-12-30 | CSS écrit à la main. Tailwind, Geist et lucide-react retirés | Le design a ses propres jetons, sa police et presque pas d'icônes. Quatre dépendances restent | Agent, à valider |
+| 2026-12-30 | Filtres gardés dans l'adresse | Une vue se recharge, se partage et chaque chiffre ouvre ses réponses | Agent, à valider |
+| 2026-12-30 | L'interface vouvoie | Outil destiné à d'autres utilisateurs | Agent, à valider |
+| 2026-12-30 | Sans clé, prompts types remplis avec l'offre et les concurrents | On peut préparer un suivi avant de payer un appel | Agent, à valider |
+| 2026-12-30 | En-têtes de sécurité stricts, aucune ressource tierce, seuls `localhost` et `127.0.0.1` acceptés | Les réponses affichées viennent d'un tiers, et un site ouvert à côté ne doit pas atteindre l'outil | Relecture et agent, à valider |
+| 2026-12-30 | Ajouts automatiques de Next.js dans `AGENTS.md` coupés | Ce fichier est écrit à la main | Agent, à valider |
 | 2026-12-30 | Part de voix et position sur les seuls prompts neutres | « Alternatives à X » avantage soit X, soit tous les autres. L'exclusion de X seule ne corrigeait que la moitié du biais | Relecture, à valider |
 | 2026-12-30 | Évolution à poids égal par couple prompt et modèle | Changer le nombre de répétitions ou de modèle passait pour une évolution | Relecture, à valider |
 | 2026-12-30 | Intervalle de Wilson gardé, sa limite dite à l'écran | Il est prudent pour un panel de prompts fixe, et reste lisible. Il ne dit rien des questions non suivies | Agent, à valider |
@@ -13,7 +21,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 | 2026-12-30 | Évolution calculée à périmètre constant | Ajouter un prompt ou un moteur ferait bouger le taux sans que rien n'ait changé | Relecture, à valider |
 | 2026-12-30 | Prompt modifié après usage : l'ancien est archivé, le nouveau repart de zéro | Les réponses restent rattachées à la question vraiment posée | Agent, à valider |
 | 2026-12-30 | Un lancement coupé ne reprend que sur clic | Relancer au démarrage dépenserait sans prévenir | Agent, à valider |
-| 2026-12-30 | Dépendances : zod (lire les réponses d'API et les formulaires), Geist (police embarquée), lucide-react (icônes) | Trois besoins précis, aucun service tiers appelé | Agent, à valider |
+| 2026-12-30 | Dépendance : zod | Lire les réponses d'API et les formulaires sans supposer leur forme | Agent, à valider |
 | 2026-12-30 | Gemini interrogé sans recherche web | Les conditions de l'API interdisent d'analyser les réponses ancrées sur Google Search, voir [la note](connaissances/gemini-recherche-interdite.md) | Agent, à valider |
 | 2026-12-30 | Aucune consigne système ajoutée au prompt | L'ancienne demandait de citer des marques, donc faussait la mesure | Agent, à valider |
 | 2026-12-30 | Prompts de type marque exclus du taux de présence | Le nom est dans la question, la réponse le reprend presque toujours | Agent, à valider |

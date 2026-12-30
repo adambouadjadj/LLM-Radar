@@ -19,7 +19,7 @@ async function demander<T>(schema: z.ZodType<T>, consigne: string, donnees: unkn
   try {
     return schema.parse(JSON.parse(texte.replace(/^```(?:json)?\s*|\s*```$/g, '')));
   } catch {
-    throw new ErreurMoteur("L'assistant a rendu une réponse inutilisable. Réessaie.");
+    throw new ErreurMoteur("L'assistant a rendu une réponse inutilisable. Réessayez.");
   }
 }
 

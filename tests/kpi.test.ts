@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { domainesCites, evolution, partDeVoix, position, presence, siteCite, type Ligne } from '@/kpi/calcul';
 import { ecartMoyen, wilson } from '@/kpi/stats';
-import { bornes, listeJours } from '@/kpi/vue';
+import { bornes } from '@/kpi/vue';
 
 let n = 0;
 const l = (x: Partial<Ligne> & { rangs?: number[] }): Ligne => ({
-  id: ++n, prompt_id: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], siteCite: false,
+  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], siteCite: false,
   mentions: (x.rangs ?? []).map((marque_id, i) => ({ marque_id, rang: i + 1 })), ...x,
 });
 
@@ -59,6 +59,5 @@ describe('KPI', () => {
   it('découpe deux périodes contiguës, y compris au changement d heure', () => {
     const b = bornes(7, new Date(2026, 2, 31, 10));
     expect(b).toEqual({ du: '2026-03-25', au: '2026-03-31', avantDu: '2026-03-18', avantAu: '2026-03-24' });
-    expect(listeJours(b.du, b.au)).toHaveLength(7);
   });
 });

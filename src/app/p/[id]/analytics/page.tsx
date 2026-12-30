@@ -1,0 +1,75 @@
+import type { Metadata } from 'next';
+import { NOM_TYPE } from '@/base/types';
+import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
+import { Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
+import { jourLong, pct } from '@/composants/format';
+import { Courbe } from '@/composants/graphiques';
+import { projetDe, type PropsPage } from '@/composants/projet';
+import { vue } from '@/kpi/vue';
+import { CATALOGUE } from '@/moteurs/catalogue';
+
+export const metadata: Metadata = { title: 'Analytics' };
+
+export default async function Analytics({ params, searchParams }: PropsPage) {
+  const projet = await projetDe(params);
+  const sp = await searchParams;
+  const v = vue(projet.id, lireJours(sp));
+  const moteur = v.moteurs.find((m) => m.moteur === lireMoteur(sp))?.moteur;
+  const ms = v.moteurs.filter((m) => !moteur || m.moteur === moteur);
+  const reponses = `${projet.chemin}/reponses`;
+  const nom = (m: (typeof ms)[number]) => CATALOGUE[m.moteur].nom;
+  const jours = [...new Set(ms.flatMap((m) => m.serie.map((s) => s.jour)))].sort().reverse();
+  const tete = <Tete titre="Analytics">La présence se lit moteur par moteur. Ils ne travaillent pas dans les mêmes conditions, les additionner n&apos;aurait pas de sens.</Tete>;
+  if (v.vide) return <>{tete}<Vide titre="Rien à analyser pour l'instant"><p>Il faut au moins une mesure pour tracer une courbe, et deux pour voir une évolution.</p><Lien className="btn" href={`${projet.chemin}/moniteurs`}>Lancer une mesure</Lien></Vide></>;
+  return (
+    <>
+      {tete}
+      <Filtres chemin={`${projet.chemin}/analytics`} jours={v.jours} moteur={moteur} moteurs={v.moteurs.map((m) => m.moteur)} />
+      <div className="cols" style={{ '--n': ms.length } as React.CSSProperties}>
+        {ms.map((m) => (
+          <section key={m.moteur}><div className="entete"><h2>{nom(m)}</h2><p>présence en %, bande à 95 %</p></div>
+            <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={220} titre={`Présence de ${v.cible.nom} chez ${nom(m)}`} vers={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique' })} /></section>
+        ))}
+      </div>
+      <Zone titre="Par type de prompt" note="Plus la case est soutenue, plus la marque est présente.">
+        <div className="scroll"><table className="matrice" style={{ minWidth: 180 + ms.length * 170 }}>
+          <thead><tr><th><span className="vh">Type</span></th>{ms.map((m) => <th key={m.moteur} scope="col">{nom(m)}</th>)}</tr></thead>
+          <tbody>{(['info', 'transac', 'concurrent'] as const).map((type) => (
+            <tr key={type}><th scope="row">{NOM_TYPE[type]}</th>{ms.map((m) => {
+              const p = m.parType.find((x) => x.type === type)!.presence;
+              return <td key={m.moteur}>{p ? <Lien className="case" href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', type })}
+                style={{ background: `color-mix(in oklab, var(--signal) ${Math.min(Math.round(p.taux * 78), 44)}%, var(--surface))` }}><b>{pct(p.taux)}</b><small>{pct(p.bas)} à {pct(p.haut)}, {p.n} rép.</small></Lien> : <span className="case pale">aucune réponse</span>}</td>;
+            })}</tr>
+          ))}</tbody>
+        </table></div>
+      </Zone>
+      <Zone titre="À quel rang la marque apparaît" note="Nombre de réponses selon l'ordre d'apparition parmi les marques suivies, sur les prompts qui n'en nomment aucune.">
+        <div className="scroll"><table className="egal" style={{ minWidth: 560 }}>
+          <thead><tr><th>Moteur</th>{['1re', '2e', '3e', '4e ou après', 'Absente', 'Réponses'].map((t) => <th key={t} className="num">{t}</th>)}</tr></thead>
+          <tbody>{ms.map((m) => {
+            const lien = (n: number, f: Record<string, string | number>) => <td className="num" key={JSON.stringify(f)}>{n ? <Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'neutre', ...f })}>{n}</Lien> : 0}</td>;
+            return <tr key={m.moteur}><td><b>{nom(m)}</b></td>{m.rangs.places.map((n, i) => lien(n, { rang: i + 1 }))}{lien(m.rangs.absente, { etat: 'absente' })}{lien(m.neutres, {})}</tr>;
+          })}</tbody>
+        </table></div>
+      </Zone>
+      <Zone titre="Valeurs par jour de mesure" note="Les mêmes chiffres que les courbes.">
+        <div className="scroll"><table style={{ minWidth: 640 }}>
+          <thead><tr><th>Jour</th>{ms.map((m) => [<th key={m.moteur} className="num">{nom(m)}</th>, <th key={`${m.moteur}i`} className="num">Intervalle</th>])}</tr></thead>
+          <tbody>{jours.map((j) => <tr key={j}><td>{jourLong(j)}</td>{ms.map((m) => {
+            const p = m.serie.find((s) => s.jour === j)?.presence;
+            return p ? [<td key={m.moteur} className="num"><Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', jour: j })}><b>{pct(p.taux)}</b></Lien></td>, <td key={`${m.moteur}i`} className="num doux">{pct(p.bas)} à {pct(p.haut)}</td>]
+              : [<td key={m.moteur} className="num pale">{'\u2013'}</td>, <td key={`${m.moteur}i`} />];
+          })}</tr>)}</tbody>
+        </table></div>
+      </Zone>
+      <Zone titre="Ce que ces chiffres ne disent pas">
+        <ul className="doux" style={{ maxWidth: '80ch', display: 'grid', gap: 6 }}>
+          <li>L&apos;intervalle vaut pour les prompts suivis, pas pour toutes les questions qu&apos;un client pourrait poser.</li>
+          <li>Il suppose des réponses indépendantes. Les répétitions d&apos;un même prompt se ressemblent : ajouter des prompts variés en dit plus que répéter les mêmes.</li>
+          <li>Une réponse d&apos;API n&apos;est pas la réponse exacte de l&apos;application grand public (ChatGPT, Perplexity, Gemini).</li>
+          <li>Une marque que vous n&apos;avez pas saisie n&apos;est pas détectée.</li>
+        </ul>
+      </Zone>
+    </>
+  );
+}

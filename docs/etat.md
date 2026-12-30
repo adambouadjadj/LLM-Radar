@@ -4,7 +4,9 @@ Mis à jour le 2026-12-30.
 
 ## Où on en est
 
-Étape 2 de [KICKOFF.md](../KICKOFF.md) finie : base SQLite, connecteurs OpenAI, Perplexity et Gemini, détection des marques, KPI, file de lancement, planificateur, mode démo. 48 tests passent sur des réponses simulées. Pas encore d'écran.
+Étapes 1 à 4 de [KICKOFF.md](../KICKOFF.md) finies : l'outil s'installe et s'utilise en local, voir le [README](../README.md). Le parcours complet a été essayé dans un navigateur avec la démo et de faux moteurs locaux, en clair, en sombre, sur mobile et au clavier.
+
+Reste l'étape 5 : licence MIT et contrôle automatique GitHub Actions.
 
 ## En attente
 
@@ -12,3 +14,5 @@ Mis à jour le 2026-12-30.
 | --- | --- |
 | Essai avec de vraies clés : aucun appel réel n'a été fait. Vérifier en particulier que la recherche forcée chez Perplexity s'arrête bien au bout de 3 étapes | Adam |
 | Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |
+| Retours sur le design | Adam |
+| Relire puis fusionner `travail/interface` dans `master` | Adam |

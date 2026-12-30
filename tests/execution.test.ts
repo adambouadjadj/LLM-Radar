@@ -12,6 +12,7 @@ import { reanalyser } from '@/analyse/analyser';
 import { annuler, creerLancement, executerLancement, nettoyerOrphelins, reprendre } from '@/execution/lancements';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
+import { filtrer, type Filtre } from '@/kpi/filtre';
 import { vue } from '@/kpi/vue';
 
 type Recu = { chemin: string; entetes: Record<string, unknown>; corps: Record<string, unknown> };
@@ -82,12 +83,15 @@ describe('lancement', () => {
     expect(JSON.stringify(g.corps)).not.toContain('google_search');
     expect(recus.some((r) => r.chemin === '/api.perplexity.ai/v1/agent')).toBe(true);
 
-    const v = vue(projet, 7, 'web');
-    expect(v).toMatchObject({ reponses: 12, reponsesOrganiques: 6, mentionsOrganiques: 6 });
-    expect(v.cadre.reponses).toBe(4); // Gemini reste à part
-    expect(v.cadre.position).toBe(2);
-    expect(v.cadre.siteCite).toMatchObject({ oui: 2, n: 4 });
-    expect(v.cadre.domaines).toContainEqual({ domaine: 'media.example', reponses: 2 });
+    const v = vue(projet, 7);
+    expect(v.lignes).toHaveLength(12);
+    expect(v.moteurs.map((m) => m.moteur)).toEqual(['openai', 'perplexity', 'gemini']);
+    for (const m of v.moteurs) expect(m).toMatchObject({ reponses: 4, organiques: 2, position: 2, presence: { oui: 2, n: 2 } });
+    const [openai, , gemini] = v.moteurs;
+    expect(gemini).toMatchObject({ siteCite: null, domaines: [] });
+    const domaine = openai!.domaines[0]!;
+    // Le chiffre affiché et la liste ouverte derrière lui donnent le même compte.
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: 'openai', base: 'organique', source: domaine.domaine })).toHaveLength(domaine.reponses);
   });
 
   it('relance vraiment un prompt déjà interrogé', async () => {
@@ -99,7 +103,10 @@ describe('lancement', () => {
   it('compte une erreur à part, jamais comme une absence', async () => {
     repondre = (r) => (String(r.corps.input).includes('Que vaut') ? { statut: 400, corps: { error: { message: 'non' } } } : ok('Escale Bleue')(r));
     await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
-    expect(vue(projet, 7, 'web')).toMatchObject({ reponses: 1, erreurs: 1 });
+    const v = vue(projet, 7);
+    expect(v.moteurs[0]).toMatchObject({ reponses: 1, erreurs: 1, presence: { oui: 1, n: 1 } });
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'erreur' })).toHaveLength(1);
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'absente' })).toHaveLength(0);
   });
 
   it('réessaie après une limite de débit', async () => {
@@ -134,7 +141,7 @@ describe('lancement', () => {
     nettoyerOrphelins();
     expect(lireLancement(id)!.statut).toBe('interrompu');
     expect(statuts()).toEqual({ ok: 1, attente: 1 });
-    expect(vue(projet, 7, 'web').mentionsOrganiques).toBe(1);
+    expect(vue(projet, 7).moteurs[0]!.presence!.oui).toBe(1);
     expect(recus).toHaveLength(0); // rien ne repart tout seul
     reprendre(id);
     await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
@@ -161,11 +168,11 @@ describe('historique', () => {
   it('recalcule les mentions quand un alias change, sans rappeler les moteurs', async () => {
     repondre = ok('Essaie EB Voyages');
     await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
-    expect(vue(projet, 7, 'web').mentionsOrganiques).toBe(0);
+    expect(vue(projet, 7).moteurs[0]!.presence!.oui).toBe(0);
     const c = listerMarques(projet).find((m) => m.cible)!;
     modifierMarque(projet, c.id, { ...c, alias: ['EB Voyages'] });
     reanalyser(projet);
-    expect(vue(projet, 7, 'web').mentionsOrganiques).toBe(1);
+    expect(vue(projet, 7).moteurs[0]!.presence!.oui).toBe(1);
     expect(recus).toHaveLength(2);
   });
   it('archive un prompt déjà interrogé au lieu de le réécrire', async () => {
@@ -200,10 +207,19 @@ describe('démo', () => {
   it('fournit deux périodes comparables, sans appel réseau ni coût', async () => {
     const id = creerDemo();
     expect(creerDemo()).toBe(id);
-    const v = vue(id, 30, 'web');
+    const v = vue(id, 30);
     expect(v.vide).toBe(false);
-    expect(v.parMoteur.every((m) => m.presence && m.evolution)).toBe(true);
-    expect(v.cadre.partDeVoix.reduce((a, p) => a + p.part!, 0)).toBeCloseTo(1);
+    expect(v.moteurs.every((m) => m.presence && m.evolution)).toBe(true);
+    for (const m of v.moteurs) {
+      expect(m.marques.reduce((a, p) => a + p.part!, 0)).toBeCloseTo(1);
+      const compte = (f: Filtre) => filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: m.moteur, ...f }).length;
+      expect(compte({ base: 'organique', etat: 'citee' })).toBe(m.presence!.oui);
+      expect(compte({ base: 'organique' })).toBe(m.presence!.n);
+      expect(compte({ etat: 'erreur' })).toBe(m.erreurs);
+      m.rangs.places.forEach((n, i) => expect(compte({ base: 'neutre', rang: i + 1 })).toBe(n));
+      for (const x of m.marques) expect(compte({ base: 'neutre', etat: 'citee', marque: x.marque_id })).toBe(x.reponses);
+      for (const x of m.serie) expect(compte({ base: 'organique', etat: 'citee', jour: x.jour })).toBe(x.presence.oui);
+    }
     await executerLancement(creerLancement(id, { moteurs: ['openai', 'gemini'], repetitions: 1, origine: 'manuel' }));
     expect(recus).toHaveLength(0);
     expect(un('SELECT count(*) n FROM reponses WHERE projet_id=? AND cout IS NOT NULL', id)).toEqual({ n: 0 });

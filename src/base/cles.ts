@@ -13,7 +13,7 @@ function lire(): Partial<Record<Moteur, string>> {
   try {
     return JSON.parse(readFileSync(chemin(), 'utf8')) as Partial<Record<Moteur, string>>;
   } catch {
-    throw new Error('Le fichier data/cles.json est illisible. Supprime-le puis ressaisis tes clés.');
+    throw new Error('Le fichier data/cles.json est illisible. Supprimez-le puis ressaisissez vos clés.');
   }
 }
 

@@ -1,5 +1,75 @@
 # LLM Radar
 
-Outil local de suivi de la présence d'une marque dans les réponses des LLM.
+Outil local qui mesure si ChatGPT, Perplexity et Gemini parlent de votre marque, à quel rang, avec quelles sources, et comment cela évolue. Vous branchez vos propres clés API. Tout reste sur votre machine : ni compte, ni serveur, ni statistique d'usage envoyée par LLM Radar.
 
-Refonte en cours : cette branche ne contient pas encore d'application utilisable. Avancement dans [docs/etat.md](docs/etat.md).
+## Installer
+
+Il faut [Node.js](https://nodejs.org) 24 ou plus.
+
+```
+git clone https://github.com/adambouadjadj/LLM-Radar.git
+cd LLM-Radar
+npm install
+npm run build
+npm start
+```
+
+Ouvrir ensuite http://127.0.0.1:3210.
+
+Pour regarder sans clé, choisir « Ouvrir la démo » : marques, sites et réponses y sont inventés, et un bandeau le rappelle.
+
+## Première mesure
+
+1. **Réglages** : coller au moins une clé API, OpenAI, Perplexity ou Gemini.
+2. **Nouveau suivi** : donner l'adresse du site, puis corriger la fiche, les concurrents et le persona.
+3. **Prompts** : garder, modifier ou ajouter des questions, réparties en quatre catégories.
+4. **Moniteurs** : choisir les moteurs et le nombre de répétitions. La marge attendue et le coût estimé s'affichent avant le lancement.
+
+Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affiché est une estimation : fixez aussi une limite de dépense chez eux.
+
+## Écrans
+
+| Écran | Ce qu'on y lit |
+| --- | --- |
+| Dashboard | Présence par moteur, évolution, part de voix, position, site cité, détail prompt par prompt |
+| Réponses | Le texte exact de chaque réponse, les marques repérées, les sources, les recherches faites par le moteur |
+| Analytics | Courbes, présence par type de prompt, rang d'apparition |
+| Concurrents | Classement et prompts où un concurrent vous devance |
+| Prompts, Moniteurs | Questions suivies, lancements, relances programmées, historique |
+| Brand book, Personas | Ce que l'outil cherche, et pour qui les questions sont écrites |
+
+Chaque taux s'ouvre sur les réponses qui le composent. L'export CSV donne toutes les réponses.
+
+## Lire les chiffres
+
+- La **présence** est la part des réponses qui citent la marque, hors prompts qui contiennent déjà son nom.
+- Elle vient toujours avec un intervalle à 95 % : une IA ne répond pas deux fois pareil. Il décrit les prompts suivis, pas toutes les questions possibles.
+- Les moteurs ne sont jamais additionnés, car ils ne travaillent pas dans les mêmes conditions.
+- Un appel en erreur est exclu des calculs, jamais compté comme une absence.
+
+Définitions complètes : [docs/brief.md](docs/brief.md).
+
+## Limites
+
+- L'outil interroge les API, pas les applications grand public. Les réponses peuvent différer de celles de ChatGPT, de Perplexity ou de Gemini à l'écran.
+- Gemini est interrogé sans recherche web, car les conditions de Google interdisent d'analyser ses réponses appuyées sur Search. Il n'a donc pas de sources.
+- Les relances programmées partent seulement si l'application est ouverte. Un passage manqué est rattrapé une fois à la réouverture.
+- La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
+- Cette version a été testée avec des moteurs simulés. Elle n'a pas encore été essayée avec de vraies clés.
+
+## Données et sécurité
+
+- Base et clés sont dans le dossier `data/`, ignoré par git. Les clés y sont **en clair** : protégez votre session et ne partagez pas ce dossier.
+- L'application n'écoute que sur votre machine et refuse les requêtes adressées à un autre nom d'hôte.
+- Une clé enregistrée n'est jamais renvoyée au navigateur.
+- Next.js collecte des statistiques techniques anonymes. Pour les couper : `npx next telemetry disable`.
+- Pour sauvegarder, fermer l'application et copier `data/`. Pour tout effacer, supprimer ce dossier.
+
+## Développer
+
+```
+npm run dev
+npm run check
+```
+
+Règles du projet dans [AGENTS.md](AGENTS.md), avancement dans [docs/etat.md](docs/etat.md), choix et raisons dans [docs/decisions.md](docs/decisions.md).

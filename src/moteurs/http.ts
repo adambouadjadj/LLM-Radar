@@ -63,12 +63,12 @@ export async function appeler(url: string, entetes: Record<string, string>, corp
       if (signal?.aborted) throw new ErreurMoteur('Annulé.');
       // Pas de nouvel essai après un délai dépassé : la première requête a pu être facturée.
       if (delai.aborted) throw new ErreurMoteur('Pas de réponse après 3 minutes.');
-      throw new ErreurMoteur('Connexion impossible au moteur. Vérifie ta connexion internet.');
+      throw new ErreurMoteur('Connexion impossible au moteur. Vérifiez votre connexion internet.');
     }
     if (statut >= 200 && statut < 300) return texte;
 
     const detail = masquer(messageApi(texte), cle);
-    if (statut === 401 || statut === 403 || /API_KEY_INVALID|API key not valid/i.test(texte)) throw new ErreurMoteur(`Clé refusée (${statut}). Vérifie-la dans les réglages.`, true);
+    if (statut === 401 || statut === 403 || /API_KEY_INVALID|API key not valid/i.test(texte)) throw new ErreurMoteur(`Clé refusée (${statut}). Vérifiez-la dans les réglages.`, true);
     if (statut === 402 || /insufficient_quota|exceeded your current quota/i.test(texte)) throw new ErreurMoteur('Crédit épuisé ou facturation non activée chez ce fournisseur.', true);
     if (statut === 404) throw new ErreurMoteur(`Modèle introuvable ou non accessible avec cette clé. ${detail}`.trim(), true);
     if (!A_RETENTER.has(statut) || essai >= TENTATIVES) throw new ErreurMoteur(`Erreur ${statut}. ${detail}`.trim());

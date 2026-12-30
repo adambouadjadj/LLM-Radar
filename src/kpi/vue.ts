@@ -1,15 +1,11 @@
-// Assemble les KPI affichés, pour une période et un groupe de moteurs.
-import { un } from '@/base/connexion';
-import { listerMarques, listerMoniteurs, listerPrompts } from '@/base/donnees';
-import { MOTEURS, type Moteur } from '@/base/types';
+// Assemble les KPI affichés sur une période, moteur par moteur. Les moteurs ne sont jamais additionnés.
+import { listerMarques, listerPrompts } from '@/base/donnees';
+import { MOTEURS, type Marque, type Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { domainesCites, evolution, grouper, neutres, organiques, partDeVoix, position, presence, siteCite } from './calcul';
-import { chargerLignes, jourLocal } from './lignes';
+import { domainesCites, duel, evolution, grouper, neutres, organiques, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
+import { chargerErreurs, chargerLignes, jourLocal, type Erreur } from './lignes';
 
-export const PERIODES = [7, 30, 90, 365] as const;
-// « web » : moteurs qui cherchent sur le web. Gemini, qui répond de mémoire, ne s'y mélange jamais.
-export type Portee = 'web' | Moteur;
-export const moteursDe = (p: Portee): Moteur[] => (p === 'web' ? MOTEURS.filter((m) => CATALOGUE[m].rechercheWeb) : [p]);
+
 
 export function bornes(jours: number, maintenant = new Date()) {
   const jour = (n: number) => {
@@ -21,65 +17,59 @@ export function bornes(jours: number, maintenant = new Date()) {
   return { du: jour(jours - 1), au: jour(0), avantDu: jour(2 * jours - 1), avantAu: jour(jours) };
 }
 
-export function listeJours(du: string, au: string): string[] {
-  const l: string[] = [];
-  for (const d = new Date(`${du}T12:00:00`); jourLocal(d) <= au; d.setDate(d.getDate() + 1)) l.push(jourLocal(d));
-  return l;
+function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreur[], marques: Marque[], cible: Marque) {
+  const l = organiques(toutes);
+  const base = neutres(l);
+  const rangs = base.map((x) => rangDe(x, cible.id));
+  return {
+    moteur,
+    reponses: toutes.length,
+    organiques: l.length,
+    neutres: base.length,
+    erreurs: erreurs.length,
+    presence: presence(l, cible.id),
+    evolution: evolution(organiques(avant), l, cible.id),
+    // Perplexity ou OpenAI peuvent répondre sans chercher : on le dit au lieu de le cacher.
+    sansRecherche: CATALOGUE[moteur].rechercheWeb ? l.filter((x) => !x.recherche_web).length : 0,
+    position: position(l, cible.id),
+    siteCite: siteCite(l),
+    domaines: domainesCites(l),
+    marques: partDeVoix(l, marques.map((m) => m.id)).map((p) => ({
+      ...p, marque: marques.find((m) => m.id === p.marque_id)!, position: position(l, p.marque_id), duel: duel(l, cible.id, p.marque_id),
+    })),
+    parType: (['info', 'transac', 'concurrent'] as const).map((type) => ({ type, presence: presence(l.filter((x) => x.type === type), cible.id) })),
+    rangs: { places: [1, 2, 3, 4].map((r) => rangs.filter((x) => x !== null && (r === 4 ? x >= 4 : x === r)).length), absente: rangs.filter((x) => x === null).length },
+    serie: [...grouper(l, (x) => x.jour)].flatMap(([jour, x]) => {
+      const p = presence(x, cible.id);
+      return p ? [{ jour, presence: p }] : [];
+    }),
+  };
 }
+export type Mesure = ReturnType<typeof mesurer>;
 
-export function vue(projet: number, jours: number, portee: Portee, maintenant = new Date()) {
+export function vue(projet: number, jours: number, maintenant = new Date()) {
   const marques = listerMarques(projet);
   const cible = marques.find((m) => m.cible)!;
-  const prompts = listerPrompts(projet, true);
   const toutes = chargerLignes(projet);
+  const echecs = chargerErreurs(projet);
   const b = bornes(jours, maintenant);
-  const periode = toutes.filter((l) => l.jour >= b.du && l.jour <= b.au);
+  const dedans = <T extends { jour: string }>(l: T[]) => l.filter((x) => x.jour >= b.du && x.jour <= b.au);
+  const lignes = dedans(toutes);
+  const erreurs = dedans(echecs);
   const avant = toutes.filter((l) => l.jour >= b.avantDu && l.jour <= b.avantAu);
-  const orga = organiques(periode);
-  const orgaAvant = organiques(avant);
-  const choix = new Set(moteursDe(portee));
-  const cadre = orga.filter((l) => choix.has(l.moteur));
-  const cadreAvant = orgaAvant.filter((l) => choix.has(l.moteur));
+  const parPrompt = grouper(lignes, (l) => l.prompt_id);
 
-  const parMoteur = MOTEURS.map((m) => {
-    const l = orga.filter((x) => x.moteur === m);
-    return {
-      moteur: m, reponses: periode.filter((x) => x.moteur === m).length, presence: presence(l, cible.id),
-      evolution: evolution(orgaAvant.filter((x) => x.moteur === m), l, cible.id),
-      sansRecherche: CATALOGUE[m].rechercheWeb ? l.filter((x) => !x.recherche_web).length : 0,
-    };
-  });
-  const erreurs = un<{ n: number }>("SELECT count(*) n FROM reponses WHERE projet_id=? AND statut='erreur' AND recu_le >= ?", projet, new Date(`${b.du}T00:00:00`).toISOString())!.n;
-
-  const parJour = grouper(orga, (l) => `${l.jour}|${l.moteur}`);
-  const volume = grouper(periode, (l) => `${l.jour}|${l.moteur}`);
-  const parPrompt = grouper(periode, (l) => l.prompt_id);
   return {
-    bornes: b, cible, marques, vide: toutes.length === 0,
-    moniteursActifs: listerMoniteurs(projet).filter((m) => m.actif).length,
-    promptsActifs: prompts.filter((p) => p.statut === 'actif').length,
-    reponses: periode.length, erreurs,
-    mentionsOrganiques: orga.filter((l) => l.mentions.some((m) => m.marque_id === cible.id)).length,
-    reponsesOrganiques: orga.length,
-    parMoteur,
-    cadre: {
-      reponses: cadre.length, neutres: neutres(cadre).length, position: position(cadre, cible.id), siteCite: siteCite(cadre), domaines: domainesCites(cadre),
-      partDeVoix: partDeVoix(cadre, marques.map((m) => m.id)).map((p) => ({
-        ...p, marque: marques.find((m) => m.id === p.marque_id)!, evolution: evolution(neutres(cadreAvant), neutres(cadre), p.marque_id),
-      })),
-      parType: (['info', 'transac', 'concurrent'] as const).map((type) => ({ type, presence: presence(cadre.filter((l) => l.type === type), cible.id) })),
-    },
-    serie: listeJours(b.du, b.au).map((jour) => ({
-      jour,
-      moteurs: Object.fromEntries(MOTEURS.map((m) => [m, {
-        presence: presence(parJour.get(`${jour}|${m}`) ?? [], cible.id), reponses: volume.get(`${jour}|${m}`)?.length ?? 0,
-      }])) as Record<Moteur, { presence: ReturnType<typeof presence>; reponses: number }>,
-    })),
-    parPrompt: prompts.filter((p) => p.statut !== 'archive' || parPrompt.has(p.id)).map((p) => {
-      const l = parPrompt.get(p.id) ?? [];
-      // Sur un prompt marque, on montre si la marque est reprise, sans l'ajouter aux taux organiques.
-      const brut = (x: typeof l) => (p.type === 'marque' ? presence(x.map((y) => ({ ...y, nommees: [] })), cible.id) : presence(x, cible.id));
-      return { prompt: p, reponses: l.length, moteurs: Object.fromEntries(MOTEURS.map((m) => [m, brut(l.filter((x) => x.moteur === m))])) as Record<Moteur, ReturnType<typeof presence>> };
+    bornes: b, jours, cible, marques, lignes, erreurs,
+    vide: toutes.length + echecs.length === 0,
+    // Seuls les moteurs déjà interrogés prennent de la place à l'écran.
+    moteurs: MOTEURS.filter((m) => toutes.some((l) => l.moteur === m) || echecs.some((l) => l.moteur === m))
+      .map((m) => mesurer(m, lignes.filter((l) => l.moteur === m), avant.filter((l) => l.moteur === m), erreurs.filter((l) => l.moteur === m), marques, cible)),
+    prompts: listerPrompts(projet, true).filter((p) => p.statut !== 'archive' || parPrompt.has(p.id)).map((prompt) => {
+      const l = parPrompt.get(prompt.id) ?? [];
+      // Sur un prompt marque, on montre si le nom est repris, sans jamais l'ajouter aux taux.
+      const base = prompt.type === 'marque' ? l.map((x) => ({ ...x, nommees: [] })) : l;
+      return { prompt, lignes: l, presence: (m: Moteur) => presence(base.filter((x) => x.moteur === m), cible.id) };
     }),
   };
 }

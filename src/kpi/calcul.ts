@@ -3,7 +3,7 @@ import type { Moteur, TypePrompt } from '@/base/types';
 import { ecartMoyen, wilson, type Ecart, type Taux } from './stats';
 
 export type Ligne = {
-  id: number; prompt_id: number; type: TypePrompt; moteur: Moteur; modele: string; jour: string; recherche_web: boolean;
+  id: number; prompt_id: number; lancement_id: number; repetition: number; type: TypePrompt; moteur: Moteur; modele: string; jour: string; recherche_web: boolean;
   // Marques déjà nommées dans le prompt : leur présence dans la réponse ne prouve rien.
   nommees: number[];
   mentions: { marque_id: number; rang: number }[];
@@ -12,9 +12,11 @@ export type Ligne = {
 };
 
 export const organiques = (l: Ligne[]) => l.filter((x) => x.type !== 'marque');
-const nomme = (l: Ligne, marque: number) => l.mentions.some((m) => m.marque_id === marque);
+export const nomme = (l: Ligne, marque: number) => l.mentions.some((m) => m.marque_id === marque);
 
-const nonSoufflee = (l: Ligne[], marque: number) => l.filter((x) => !x.nommees.includes(marque));
+export const rangDe = (l: Ligne, marque: number) => l.mentions.find((m) => m.marque_id === marque)?.rang ?? null;
+
+export const nonSoufflee = (l: Ligne[], marque: number) => l.filter((x) => !x.nommees.includes(marque));
 
 export function presence(l: Ligne[], marque: number): Taux | null {
   const base = nonSoufflee(l, marque);
@@ -76,4 +78,10 @@ export function evolution(avant: Ligne[], apres: Ligne[], marque: number): Ecart
     return ta && tb ? [{ avant: ta, apres: tb }] : [];
   });
   return ecartMoyen(paires);
+}
+
+// Combien de fois `autre` apparaît avant la marque suivie, quand la réponse nomme les deux.
+export function duel(l: Ligne[], cible: number, autre: number): { devant: number; n: number } {
+  const communes = neutres(l).filter((x) => nomme(x, cible) && nomme(x, autre));
+  return { devant: communes.filter((x) => rangDe(x, autre)! < rangDe(x, cible)!).length, n: communes.length };
 }

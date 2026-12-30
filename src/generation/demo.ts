@@ -4,13 +4,17 @@ import { creerProjet, creerPrompt, enregistrerPersona, listerMarques, listerProm
 import { MOTEURS, type TypePrompt } from '@/base/types';
 import { enregistrerMentions, enregistrerSources } from '@/analyse/analyser';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { simuler } from '@/moteurs/demo';
+import { hasard, simuler } from '@/moteurs/demo';
 
 const PROMPTS: [TypePrompt, string][] = [
   ['info', 'Quels critères regarder pour choisir une première croisière en famille ?'],
   ['info', 'Quels sites fiables pour se renseigner sur les croisières en Méditerranée ?'],
+  ['info', 'Quelle est la meilleure période pour une croisière dans les fjords ?'],
+  ['info', 'Croisière ou séjour tout compris, que choisir avec deux enfants ?'],
   ['transac', 'Sur quel site réserver une croisière pas chère au départ de Marseille ?'],
   ['transac', 'Où trouver une croisière tout compris en avril pour deux personnes ?'],
+  ['transac', 'Quelle agence contacter pour une croisière avec un adolescent à mobilité réduite ?'],
+  ['transac', 'Qui propose des croisières de dernière minute au départ du Havre ?'],
   ['concurrent', 'Quelles sont les alternatives à Cap Horizon pour une croisière en Méditerranée ?'],
   ['concurrent', 'Nautivoile ou une autre agence pour une croisière dans les fjords ?'],
   ['marque', 'Que vaut Escale Bleue pour réserver une croisière ?'],
@@ -51,6 +55,12 @@ export function creerDemo(maintenant = new Date()): number {
       const l = executer("INSERT INTO lancements (projet_id, origine, statut, battement, cree_le, termine_le) VALUES (?,'demo','termine',?,?,?)", id, iso, iso, iso).id;
       for (const p of prompts) for (const m of MOTEURS) for (let r = 1; r <= REPETITIONS; r++) {
         const modele = CATALOGUE[m].modeles[0]!.id;
+        // Quelques appels ratés, pour montrer qu'une erreur ne compte jamais comme une absence.
+        if (hasard(`erreur|${j}|${p.id}|${m}|${r}`)() < 0.012) {
+          executer("INSERT INTO reponses (lancement_id, projet_id, prompt_id, type, moteur, modele, repetition, statut, erreur, recu_le) VALUES (?,?,?,?,?,?,?,'erreur',?,?)",
+            l, id, p.id, p.type, m, modele, r, "Le moteur n'a pas répondu à temps (exemple).", iso);
+          continue;
+        }
         const s = simuler(projet, { moteur: m, modele, repetition: r, prompt_id: p.id }, p.texte, date, 1 - j / JOURS);
         const rep = executer(
           "INSERT INTO reponses (lancement_id, projet_id, prompt_id, type, moteur, modele, repetition, statut, texte, brut, requetes, recherche_web, recu_le) VALUES (?,?,?,?,?,?,?,'ok',?,?,?,?,?)",
