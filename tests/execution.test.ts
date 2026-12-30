@@ -10,8 +10,8 @@ import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
 import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
-import { annuler, creerLancement, executerLancement, nettoyerOrphelins, reprendre } from '@/execution/lancements';
-import { aDesReponses, resteEstime, suivreMesure } from '@/execution/lecture';
+import { annuler, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
+import { aDesReponses, finNonVue, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
 import { filtrer, type Filtre } from '@/kpi/filtre';
@@ -201,6 +201,49 @@ describe('lancement', () => {
     expect(statuts()).toEqual({ erreur: 20 });
     expect(recus.length).toBeLessThanOrEqual(3);
     expect(JSON.stringify(tous('SELECT * FROM reponses'))).not.toContain('cle-essai');
+  });
+
+  it('garde le détail d un refus de quota, sans la clé', async () => {
+    repondre = () => ({ statut: 429, corps: { error: { message: 'You exceeded your current quota. cle-essai-gemini', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDay-FreeTier' }] }] } } });
+    await executerLancement(creerLancement(projet, { moteurs: ['gemini'], repetitions: 5, origine: 'manuel' }));
+    expect(recus.length).toBeLessThanOrEqual(3);
+    expect(un('SELECT DISTINCT erreur FROM reponses')).toEqual({ erreur: expect.stringMatching(/^Limite du jour/) });
+    expect(un('SELECT brut FROM reponses WHERE brut IS NOT NULL')).toEqual({ brut: expect.stringContaining('PerDay') });
+    expect(JSON.stringify(tous('SELECT * FROM reponses'))).not.toContain('cle-essai');
+  });
+
+  it('arrête un moteur qui ne répond plus, sans bloquer les autres', async () => {
+    repondre = (r) => (r.chemin.includes('openai') ? { statut: 503, corps: {}, entetes: { 'retry-after': '0.01' } } : ok('ok')(r));
+    await executerLancement(creerLancement(projet, { moteurs: ['openai', 'perplexity'], repetitions: 10, origine: 'manuel' }));
+    expect(tous("SELECT moteur, statut, count(*) n FROM reponses GROUP BY 1, 2")).toEqual([{ moteur: 'openai', statut: 'erreur', n: 20 }, { moteur: 'perplexity', statut: 'ok', n: 20 }]);
+    expect(recus.filter((r) => r.chemin.includes('openai')).length).toBeLessThanOrEqual(4 * 8);
+    expect(un("SELECT count(*) n FROM reponses WHERE erreur LIKE 'Appel non envoyé%'")).toEqual({ n: expect.any(Number) });
+  });
+
+  it('annonce la fin, puis ne relance que les échecs et garde leur coût', async () => {
+    const tronquee = { statut: 200, corps: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [], usage: { cost: { total_cost: 0.07 } } } };
+    repondre = (r) => (r.chemin.includes('perplexity') ? tronquee : ok('Escale Bleue')(r));
+    const id = creerLancement(projet, { moteurs: ['openai', 'perplexity'], repetitions: 1, origine: 'manuel' });
+    expect(finNonVue()).toBeUndefined();
+    await executerLancement(id);
+    const fin = finNonVue()!;
+    expect(fin).toMatchObject({ id, valides: 2, erreurs: 2 });
+    marquerVue(id, 'autre date');
+    expect(finNonVue()).toBeDefined();
+    marquerVue(id, fin.termine_le!);
+    expect(finNonVue()).toBeUndefined();
+
+    recus = [];
+    repondre = ok('Escale Bleue');
+    relancerEchecs(id);
+    expect(() => relancerEchecs(id)).toThrow(/déjà en cours/);
+    await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
+    expect(recus).toHaveLength(2);
+    expect(recus.every((r) => r.chemin.includes('perplexity'))).toBe(true);
+    expect(listerLancements(projet)[0]).toMatchObject({ valides: 4, erreurs: 0 });
+    expect(listerLancements(projet)[0]!.cout).toBeCloseTo(0.14);
+    expect(finNonVue()).toMatchObject({ id });
+    expect(() => relancerEchecs(id)).toThrow(/Aucun appel/);
   });
 
   it('refuse un second lancement simultané et un lancement trop gros', () => {

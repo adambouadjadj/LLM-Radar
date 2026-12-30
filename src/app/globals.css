@@ -21,6 +21,7 @@ button{cursor:pointer}
 
 /* Bandeau : mode démo, mesure en cours ou interrompue */
 .bandeau{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:6px var(--e-6);background:var(--encre);color:var(--fond);font-size:var(--t-1)}
+.annonce{display:flex;flex-wrap:wrap;gap:12px var(--e-6);align-items:center;justify-content:space-between;padding:14px var(--e-6);background:var(--haut);border-bottom:1px solid var(--bord)}.annonce>div:first-child{flex:1 1 40ch;max-width:90ch}
 .bandeau a{min-height:24px;display:inline-flex;align-items:center;text-decoration-color:currentColor}
 .bandeau progress{accent-color:var(--fond);height:8px;width:160px}
 
@@ -254,7 +255,7 @@ nav h2{padding:0 10px 4px;color:var(--encre-3);font-weight:450;font-size:var(--t
 .projets{padding-inline:8px!important;margin-bottom:18px!important;min-height:36px!important;padding-block:4px!important}
 .choix-prompt{width:auto!important;max-width:340px;flex:1 1 200px;min-height:34px!important;padding-block:4px!important}
 .graphe g.pt{cursor:pointer}
-@media(max-width:940px){.bandeau{padding-inline:16px}.rangee{grid-template-columns:minmax(0,1fr) auto}}
+@media(max-width:940px){.bandeau,.annonce{padding-inline:16px}.rangee{grid-template-columns:minmax(0,1fr) auto}}
 @media(max-width:940px){
   .recherche{min-height:44px;margin-left:auto;padding-inline:14px;border-color:var(--bord)}.recherche kbd{display:none}
   .taux.cap span{letter-spacing:-.04em;font-size:12px}

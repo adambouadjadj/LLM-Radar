@@ -20,7 +20,10 @@ const Reponse = z.looseObject({
       type: z.string(), text: z.string().optional(), refusal: z.string().optional(), annotations: z.array(Annotation).nullish(),
     })).nullish(),
   })),
-  usage: z.looseObject({ input_tokens: z.number(), output_tokens: z.number() }).nullish(),
+  usage: z.looseObject({
+    input_tokens: z.number(), output_tokens: z.number(),
+    input_tokens_details: z.looseObject({ cached_tokens: z.number().nullish(), cache_write_tokens: z.number().nullish() }).nullish(),
+  }).nullish(),
 });
 
 export function lireReponseOpenAI(brut: string, modele: string): Resultat {
@@ -30,7 +33,7 @@ export function lireReponseOpenAI(brut: string, modele: string): Resultat {
   // Le coût est calculé avant tout refus : une réponse tronquée est facturée comme une autre.
   const recherches = r.output.filter((e) => e.type === 'web_search_call' && e.action?.type === 'search').length;
   const cout = r.usage
-    ? coutTokens(trouverModele('openai', modele), r.usage.input_tokens, r.usage.output_tokens) + recherches * CATALOGUE.openai.prixRecherche
+    ? coutTokens(trouverModele('openai', modele), r.usage.input_tokens, r.usage.output_tokens, r.usage.input_tokens_details?.cached_tokens ?? 0, r.usage.input_tokens_details?.cache_write_tokens ?? 0) + recherches * CATALOGUE.openai.prixRecherche
     : null;
   if (r.incomplete_details?.reason === 'max_output_tokens') throw new ErreurMoteur(PLAFOND_ATTEINT, false, brut, cout);
   if (r.status && r.status !== 'completed') throw new ErreurMoteur(`Réponse incomplète (${r.status}).`, false, brut, cout);

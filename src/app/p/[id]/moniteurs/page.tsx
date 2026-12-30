@@ -12,10 +12,11 @@ import { Composeur } from '@/composants/lancement';
 import { Mesure } from '@/composants/mesure';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { coutUnitaire, MAX_REPONSES, modeleChoisi } from '@/execution/lancements';
-import { listerLancements, mesureActive, resteEstime, suivreMesure } from '@/execution/lecture';
+import { listerEchecs, listerLancements, mesureActive, resteEstime, suivreMesure } from '@/execution/lecture';
 import { organiques, presence } from '@/kpi/calcul';
 import { chargerLignes } from '@/kpi/lignes';
 import { CATALOGUE } from '@/moteurs/catalogue';
+import { resumerEchecs } from '@/moteurs/causes';
 
 export const metadata: Metadata = { title: 'Moniteurs' };
 const STATUTS = { en_cours: 'En cours', termine: 'Terminée', interrompu: 'Interrompue', annule: 'Arrêtée' };
@@ -28,8 +29,10 @@ export default async function Moniteurs({ params }: PropsPage) {
   const moniteurs = listerMoniteurs(projet.id);
   const lancements = listerLancements(projet.id);
   const active = mesureActive(projet.id);
-  // Une mesure finie reste affichée une heure, avec le lien vers ses résultats.
-  const finie = !active && lancements[0]?.origine !== 'demo' && lancements[0]?.termine_le && Date.now() - Date.parse(lancements[0].termine_le) < 3_600_000 ? lancements[0] : undefined;
+  // Une mesure finie reste affichée une heure, et tant qu'elle n'a pas été vue ou qu'il reste des échecs à relancer.
+  const derniere = lancements[0];
+  const finie = !active && derniere?.origine !== 'demo' && derniere?.termine_le
+    && (!derniere.vue || derniere.erreurs > 0 || Date.now() - Date.parse(derniere.termine_le) < 3_600_000) ? derniere : undefined;
   const montree = active ?? finie;
   const tourne = active?.statut === 'en_cours';
   const cible = listerMarques(projet.id).find((m) => m.cible)!;
@@ -40,9 +43,12 @@ export default async function Moniteurs({ params }: PropsPage) {
   const premiere = finie && finie.valides > 0 && lancements.length === 1;
   const reponses = `${projet.chemin}/reponses`;
   const titre = tourne ? 'Mesure en cours' : active ? 'Mesure interrompue' : finie?.statut === 'annule' ? 'Mesure arrêtée' : finie?.valides ? 'Mesure terminée' : 'Mesure terminée sans réponse';
-  const piloter = (quoi: 'arreter' | 'reprendre', texte: string, classe: string, confirmer?: string) => (
+  const echecs = montree?.erreurs ? listerEchecs(montree.id) : [];
+  const prixEchecs = echecs.reduce((a, e) => a + e.n * coutUnitaire(e.moteur).dollars, 0);
+  const facture = projet.demo ? 'Simulé, rien ne sera facturé.' : `Environ ${dollars(prixEchecs)}, facturés sur vos clés.`;
+  const piloter = (quoi: 'arreter' | 'reprendre' | 'relancer', texte: string, classe: string, confirmer?: string) => (
     <Formulaire action={piloterLancementAction} confirmer={confirmer}>
-      <input type="hidden" name="projet" value={projet.id} /><input type="hidden" name="lancement" value={active!.id} /><input type="hidden" name="quoi" value={quoi} /><Envoyer className={classe}>{texte}</Envoyer>
+      <input type="hidden" name="projet" value={projet.id} /><input type="hidden" name="lancement" value={montree!.id} /><input type="hidden" name="quoi" value={quoi} /><Envoyer className={classe}>{texte}</Envoyer>
     </Formulaire>
   );
   return (
@@ -55,13 +61,21 @@ export default async function Moniteurs({ params }: PropsPage) {
           : active ? `L'application s'est arrêtée pendant la mesure. ${montree.valides > 1 ? `Les ${nb(montree.valides)} réponses déjà reçues sont gardées` : 'Ce qui est reçu est gardé'}, il reste ${pluriel(active.restantes, 'appel')} à faire.` : undefined}>
           <Mesure moteurs={suivi} tourne={tourne} reste={tourne ? resteEstime(suivi) : null}
             presences={new Map(suivi.map((m) => [m.moteur, presence(direct.filter((l) => l.moteur === m.moteur), cible.id)]))}>
-            {montree.erreurs > 0 && <p className="message err">{pluriel(montree.erreurs, 'appel')} en erreur, hors calcul. <Lien href={adresse(reponses, { lancement: montree.id, etat: 'erreur' })}>Voir pourquoi</Lien></p>}
+            {montree.erreurs > 0 && (
+              <div className="message">
+                <p className="message err">{pluriel(montree.erreurs, 'appel')} en erreur, hors calcul. <Lien href={adresse(reponses, { jours: 365, lancement: montree.id, etat: 'erreur' })}>Voir le détail</Lien></p>
+                {resumerEchecs(echecs).map((e) => <p key={e.quoi}>{e.quoi} {!tourne && e.faire}</p>)}
+              </div>
+            )}
             <div className="outils">
               {finie && finie.valides > 0 && <Lien className="btn fort geant" href={projet.chemin}>Voir les résultats</Lien>}
+              {finie && finie.erreurs > 0 && piloter('relancer', finie.erreurs > 1 ? `Relancer les ${nb(finie.erreurs)} échecs` : "Relancer l'échec", finie.valides ? 'btn' : 'btn fort geant',
+                `Relancer ${pluriel(finie.erreurs, 'appel')} ? ${facture}`)}
               {active?.statut === 'interrompu' && piloter('reprendre', `Reprendre les ${nb(active.restantes)} appels restants`, 'btn fort geant')}
               {montree.valides > 0 && <Lien className="btn" href={adresse(reponses, { lancement: montree.id, etat: 'valide' })}>Lire les réponses reçues</Lien>}
               {active && piloter('arreter', 'Arrêter la mesure', 'btn nu', 'Arrêter cette mesure ? Les réponses déjà reçues sont gardées.')}
             </div>
+            {finie && finie.erreurs > 0 && <p className="aide">Relancer ne redemande que les appels en échec. {facture}</p>}
           </Mesure>
         </Zone>
       )}

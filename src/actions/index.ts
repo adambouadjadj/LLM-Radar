@@ -11,6 +11,7 @@ import { reanalyser } from '@/analyse/analyser';
 import { domaineDe } from '@/analyse/domaines';
 import { contient } from '@/analyse/mentions';
 import * as l from '@/execution/lancements';
+import { marquerVue } from '@/execution/lecture';
 import { prochainPassage } from '@/execution/planificateur';
 import { assistantDisponible, ficheAvecIA, ficheSansIA, promptsAvecIA, promptsSansIA, type Fiche } from '@/generation/assistant';
 import { creerDemo } from '@/generation/demo';
@@ -234,11 +235,17 @@ export async function lancerAction(_: Etat, f: FormData): Promise<Etat> {
 export async function piloterLancementAction(_: Etat, f: FormData): Promise<Etat> {
   return essayer(() => {
     const n = id.parse(f.get('lancement'));
-    if (f.get('quoi') === 'reprendre') l.reprendre(n);
+    const quoi = z.enum(['reprendre', 'relancer', 'arreter']).parse(f.get('quoi'));
+    if (quoi === 'reprendre') l.reprendre(n);
+    else if (quoi === 'relancer') l.relancerEchecs(n);
     else l.annuler(n);
     rafraichir(id.parse(f.get('projet')));
-    return f.get('quoi') === 'reprendre' ? 'Mesure reprise.' : 'Arrêt demandé.';
+    return { reprendre: 'Mesure reprise.', relancer: 'Échecs relancés.', arreter: 'Arrêt demandé.' }[quoi];
   });
+}
+export async function marquerVueAction(lancement: number, termine: string, recharger: boolean): Promise<void> {
+  marquerVue(id.parse(lancement), z.string().max(40).parse(termine));
+  if (recharger) rafraichir();
 }
 
 // Moniteurs
