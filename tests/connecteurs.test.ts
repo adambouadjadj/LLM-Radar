@@ -131,7 +131,7 @@ it('dit les échecs en une phrase par moteur, et quoi faire', () => {
     { moteur: 'openai', erreur: null, n: 1 },
   ])).toEqual([
     { quoi: 'Gemini : 20 pour quota ou crédit épuisé, 12 sans réponse.', faire: "Vérifiez l'offre et la facturation chez Gemini avant de relancer." },
-    { quoi: 'OpenAI : 1 pour une autre raison.', faire: 'Le détail est dans les réponses en erreur.' },
+    { quoi: 'OpenAI : 1 pour une cause non reconnue.', faire: 'Le détail est dans les réponses en erreur.' },
   ]);
 });
 

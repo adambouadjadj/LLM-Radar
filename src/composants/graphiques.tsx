@@ -41,6 +41,7 @@ export function Courbe({ points, du, au, titre, h: H = 96, vers }: { points: Poi
         {[0, 0.5, 1].map((v) => <g key={v}><line x1={g} x2={W - d} y1={y(v)} y2={y(v)} stroke="var(--trait)" /><text x={g - 8} y={y(v) + 4} textAnchor="end">{v * 100}</text></g>)}
         <path d={`M${chemin(points, (p) => p.haut)}L${chemin(points.toReversed(), (p) => p.bas)}Z`} fill="var(--lavis)" />
         <path d={`M${chemin(points, (p) => p.taux)}`} fill="none" stroke="var(--signal)" strokeWidth="2" strokeLinejoin="round" />
+        {points.length === 1 && <rect x={x(der.jour) - 4} width="8" y={y(der.presence.haut)} height={Math.max(2, y(der.presence.bas) - y(der.presence.haut))} fill="var(--lavis)" />}
         <circle cx={x(der.jour)} cy={y(der.presence.taux)} r="4" fill="var(--signal)" stroke="var(--surface)" strokeWidth="2" />
         <text x={g} y={H - 4}>{jourCourt(points[0]!.jour)}</text>
         {points.length > 1 && <text x={W - d} y={H - 4} textAnchor="end">{jourCourt(au)}</text>}
@@ -77,7 +78,8 @@ export function FaceAuxAutres({ points, prompts, marques, mesure, nom, contre }:
   const t = (j: string) => Date.parse(`${j}T12:00:00Z`);
   const [t0, t1] = [t(points[0]!.jour), t(points.at(-1)!.jour)];
   const droite = Math.max(g + 1, W - d);
-  const x = (j: string) => (t1 === t0 ? g : g + ((t(j) - t0) / (t1 - t0)) * (droite - g));
+  // Un seul jour : le point se place près des noms, sinon les traits qui les relient passent pour des courbes.
+  const x = (j: string) => (t1 === t0 ? droite : g + ((t(j) - t0) / (t1 - t0)) * (droite - g));
   const y = (v: number) => haut + (inverse ? (v - 1) / (max - 1) : 1 - v / max) * (H - haut - bas);
   const trait = (m: { id: number; cible: boolean }) => (['var(--creux)', 'var(--encre)', 'var(--signal)'] as const)[poids(m)];
   const series = marques.map((m) => ({ m, pts: points.flatMap((p) => { const v = val(p, m.id); return v === null ? [] : [{ x: x(p.jour), y: y(v) }]; }) }))
@@ -103,8 +105,8 @@ export function FaceAuxAutres({ points, prompts, marques, mesure, nom, contre }:
               <circle cx={der.x} cy={der.y} r="4" fill={trait(m)} stroke="var(--surface)" strokeWidth="2" />
               <text x={droite + 18} y={fin + 4} className={`fin ${['', 'contre', 'moi'][poids(m)]}`}>{court(m.nom)}</text></g>
           ))}
-          <text x={g} y={H - 4}>{jourCourt(points[0]!.jour)}</text>
-          {points.length > 1 && <text x={droite} y={H - 4} textAnchor="end">{jourCourt(points.at(-1)!.jour)}</text>}
+          {points.length > 1 && <text x={g} y={H - 4}>{jourCourt(points[0]!.jour)}</text>}
+          <text x={droite} y={H - 4} textAnchor="end">{jourCourt(points.at(-1)!.jour)}</text>
           {points.map((p, i) => {
             const c = x(p.jour);
             const a = i ? (x(points[i - 1]!.jour) + c) / 2 : g - 6;
@@ -143,8 +145,10 @@ export function Echogramme({ lignes, mesures, moteurs, reponses, jours, moteur }
   useEffect(() => { const h = setTimeout(() => setBalaye(false), 1600); return () => clearTimeout(h); }, []);
 
   const mobile = W < 800;
+  // Peu de mesures : la place va au texte des prompts.
+  const peu = mesures.length < 5;
   const colonne = mobile ? 58 : 78;
-  const place = mobile ? W - moteurs.length * colonne - 4 : W - Math.max(220, (W - moteurs.length * colonne - 14) / 3) - moteurs.length * colonne - 14;
+  const place = mobile ? W - moteurs.length * colonne - 4 : W - Math.max(220, (W - moteurs.length * colonne - 14) * (peu ? 2 / 3 : 1 / 3)) - moteurs.length * colonne - 14;
   const compte = Math.max(1, ...lignes.flatMap((l) => Object.values(l.cases).map((c) => c.length)));
   const separations = (moteurs.length - 1) * 5;
   const n = Math.max(1, Math.min(mesures.length, Math.floor(place / (compte * 4 + separations + 12))));
@@ -169,7 +173,7 @@ export function Echogramme({ lignes, mesures, moteurs, reponses, jours, moteur }
   return (
     <div ref={ref} onKeyDown={touche}>
       {n < mesures.length && <p className="aide" style={{ marginBottom: 10 }}>Les {n} dernières mesures sur {mesures.length}. Les taux portent sur toute la période.</p>}
-      <div className={`echo ${balaye ? 'balaye' : ''}`} style={style}>
+      <div className={`echo ${balaye ? 'balaye' : ''} ${peu ? 'peu' : ''}`} style={style}>
         <div className="cap p">Prompt</div>
         <div className="runs cap">{visibles.map((m) => <span key={m.id}>{jourCourt(m.jour)}</span>)}</div>
         <div className="taux cap">{moteurs.map((m) => <span key={m.id}>{m.nom}</span>)}</div>

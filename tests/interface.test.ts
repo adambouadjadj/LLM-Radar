@@ -1,7 +1,7 @@
 // Phrases du dashboard et barrière d'entrée de l'application.
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { comparer } from '@/composants/format';
+import { comparer, typo } from '@/composants/format';
 import { wilson } from '@/kpi/stats';
 import { proxy } from '@/proxy';
 
@@ -10,7 +10,7 @@ const dit = (...l: ReturnType<typeof m>[]) => comparer(l).replace(/\u00a0/g, ' '
 
 describe('phrase du dashboard', () => {
   it('désigne le plus et le moins', () => {
-    expect(dit(m('A', 6, 10), m('B', 5, 10), m('C', 1, 10))).toBe('Le plus souvent cité chez A (60 %), le moins chez C (10 %).');
+    expect(dit(m('A', 18, 30), m('B', 15, 30), m('C', 3, 30))).toBe('Le plus souvent cité chez A (60 %), le moins chez C (10 %).');
   });
   it('ne désigne personne à égalité', () => {
     expect(dit(m('A', 30, 30), m('B', 30, 30), m('C', 20, 20))).toBe('Cité aussi souvent chez A, B et C (100 %).');
@@ -20,8 +20,16 @@ describe('phrase du dashboard', () => {
     expect(dit(m('A', 30, 30), m('B', 30, 30), m('C', 0, 30))).toBe('Le plus souvent cité chez A et B (100 %), le moins chez C (0 %).');
     expect(dit(m('A', 30, 30), m('B', 0, 30), m('C', 0, 30))).toBe('Le plus souvent cité chez A (100 %), le moins chez B et C (0 %).');
   });
+  it('ne désigne pas de gagnant quand l\'écart tient au hasard', () => {
+    expect(dit(m('A', 2, 30), m('B', 1, 30))).toBe('Cité chez A (7 %) et B (3 %) : écart trop petit pour les départager.');
+  });
+  it('pose les espaces insécables sans changer la longueur', () => {
+    const t = 'Moins de 2 500 euros ? « Oui » : 12 345 678 €, en 2026 et 3 nuits';
+    expect(typo(t)).toHaveLength(t.length);
+    expect(typo(t).replace(/\u00a0/g, '_')).toBe('Moins de 2_500 euros_? «_Oui_»_: 12_345_678_€, en 2026 et 3 nuits');
+  });
   it('ne compare pas un moteur qui a trop peu de réponses', () => {
-    expect(dit(m('G', 2, 3), m('O', 2, 20), m('P', 0, 20))).toBe('Le plus souvent cité chez O (10 %), le moins chez P (0 %). Trop peu de réponses pour comparer G (3).');
+    expect(dit(m('G', 2, 3), m('O', 10, 20), m('P', 0, 20))).toBe('Le plus souvent cité chez O (50 %), le moins chez P (0 %). Trop peu de réponses pour comparer G (3).');
     expect(dit(m('G', 2, 3), m('O', 2, 27))).toBe('27 réponses chez O, dont 2 où vous êtes cité. Trop peu de réponses pour comparer G (3).');
     expect(dit(m('G', 2, 3), m('O', 1, 9))).toBe('Trop peu de réponses pour comparer les moteurs : il en faut au moins 10 chacun.');
     expect(dit(m('G', 2, 3))).toBe('3 réponses chez G, dont 2 où vous êtes cité.');

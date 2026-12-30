@@ -34,6 +34,9 @@ describe('rang', () => {
     // Trois réponses ne suffisent pas, même si elles vont toutes dans le même sens.
     expect(dit(fois(3, [1]))).toBe('1re sur 3, proche de B et C');
   });
+  it('ne donne pas de rang à une marque jamais citée', () => {
+    expect(phraseRang(classer(fois(12, [2]), [1, 2, 3], 1)!, () => 'B')).toBe('Jamais cité sur les 12 réponses aux prompts sans marque');
+  });
   it('compare dans les mêmes réponses', () => {
     // 60 % contre 50 % : intervalles séparés très mêlés, mais B est toujours citée quand A l'est.
     expect(dit([...fois(50, [1, 2]), ...fois(10, [2]), ...fois(40, [])])).toBe('2e sur 3, derrière B');
@@ -42,7 +45,7 @@ describe('rang', () => {
     expect(dit(fois(4, [1, 2]))).toBe('1re sur 3, à égalité avec B');
     expect(dit(fois(4, [3, 2, 1]))).toBe('1re sur 3, à égalité avec B et C');
     expect(dit([...fois(9, [2, 3]), ...fois(1, [1])])).toBe('3e sur 3, derrière B et C');
-    expect(dit(fois(9, [2]))).toBe('2e sur 3, à égalité avec C');
+    expect(dit(fois(9, [2]))).toBe('Jamais cité sur les 9 réponses aux prompts sans marque');
   });
   it('se tait sans concurrent, sans citation ou sans prompt neutre', () => {
     expect(dit(fois(4, [1]), [1])).toBeNull();

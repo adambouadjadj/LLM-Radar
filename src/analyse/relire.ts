@@ -1,15 +1,16 @@
-// Recalcule les sources et le coût OpenAI déjà enregistrés depuis les réponses brutes, sans appel aux moteurs.
+// Recalcule les marques, les sources et le coût OpenAI déjà enregistrés depuis les réponses brutes, sans appel aux moteurs.
 import { executer, tous, transaction, un } from '@/base/connexion';
 import { ecrireReglage, lireReglage } from '@/base/donnees';
 import type { Moteur } from '@/base/types';
 import { RELIRE } from '@/moteurs';
-import { enregistrerSources } from './analyser';
+import { enregistrerSources, reanalyser } from './analyser';
 
-// À augmenter quand la lecture des sources ou du coût change : chaque base est alors relue une fois, au démarrage suivant.
-const LECTURE = '3';
+// À augmenter quand la lecture des marques, des sources ou du coût change : chaque base est alors relue une fois, au démarrage suivant.
+const LECTURE = '4';
 
 export function relireSources(): number {
   if (lireReglage('lecture.sources') === LECTURE) return 0;
+  for (const { id } of tous<{ id: number }>('SELECT id FROM projets')) reanalyser(id);
   return transaction(() => {
     let relues = 0;
     // Une réponse brute à la fois : elles sont lourdes, la liste n'en garde que les numéros.

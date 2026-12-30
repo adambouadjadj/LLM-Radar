@@ -4,7 +4,7 @@ import type { Marque } from '@/base/types';
 import { adresse, lireEntier, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Seg, Tete, Zone } from '@/composants/base';
 import { AjoutConcurrents } from '@/composants/concurrents';
-import { dec, enListe, nb, pct, pluriel } from '@/composants/format';
+import { dec, enListe, nb, pct, pluriel, typo } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { FaceAuxAutres, type MesureMarque } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
@@ -29,6 +29,7 @@ const Champs = ({ projet, m }: { projet: number; m: Marque }) => (
 );
 
 const MAX_PROMPTS = 25;
+const MIN_NET = 6; // En dessous, même un écart total n'est jamais net : le test demande au moins 6 contre 0.
 const MESURES: [MesureMarque, string][] = [['presence', 'Présence'], ['part', 'Part de voix'], ['position', 'Position']];
 
 export default async function Concurrents({ params, searchParams }: PropsPage) {
@@ -89,13 +90,13 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
           )}
           {croise.length > 0 && (
             <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres. Un écart net peut encore venir du hasard : si les marques se valent, 3 à 5 % des prompts avec 3 concurrents, 6 à 7 % avec 6.</>}>
-              <div className="scroll"><table className="matrice croise" style={{ minWidth: 530 + v.marques.length * 112, maxWidth: 900 + v.marques.length * 190 }}>
+              <div className="scroll"><table className="matrice croise" style={{ minWidth: 470 + v.marques.length * 104, maxWidth: 900 + v.marques.length * 190 }}>
                 <thead><tr><th>Prompt</th>{v.marques.map((x) => <th key={x.id} className="num">{x.nom}{x.cible ? ' (vous)' : ''}</th>)}<th className="num">Écart</th><th className="num">Concurrent sans vous</th></tr></thead>
                 <tbody>{(tout ? croise : croise.slice(0, MAX_PROMPTS)).map((c) => {
                   const ici = { jours: v.jours, moteur: m.moteur, prompt: c.prompt.id };
                   return (
                     <tr key={c.prompt.id}>
-                      <th scope="row">{c.prompt.texte}{c.nommees.length > 0 && <small>Ce prompt nomme {enListe(c.nommees.map((id) => noms.get(id)!))}</small>}</th>
+                      <th scope="row">{typo(c.prompt.texte)}{c.nommees.length > 0 && <small>Ce prompt nomme {enListe(c.nommees.map((id) => noms.get(id)!))}</small>}</th>
                       {c.cases.map((x) => {
                         const nom = noms.get(x.marque_id)!;
                         return (
@@ -106,7 +107,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
                           </div></td>
                         );
                       })}
-                      <td className="num ecart" data-nom="Écart">{c.ecart ? <><Evolution e={c.ecart} /><small className="sous">{c.ecart.face.length ? `face à ${enListe(c.ecart.face.map((id) => noms.get(id)!))}` : 'aucun concurrent cité'}</small></> : '\u2013'}</td>
+                      <td className="num ecart" data-nom="Écart">{c.ecart ? c.ecart.face.length ? <><Evolution e={c.ecart} peu={c.cases[0]!.n < MIN_NET} /><small className="sous">face à {enListe(c.ecart.face.map((id) => noms.get(id)!))}</small></> : <small>aucun concurrent cité</small> : '\u2013'}</td>
                       <td className="num sans" data-nom="Concurrent sans vous">{c.sansVous === null ? '\u2013' : <><Compte n={c.sansVous} href={adresse(reponses, { ...ici, etat: 'sans-vous' })} quoi={`un concurrent nommé sans vous, ${c.prompt.texte}`} /> sur <Compte n={c.cases[0]!.n} href={adresse(reponses, { ...ici, etat: 'valide' })} quoi={c.prompt.texte} /></>}</td>
                     </tr>
                   );

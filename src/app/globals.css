@@ -116,7 +116,7 @@ svg text{font:400 12px var(--texte);fill:var(--encre-3)}
 /* Barres et tableaux */
 .paire{display:grid;gap:28px;align-content:start}
 .barres{display:grid;gap:2px}
-.barres li>*{display:grid;grid-template-columns:minmax(96px,38%) minmax(0,1fr) 52px;gap:12px;align-items:center;min-height:32px;text-decoration:none;width:100%}
+.barres li>*{display:grid;grid-template-columns:minmax(96px,46%) minmax(0,1fr) 46px;gap:12px;align-items:center;min-height:32px;text-decoration:none;width:100%}
 .barres a:hover{background:var(--haut)}
 .barres .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .barres .piste{height:10px}.barres .piste i{display:block;height:100%;background:var(--neutre);border-radius:0 3px 3px 0;min-width:2px}
@@ -293,7 +293,7 @@ textarea.nue{field-sizing:content;resize:none;min-height:36px;padding-block:6px;
 .croise tbody th small{display:block;color:var(--encre-2);font-size:var(--t-1);font-weight:400}
 .croise tbody tr{height:1px}.croise td{height:inherit}.croise .case{height:calc(100% - 2px);padding:8px 12px;text-align:right}
 .croise .ecart{padding:6px 0 6px 14px;min-width:130px}.croise .ecart small{display:block}.croise .sans{padding:6px 0 6px 14px}
-.croise .ecart,.croise .sans{border-bottom:1px solid var(--trait)}
+.croise .ecart{padding-right:14px}.croise .ecart,.croise .sans{border-bottom:1px solid var(--trait)}.croise thead .num{white-space:normal}
 /* En blocs dès que la dernière colonne serait coupée avec trois concurrents. */
 @media(max-width:1270px){
   .croise{min-width:0!important}.croise thead{display:none}.croise,.croise tbody{display:block}
@@ -350,6 +350,14 @@ progress::-webkit-progress-bar{background:var(--creux)}progress::-webkit-progres
 .concurrents ul{list-style:none;padding:0}.concurrents li{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 40px;gap:6px 12px;align-items:end;padding:12px 0;border-bottom:1px solid var(--trait)}
 .concurrents .note{grid-column:1/-1;font-size:var(--t-1);color:var(--encre-2)}.concurrents .note.alerte{color:var(--alerte)}
 .duo .concurrents li{grid-template-columns:repeat(2,minmax(0,1fr)) 40px}.duo .concurrents li>label:nth-of-type(3){grid-column:1/3}.duo .concurrents li>.icone{grid-area:1/3}
-.bilan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px 40px;padding-bottom:24px;margin-bottom:24px;border-bottom:1px solid var(--trait)}.bilan h2{font-size:var(--t-2);margin-bottom:4px}.bilan ul{list-style:none;padding:0;display:grid;gap:4px}
+.lu-site{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px 40px;padding-bottom:24px;margin-bottom:24px;border-bottom:1px solid var(--trait)}.lu-site h2{font-size:var(--t-2);margin-bottom:4px}.lu-site ul{list-style:none;padding:0;display:grid;gap:4px}
 @media(max-width:940px){.concurrents .ligne-form>label{flex-basis:100%}.concurrents li,.duo .concurrents li{grid-template-columns:minmax(0,1fr) 40px}.concurrents li>label,.duo .concurrents li>label:nth-of-type(3){grid-column:1}.concurrents li>.icone,.duo .concurrents li>.icone{grid-area:1/2}}
-.prompts td.num>a{display:inline-block;min-height:24px}.prompts td small.sous a{display:inline-block;min-width:24px;min-height:24px;text-align:center}
+.prompts td.num>a{display:inline-block;min-height:24px}.prompts td small.sous a{display:inline-block;min-width:24px;min-height:24px}
+/* Peu de mesures : le texte des prompts prend la place des traits. */
+@media(min-width:941px){.echo.peu{grid-template-columns:minmax(220px,3fr) minmax(0,1.5fr) auto}}
+/* Un tableau plus large que l'écran : une ombre dit qu'il défile, et disparaît au bout. */
+.scroll{background:linear-gradient(to right,var(--surface) 50%,transparent) 0 0/48px 100% no-repeat local,linear-gradient(to left,var(--surface) 50%,transparent) 100% 0/48px 100% no-repeat local,linear-gradient(to right,color-mix(in oklab,var(--bord) 45%,transparent),transparent) 0 0/12px 100% no-repeat scroll,linear-gradient(to left,color-mix(in oklab,var(--bord) 45%,transparent),transparent) 100% 0/12px 100% no-repeat scroll}
+@media(max-width:940px){
+  .clavier{display:none}.recherche{margin-right:8px}
+  .prompts tbody tr:hover td{background:none}.prompts td small.sous a:first-child:not(:last-child){margin-left:-11px;text-align:right}.prompts td.num{align-self:start}
+}

@@ -4,6 +4,12 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Le dashboard ne dit « le plus » et « le moins » cité que si un test exact de Fisher à 5 % sépare les deux moteurs | Une seule réponse d'écart suffisait à désigner un gagnant | Agent, à valider |
+| 2026-12-30 | Pas de rang pour une marque jamais citée, ni sous 10 réponses à des prompts neutres | Une deuxième place avec zéro citation se lisait comme un bon résultat | Agent, à valider |
+| 2026-12-30 | « Qui est cité » : sous 6 réponses, l'écart porte « trop peu de réponses » au lieu de « dans la marge » | Le test demande au moins 6 contre 0 : sur si peu de réponses, même un écart total ne peut pas être net | Agent, à valider |
+| 2026-12-30 | Un nom de plusieurs mots est reconnu au singulier et au pluriel, un nom d'un seul mot reste exact. Historique recalculé une fois au démarrage | Un moteur accorde parfois un nom composé. « Orange » ne doit pas être trouvé dans « oranges » | Agent, à valider |
+| 2026-12-30 | Espaces insécables posées à l'affichage, jamais dans le texte enregistré ou envoyé | « 2 500 » et « ? » passaient seuls à la ligne | Agent, à valider |
+| 2026-12-30 | Dashboard : avec moins de 5 mesures, la largeur va au texte des prompts | La colonne des traits était presque vide | Agent, à valider |
 | 2026-12-30 | Concurrents ajoutés par leur site : la page d'accueil est lue sans modèle, le nom et ses écritures sont préremplis, plusieurs à la fois | Taper le site suffit, rien n'est facturé, et un site illisible n'empêche pas la saisie à la main | Adam pour le besoin, forme à valider |
 | 2026-12-30 | Étape « Votre marque » : ce que la page a donné, ce qui manque et à quoi ça sert, en tête de fiche | On ne voyait pas ce qui restait à remplir | Adam pour le besoin, forme à valider |
 | 2026-12-30 | Un prompt qui vise une période passée, ou finie dans moins de 15 jours, est signalé. L'assistant reçoit la date du jour et ses propositions périmées sont retirées | Première mesure réelle : le moteur répondait d'abord que la date était passée | Agent, à valider |

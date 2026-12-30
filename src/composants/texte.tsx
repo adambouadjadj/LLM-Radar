@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { nettoyerUrl } from '@/analyse/domaines';
 import { trouver, type Entite } from '@/analyse/mentions';
 import { decouper, type Zone } from './blocs';
+import { typo } from './format';
 
 type Numerotee = { numero: number | null; url: string; domaine: string };
 // Dernier cas : repère de citation interne que Perplexity laisse parfois dans son texte, illisible à l'écran.
@@ -24,11 +25,11 @@ export function Texte({ texte, marques, cible, sources = [] }: { texte: string; 
       if (t.fin <= i || t.debut >= fin) continue;
       const a = Math.max(t.debut, i);
       const b = Math.min(t.fin, fin);
-      if (a > i) r.push(texte.slice(i, a));
+      if (a > i) r.push(typo(texte.slice(i, a)));
       r.push(<mark key={a} className={t.id === cible ? 'moi' : undefined}>{texte.slice(a, b)}</mark>);
       i = b;
     }
-    if (i < fin) r.push(texte.slice(i, fin));
+    if (i < fin) r.push(typo(texte.slice(i, fin)));
     return r;
   };
   const riche = (debut: number, fin: number): ReactNode[] => {

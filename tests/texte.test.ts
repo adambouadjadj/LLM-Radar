@@ -9,7 +9,7 @@ const rendu = (texte: string) => renderToStaticMarkup(createElement(Texte, { tex
 
 it('rend un tableau, avec ses marques, ses liens et son gras', () => {
   const h = rendu('Voici :\n| Où | Pourquoi |\n|---|:---:|\n| **Escale Bleue** | À bord du *Mistral*. ([a.example](https://a.example/x)) |\n\nFin.');
-  expect(h).toContain('<p>Voici :</p>');
+  expect(h).toContain('<p>Voici\u00a0:</p>');
   expect(h).toContain('<th>Où</th><th>Pourquoi</th>');
   expect(h).toContain('<strong><mark class="moi">Escale Bleue</mark></strong>');
   expect(h).toContain('<em>Mistral</em>');

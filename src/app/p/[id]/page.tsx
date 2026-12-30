@@ -3,7 +3,7 @@ import type { Mesure } from '@/kpi/vue';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Barres, Compte, Evolution, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
-import { comparer, dec, intervalle, nb, pct, phraseRang, pluriel } from '@/composants/format';
+import { comparer, dec, intervalle, MIN_COMPARER, nb, pct, phraseRang, pluriel, typo } from '@/composants/format';
 import { Courbe, Echogramme, type LigneEcho } from '@/composants/graphiques';
 import { Etapes, Suite } from '@/composants/etapes';
 import { projetDe, type PropsPage } from '@/composants/projet';
@@ -28,7 +28,7 @@ function Releve({ m, v, chemin, seul }: { m: Mesure; v: Vue; chemin: string; seu
           <div className="lecture">
             <Lien className="grand" href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} aria-label={`${pct(p.taux)} de présence chez ${nom}, voir les réponses`}>{pct(p.taux)}</Lien>
             <div>{intervalle(p)}<br /><Compte n={p.oui} href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} quoi={`${v.cible.nom} nommée par ${nom}`} /> sur <Lien href={adresse(reponses, { ...base, base: 'organique' })} aria-label={`Les ${pluriel(p.n, 'réponse')} de ${nom}`}>{pluriel(p.n, 'réponse')}</Lien>
-              {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)}>{phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
+              {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)}>{m.neutres < MIN_COMPARER ? `Trop peu de réponses pour un rang (${nb(m.neutres)} aux prompts sans marque)` : phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
           </div>
           <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={seul ? 180 : 96} titre={`Présence de ${v.cible.nom} chez ${nom}`} vers={adresse(reponses, { ...base, base: 'organique' })} />
           <dl className="mesures">
@@ -63,7 +63,7 @@ function preparer(v: Vue, moteurs: Mesure[], parTaux: boolean) {
       (cases[x.lancement_id] ??= []).push([rangMoteur.get(x.moteur)!, x.rang]);
       if (!mesures.has(x.lancement_id)) mesures.set(x.lancement_id, x.jour);
     }
-    lignes.push({ id: prompt.id, texte: prompt.texte, categorie: parTaux ? '' : NOM_TYPE[prompt.type], cases, taux: moteurs.map((m) => presence(m.moteur)) });
+    lignes.push({ id: prompt.id, texte: typo(prompt.texte), categorie: parTaux ? '' : NOM_TYPE[prompt.type], cases, taux: moteurs.map((m) => presence(m.moteur)) });
   }
   // Moyenne des moteurs affichés, uniquement pour ordonner les lignes : ce nombre n'est jamais montré.
   const moyenne = (l: LigneEcho) => { const t = l.taux.filter((x) => x !== null); return t.length ? t.reduce((a, x) => a + x.taux, 0) / t.length : 1; };
