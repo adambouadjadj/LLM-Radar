@@ -1,10 +1,12 @@
-// Affiche une réponse : marques surlignées, citations cliquables. Le texte lui-même n'est jamais changé.
+// Affiche une réponse : marques surlignées, citations cliquables. Seule la mise en forme Markdown est rendue, le texte enregistré n'est jamais changé.
 import type { ReactNode } from 'react';
 import { nettoyerUrl } from '@/analyse/domaines';
 import { trouver, type Entite } from '@/analyse/mentions';
+import { decouper, type Zone } from './blocs';
 
 type Numerotee = { numero: number | null; url: string; domaine: string };
-const JETONS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)[^)\n]*\)|\[(?:web:)?(\d{1,3})\]|\*\*([^*\n]+)\*\*|https?:\/\/[^\s)\]>"'`]+/g;
+// Dernier cas : repère de citation interne que Perplexity laisse parfois dans son texte, illisible à l'écran.
+const JETONS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)[^)\n]*\)|\[(?:web:)?(\d{1,3})\]|\*\*([^*\n]+)\*\*|https?:\/\/[^\s)\]>"'`]+|(?<![\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\w*])|\ue200[^\ue201\n]*\ue201/g;
 
 const Externe = ({ href, children, nom }: { href: string; children: ReactNode; nom?: string }) => {
   const url = nettoyerUrl(href);
@@ -41,22 +43,27 @@ export function Texte({ texte, marques, cible, sources = [] }: { texte: string; 
         const s = sources.find((x) => x.numero === Number(m[3]));
         r.push(s ? <Externe key={`n${a}`} href={s.url} nom={`Source ${m[3]}, ${s.domaine}`}>{m[0]}</Externe> : m[0]);
       } else if (m[4]) r.push(<strong key={`g${a}`}>{riche(a + 2, b - 2)}</strong>);
-      else r.push(<Externe key={`u${a}`} href={m[0]}>{clair(a, b)}</Externe>);
+      else if (m[5]) r.push(<em key={`i${a}`}>{riche(a + 1, b - 1)}</em>);
+      else if (m[0][0] !== '\ue200') r.push(<Externe key={`u${a}`} href={m[0]}>{clair(a, b)}</Externe>);
       i = b;
     }
     if (i < fin) r.push(...clair(i, fin));
     return r;
   };
 
+  const zone = (z: Zone) => riche(z.d, z.f);
   return (
     <div className="brut">
-      {[...texte.matchAll(/(?:(?!\n\s*\n)[\s\S])+/g)].map((m) => {
-        const brut = m[0];
-        const debut = m.index + (brut.length - brut.trimStart().length);
-        const fin = m.index + brut.trimEnd().length;
-        if (debut >= fin) return null;
-        const titre = /^#{1,6}\s+(?=[^\n]+$)/.exec(texte.slice(debut, fin));
-        return <p key={debut} className={titre ? 'titre' : undefined}>{riche(debut + (titre?.[0].length ?? 0), fin)}</p>;
+      {decouper(texte).map((b) => {
+        if (b.type === 'filet') return <hr key={b.d} />;
+        if (b.type === 'liste') return <ul key={b.d}>{b.items.map((x) => <li key={x.d} style={{ '--niveau': x.niveau } as React.CSSProperties}><span>{x.repere}</span><div>{zone(x)}</div></li>)}</ul>;
+        if (b.type === 'table') return (
+          <div key={b.d} className="scroll" role="region" aria-label="Tableau de la réponse" tabIndex={0}><table>
+            <thead><tr>{b.tete.map((c, i) => <th key={i}>{zone(c)}</th>)}</tr></thead>
+            <tbody>{b.lignes.map((l, i) => <tr key={i}>{l.map((c, k) => <td key={k}>{zone(c)}</td>)}</tr>)}</tbody>
+          </table></div>
+        );
+        return <p key={b.d} className={b.type === 'titre' ? 'titre' : undefined}>{zone(b)}</p>;
       })}
     </div>
   );
