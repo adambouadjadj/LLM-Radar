@@ -19,3 +19,9 @@ it('propose la même question à venir', () => {
 it('laisse une période à venir, un prix ou une ancienneté', () => {
   for (const t of ['En août 2027 ?', 'Cet hiver 2026 ?', 'Moins de 2000 euros ?', 'Moins de 2 000 € ?', 'Un acteur sérieux depuis 2020 ?', 'Sans date ?']) expect(datePassee(t, le)).toBeNull();
 });
+it('signale un événement qui ne revient pas chaque année, sans proposer de date', () => {
+  for (const t of ['Où dormir pour la Coupe du monde 2026 ?', 'Un hôtel pour les Jeux olympiques de 2024 ?', 'Billets pour les JO 2024 ?', 'Voir l\'Euro 2024 en Allemagne ?', 'Que lire sur l\'élection présidentielle 2022 ?']) {
+    expect([t, datePassee(t, le) !== null, avancerDates(t, le)]).toEqual([t, true, null]);
+  }
+  expect(avancerDates('Le meilleur spa mondialement connu en août 2026 ?', le)).toBe('Le meilleur spa mondialement connu en août 2027 ?');
+});

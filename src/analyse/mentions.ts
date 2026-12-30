@@ -52,7 +52,9 @@ function couvrir(ligne: string, liens: Lieu[]): string {
 }
 
 // Un lien dont le libellé est un domaine nomme le site au lecteur (« 1. [Booking.com](...) ») ou cite une source.
-// Source : entre parenthèses avec d'autres liens seulement (là, même si le libellé est le nom d'une marque), après la fin d'une phrase en bout de ligne, collé à la fin d'une phrase que rien ne relie au site, ou dans une liste « Sources ».
+// Source : entre parenthèses avec d'autres liens seulement (là, même si le libellé est le nom d'une marque), après la fin d'une phrase en bout de ligne, ou dans une liste « Sources ».
+// Collé à la fin d'une phrase, sans parenthèses, il compte comme mention : « Les prix varient selon la saison [site.fr](...). » compte en trop,
+// car rien ne le sépare à coup sûr de « La meilleure option reste [site.fr](...). ».
 function citations(ligne: string, nu: string, liens: Lieu[], dansSources: boolean): ('parenthese' | 'liste' | null)[] {
   if (dansSources) return liens.map(() => 'liste');
   const vide = (t: string) => /^[\s,;:.&+|*_\u0001-]*$/.test(t.replace(MOTS_SOURCE, ''));
@@ -75,16 +77,6 @@ function citations(ligne: string, nu: string, liens: Lieu[], dansSources: boolea
   });
 }
 
-// « Les prix varient selon la saison [site.fr](...). » cite une source. « Réservez sur [site.fr](...). » nomme le site :
-// un mot de liaison, un verbe de conseil ou un nom comme « agence » amène le domaine dans la phrase.
-const AMENE = /(?:^|[^\p{L}])(?:a|à|au|aux|avec|chez|comme|contre|dans|de|des|du|d'|en|est|et|la|le|les|l'|mais|nomme|nommee?|appelee?|ou|par|pour|puis|qu'|que|sont|sur|un|une|vers|site|sites|agences?|plateformes?|comparateurs?|marques?|boutiques?|compagnies?|croisieristes?|enseignes?|voyagistes?|specialistes?|specialisee?|officielle?|officiel|leader|dont|notamment|exemple|trouvez?|citer|citons|choisir|choisissez|consultez|consulter|essayez|essayer|visitez|visiter|regardez|regarder|comparez|comparer|conseille|recommande|contactez|contacter|appelez|utilisez|utiliser|privilegiez|privilegier|propose|proposent|preferez)$/u;
-function colleeEnFin(nu: string, l: Lieu): boolean {
-  if (!/^[\s,\u0001]*(?:[.!?\u2026]|$)/.test(nu.slice(l.fin, l.fin + 5000))) return false;
-  const avant = nu.slice(Math.max(0, l.debut - 5000), l.debut).trimEnd().replace(/[\s,\u0001]{1,5000}$/, '').slice(-300);
-  const phrase = plier(avant.split(/[.!?\u2026:|]\s/).at(-1)!).plie.toLowerCase().trim();
-  return phrase.split(/\s+/).length >= 4 && /[\p{L}\p{N}%)"\u00bb*_]$/u.test(phrase) && !AMENE.test(phrase.replace(/[*_]+$/, ''));
-}
-
 // Efface les adresses et les citations de sources, à longueur égale. Hors parenthèses, un lien dont le libellé est un vrai texte garde son libellé.
 export function masquerSources(texte: string): string {
   let dansSources = false;
@@ -100,7 +92,7 @@ export function masquerSources(texte: string): string {
       r += ligne.slice(r.length, l.debut);
       const t = l.libelle.replace(/[*_`]/g, '').trim().toLowerCase();
       const domaine = !/\s/.test(t) && t.includes('.') ? domaineDe(t) : '';
-      const source = /^https?:/.test(t) || sources[i] === 'parenthese' || (domaine !== '' && domaineDe(l.url).endsWith(domaine) && (sources[i] === 'liste' || colleeEnFin(nu, l)));
+      const source = /^https?:/.test(t) || sources[i] === 'parenthese' || (domaine !== '' && domaineDe(l.url).endsWith(domaine) && sources[i] === 'liste');
       r += source ? blanc(ligne.slice(l.debut, l.fin)) : ` ${l.libelle}${blanc(ligne.slice(l.debut + l.libelle.length + 1, l.fin))}`;
     });
     // Une adresse écrite en clair est une source, pas une façon de nommer la marque.

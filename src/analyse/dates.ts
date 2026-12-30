@@ -21,10 +21,13 @@ export function datePassee(texte: string, maintenant = new Date()): string | nul
   return null;
 }
 
+// Ces rendez-vous ne reviennent pas chaque année : « Coupe du monde 2027 » n'existerait pas. La date reste signalée, sans proposition.
+const PAS_ANNUEL = /(?<!\p{L})(?:coupes? du monde|mondial 20\d\d|jeux (?:olympiques|paralympiques)|j\.?o\.?|euro 20\d\d|coupe d['\u2019]afrique|biennales?|triennales?|elections?|presidentielles?|legislatives|municipales|europeennes 20\d\d|exposition universelle)(?!\p{L})/u;
+
 // Même question, à venir : toutes ses périodes avancent d'autant d'années, pour garder un écart comme « 2026-2027 ».
 export function avancerDates(texte: string, maintenant = new Date()): string | null {
   let t = texte.normalize('NFC');
-  if (!datePassee(t, maintenant)) return null;
+  if (!datePassee(t, maintenant) || PAS_ANNUEL.test(sansAccent(t))) return null;
   for (let ans = 0; ans < 30 && datePassee(t, maintenant); ans++) {
     const lettres = [...t];
     const plie = lettres.map((c) => sansAccent(c)[0] ?? ' ').join('');

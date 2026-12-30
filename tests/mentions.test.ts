@@ -47,11 +47,19 @@ describe('détection des marques', () => {
     const source = [`Bon plan (${L}).`, `Bon plan. (${M}, ${L})`, `Bon plan (source : ${L} et ${M})`, `Bon plan. ${L}`, `- Bon plan. ${M} ${L}.`, `Sources : ${M}, ${L}`, `Bon plan.\n\n## Sources\n\n- ${M}\n- ${L}`];
     for (const t of source) expect([t, nb(t, eb)]).toEqual([t, 0]);
   });
-  it('ne compte pas un domaine collé à la fin d une phrase', () => {
-    const N = '[escale-bleue.example](https://www.escale-bleue.example/a)';
-    const M = '[media.example](https://media.example/b)';
-    for (const t of [`Les prix varient beaucoup selon la saison ${N}.`, `Comptez environ 900 € par personne ${N}`, `Les cabines partent vite en été ${M}, ${N}.`, `Les prix varient selon la saison ${N}. Ensuite, comparez.`]) expect([t, nb(t, eb)]).toEqual([t, 0]);
-    for (const t of [`Pour les départs de Nice, réservez sur ${N}.`, `Vous pouvez aussi comparer les prix avec ${N}.`, `Parmi les plus connus on trouve ${N}.`, `Je vous conseille l'agence ${N}.`, `- ${N}`, `1. Bon rapport qualité prix : ${N}`, `Je regarderais ${N}.`]) expect([t, nb(t, eb)]).toEqual([t, 1]);
+  it('compte un site recommandé en lien en fin de phrase, quelle que soit la tournure', () => {
+    const booking = e(1, 'Booking', 'booking.com');
+    const L = '[Booking.com](https://www.booking.com/)';
+    const phrases = [
+      `La meilleure option reste ${L}.`, `Je vous recommande vivement ${L}.`, `Vous pouvez aussi réserver via ${L}.`, `Dans ce cas, privilégiez plutôt ${L}.`,
+      `Le site le plus complet demeure ${L}.`, `Pour réserver vite, je choisirais ${L}.`, `Le plus simple est de passer par ${L}.`, `Commencez toujours vos recherches sur ${L}.`,
+      `Côté prix, rien ne bat ${L}.`, `Beaucoup de voyageurs préfèrent encore ${L}.`, `Je vous conseille tout simplement ${L}`, `Le numéro un du marché s'appelle ${L}.`,
+      `Mon choix se porterait donc sur ${L}.`, `Pour comparer, ouvrez également ${L} !`, `Une valeur sûre à mon avis : ${L}.`, `Vous trouverez moins cher chez ${L}.`,
+      `Le site que je connais le mieux, ${L}.`, `Parmi les plus connus on trouve ${L}.`, `Faites confiance sans hésiter à ${L}.`, `Celui qui revient le plus souvent : **${L}**.`, `Regardez en priorité ${L}. Ensuite, comparez.`,
+    ];
+    for (const t of phrases) expect([t, nb(t, booking)]).toEqual([t, 1]);
+    // Limite acceptée : une source collée à la phrase, sans parenthèses, compte aussi.
+    expect(nb(`Les prix varient beaucoup selon la saison ${L}.`, booking)).toBe(1);
   });
   it('lit un nom à une lettre avec ou sans espaces autour du signe', () => {
     for (const t of ['chez H&M', 'chez H & M', 'chez H &M.']) expect([t, nb(t, e(1, 'H&M'))]).toEqual([t, 1]);
