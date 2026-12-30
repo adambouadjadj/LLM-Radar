@@ -19,10 +19,11 @@ export default async function Nouveau({ searchParams }: { searchParams: Promise<
   return (
     <Cadre projet={projet?.id}>
       <Tete titre="Nouveau suivi">Quatre étapes pour savoir si ChatGPT, Perplexity et Gemini parlent de votre marque. Tout reste sur cette machine.</Tete>
-      <Creation assistant={aide && CATALOGUE[aide].nom} />
+      <Creation assistant={aide && CATALOGUE[aide].nom}>
       <Zone titre="Voir l'outil avant de se lancer" note="Un suivi inventé de 60 jours : marques, sites et réponses fictifs. Aucune clé nécessaire.">
         {demo ? <Lien className="btn" href={`/p/${demo.id}`}>Ouvrir la démo</Lien> : <form action={creerDemoAction}><Envoyer className="btn" attente="Préparation">Ouvrir la démo</Envoyer></form>}
       </Zone>
+      </Creation>
     </Cadre>
   );
 }

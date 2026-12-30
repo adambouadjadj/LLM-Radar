@@ -11,6 +11,7 @@ import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, li
 import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
 import { annuler, creerLancement, executerLancement, nettoyerOrphelins, reprendre } from '@/execution/lancements';
+import { aDesReponses, resteEstime, suivreMesure } from '@/execution/lecture';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
 import { filtrer, type Filtre } from '@/kpi/filtre';
@@ -93,6 +94,26 @@ describe('lancement', () => {
     const domaine = openai!.domaines[0]!;
     // Le chiffre affiché et la liste ouverte derrière lui donnent le même compte.
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: 'openai', base: 'organique', site: domaine.domaine, usage: 'citee' })).toHaveLength(domaine.reponses);
+  });
+
+  it('suit une mesure trait par trait, erreurs comprises', async () => {
+    const cible = listerMarques(projet).find((m) => m.cible)!.id;
+    repondre = (r) => (String(r.corps.input).includes('Que vaut') ? { statut: 400, corps: { error: { message: 'non' } } } : ok('Cap Horizon puis Escale Bleue')(r));
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    expect(aDesReponses(projet)).toBe(false);
+    expect(suivreMesure(id, cible)).toMatchObject([{ moteur: 'openai', recues: 0, erreurs: 0, cases: [{ etat: 'attente' }, { etat: 'attente' }] }]);
+    await executerLancement(id);
+    expect(suivreMesure(id, cible)).toMatchObject([{ recues: 2, erreurs: 1, enCours: 0, cases: [{ etat: 2 }, { etat: 'erreur' }] }]);
+    expect(aDesReponses(projet)).toBe(true);
+  });
+
+  it('n estime le temps restant qu avec assez de réponses, sur le moteur le plus lent', () => {
+    const m = (total: number, recues: number, duree: number, n = recues) => ({ cases: Array.from({ length: total }, (_, id) => ({ id, etat: 0 })), recues, durees: Array<number>(n).fill(duree) });
+    expect(resteEstime([m(12, 2, 1000)])).toBeNull();
+    expect(resteEstime([m(12, 3, 1000)])).toBe(3000);
+    expect(resteEstime([m(12, 3, 1000), m(12, 6, 9000)])).toBe(18_000);
+    expect(resteEstime([m(12, 12, 1000, 0), m(12, 3, 1000)])).toBe(3000);
+    expect(resteEstime([m(3, 3, 1000)])).toBeNull();
   });
 
   it('relance vraiment un prompt déjà interrogé', async () => {

@@ -3,7 +3,9 @@ import { useActionState, useState } from 'react';
 import { enregistrerMoniteurAction, lancerAction } from '@/actions';
 import type { Moteur } from '@/base/types';
 import { wilson } from '@/kpi/stats';
-import { Lien } from './base';
+import type { ReactNode } from 'react';
+import { Lien, Zone } from './base';
+import { Suite } from './etapes';
 import { dollars, JOURS, marge, nb, pluriel } from './format';
 import { Envoyer, Message, type Etat } from './formulaire';
 import { Intervalle } from './signes';
@@ -11,14 +13,15 @@ import { Intervalle } from './signes';
 export type MoteurOffert = { id: Moteur; nom: string; modele: string; note: string; cle: boolean; prix: number; constate: boolean };
 
 // Même formulaire pour lancer une fois ou programmer : on voit la marge et le coût avant de s'engager.
-export function Composeur({ projet, demo, moteurs, prompts, promptsHorsMarque, maximum, occupe }: {
+export function Composeur({ projet, demo, moteurs, prompts, promptsHorsMarque, maximum, occupe, guide, note, outils }: {
   projet: number; demo: boolean; moteurs: MoteurOffert[]; prompts: number; promptsHorsMarque: number; maximum: number; occupe: boolean;
+  guide: boolean; note: string; outils: ReactNode; // `guide` : première mesure, le bouton passe dans la barre d'étape
 }) {
   const prets = moteurs.filter((m) => m.cle || demo);
   const [choisis, setChoisis] = useState<Moteur[]>(prets.map((m) => m.id));
   const [n, setN] = useState(3);
   const [quand, setQuand] = useState<'maintenant' | 'quotidien' | 'hebdomadaire'>('maintenant');
-  const [etat, envoyer] = useActionState<Etat, FormData>((e, f) => (quand === 'maintenant' ? lancerAction(e, f) : enregistrerMoniteurAction(e, f)), null);
+  const [etat, envoyer, attente] = useActionState<Etat, FormData>((e, f) => (quand === 'maintenant' ? lancerAction(e, f) : enregistrerMoniteurAction(e, f)), null);
 
   const actifs = prets.filter((m) => choisis.includes(m.id));
   const appels = prompts * n * actifs.length;
@@ -27,8 +30,17 @@ export function Composeur({ projet, demo, moteurs, prompts, promptsHorsMarque, m
   const attendu = wilson((promptsHorsMarque * n) / 2, promptsHorsMarque * n);
   const trop = appels > maximum;
 
-  return (
-    <form action={envoyer} onReset={(e) => e.preventDefault()}>
+  const maintenant = quand === 'maintenant';
+  const blocage = !prets.length ? <>Aucune clé API enregistrée. <Lien href={`/reglages?projet=${projet}`}>Ajouter une clé</Lien></>
+    : !prompts ? <>Aucun prompt suivi. <Lien href={`/p/${projet}/prompts`}>En ajouter</Lien></>
+      : !actifs.length ? 'Choisissez au moins un moteur.'
+        : trop ? `Le maximum est de ${nb(maximum)} appels par mesure. Réduisez les répétitions ou les moteurs.`
+          : maintenant && occupe ? 'Une mesure est déjà en cours ou à reprendre.'
+            : !maintenant && demo ? 'La démo ne se programme pas.' : null;
+  const facture = demo ? 'simulés, rien n\'est facturé' : `environ ${dollars(prix)}, facturés par ${actifs.length > 1 ? 'les moteurs' : 'le moteur'} sur ${actifs.length > 1 ? 'vos clés' : 'votre clé'}`;
+
+  const formulaire = (
+    <form id="composeur" action={envoyer} onReset={(e) => e.preventDefault()}>
       <input type="hidden" name="projet" value={projet} />
       <div className="duo">
         <div className="pile">
@@ -78,18 +90,26 @@ export function Composeur({ projet, demo, moteurs, prompts, promptsHorsMarque, m
               : <>{actifs.length > 0 && actifs.every((m) => m.constate) ? 'Moyenne de vos réponses déjà payées.' : 'Ordre de grandeur d\'après les prix publics, affiné après vos premières réponses.'}
                 {quand !== 'maintenant' && ` Environ ${dollars(prix * parMois)} par mois.`} La facture vient du compte de chaque clé.</>}
           </p>
-          {trop && <p className="message err">Le maximum est de {nb(maximum)} appels par mesure. Réduisez les répétitions ou les moteurs.</p>}
-          {!prompts && <p className="message err">Aucun prompt suivi. <Lien href={`/p/${projet}/prompts`}>En ajouter</Lien></p>}
-          <div>
-            <Envoyer disabled={!appels || trop || (quand === 'maintenant' && occupe) || (quand !== 'maintenant' && demo)}>
-              {quand === 'maintenant' ? `Lancer ${pluriel(appels, 'appel')}` : 'Programmer'}
-            </Envoyer>
-            <Message etat={etat} />
-            {quand === 'maintenant' && occupe && !etat?.ok && <p className="message">Une mesure est déjà en cours ou à reprendre.</p>}
-            {quand !== 'maintenant' && demo && <p className="message">La démo ne se programme pas.</p>}
-          </div>
+          {!guide && (
+            <div>
+              <Envoyer className={`btn geant ${blocage ? '' : 'fort'}`} disabled={blocage !== null}>{maintenant ? `Lancer ${pluriel(appels, 'appel')}` : 'Programmer'}</Envoyer>
+              {blocage ? <p className="message err">{blocage}</p> : <Message etat={etat} />}
+            </div>
+          )}
         </div>
       </div>
     </form>
+  );
+  return (
+    <>
+      <Zone id="lancer" titre={guide ? 'Choisir les moteurs' : 'Lancer ou programmer une mesure'} note={note} outils={outils}>{formulaire}</Zone>
+      {guide && (
+        <Suite etape={4} alerte={blocage !== null || Boolean(etat?.erreur)} bouton={
+          <button form="composeur" className={`btn geant ${blocage ? '' : 'fort'}`} disabled={blocage !== null || attente} aria-describedby="suite-etat">
+            {attente ? 'En cours...' : maintenant ? 'Lancer la première mesure' : 'Programmer les mesures'}</button>}>
+          {blocage ?? etat?.erreur ?? etat?.ok ?? `Prêt : ${pluriel(appels, 'appel')}${maintenant ? '' : ' à chaque passage'}, ${facture}.`}
+        </Suite>
+      )}
+    </>
   );
 }

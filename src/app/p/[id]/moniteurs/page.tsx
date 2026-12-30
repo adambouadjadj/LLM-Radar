@@ -5,16 +5,16 @@ import { lireReglage, listerMarques, listerMoniteurs, listerPrompts } from '@/ba
 import { MOTEURS } from '@/base/types';
 import { adresse } from '@/composants/adresse';
 import { Lien, Tete, Zone } from '@/composants/base';
-import { Etapes } from '@/composants/etapes';
-import { dateHeure, dollars, JOURS, marge, nb, pct, pluriel } from '@/composants/format';
+import { Etapes, Suite } from '@/composants/etapes';
+import { dateHeure, dollars, JOURS, nb, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { Composeur } from '@/composants/lancement';
+import { Mesure } from '@/composants/mesure';
 import { projetDe, type PropsPage } from '@/composants/projet';
-import { Intervalle } from '@/composants/signes';
 import { coutUnitaire, MAX_REPONSES, modeleChoisi } from '@/execution/lancements';
-import { listerLancements, mesureActive } from '@/execution/lecture';
+import { listerLancements, mesureActive, resteEstime, suivreMesure } from '@/execution/lecture';
 import { organiques, presence } from '@/kpi/calcul';
-import { chargerErreurs, chargerLignes } from '@/kpi/lignes';
+import { chargerLignes } from '@/kpi/lignes';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
 export const metadata: Metadata = { title: 'Moniteurs' };
@@ -28,9 +28,18 @@ export default async function Moniteurs({ params }: PropsPage) {
   const moniteurs = listerMoniteurs(projet.id);
   const lancements = listerLancements(projet.id);
   const active = mesureActive(projet.id);
-  const cible = active && listerMarques(projet.id).find((m) => m.cible)!;
-  const direct = active ? organiques(chargerLignes(projet.id).filter((l) => l.lancement_id === active.id)) : [];
-  const enEchec = new Set(active ? chargerErreurs(projet.id).filter((e) => e.lancement_id === active.id).map((e) => e.moteur) : []);
+  // Une mesure finie reste affichée une heure, avec le lien vers ses résultats.
+  const finie = !active && lancements[0]?.origine !== 'demo' && lancements[0]?.termine_le && Date.now() - Date.parse(lancements[0].termine_le) < 3_600_000 ? lancements[0] : undefined;
+  const montree = active ?? finie;
+  const tourne = active?.statut === 'en_cours';
+  const cible = listerMarques(projet.id).find((m) => m.cible)!;
+  const direct = montree ? organiques(chargerLignes(projet.id).filter((l) => l.lancement_id === montree.id)) : [];
+  const suivi = montree ? suivreMesure(montree.id, cible.id) : [];
+  // Création : aucune mesure passée n'a encore donné de réponse.
+  const guide = !lancements.some((l) => l.valides && l.id !== active?.id);
+  const premiere = finie && finie.valides > 0 && lancements.length === 1;
+  const reponses = `${projet.chemin}/reponses`;
+  const titre = tourne ? 'Mesure en cours' : active ? 'Mesure interrompue' : finie?.statut === 'annule' ? 'Mesure arrêtée' : finie?.valides ? 'Mesure terminée' : 'Mesure terminée sans réponse';
   const piloter = (quoi: 'arreter' | 'reprendre', texte: string, classe: string, confirmer?: string) => (
     <Formulaire action={piloterLancementAction} confirmer={confirmer}>
       <input type="hidden" name="projet" value={projet.id} /><input type="hidden" name="lancement" value={active!.id} /><input type="hidden" name="quoi" value={quoi} /><Envoyer className={classe}>{texte}</Envoyer>
@@ -38,27 +47,30 @@ export default async function Moniteurs({ params }: PropsPage) {
   );
   return (
     <>
-      <Tete titre="Moniteurs">Un moniteur relance les mêmes prompts à intervalle fixe, tant que l&apos;application est ouverte. Un passage manqué est rattrapé une fois à la réouverture.</Tete>
-      {!lancements.length && <Etapes ici={3} />}
-      {active && (
-        <Zone titre={active.statut === 'en_cours' ? 'Mesure en cours' : 'Mesure interrompue'} note={active.statut === 'en_cours' ? `${nb(active.recues)} sur ${pluriel(active.total, 'appel')}. La marge se resserre à mesure que les réponses arrivent.`
-          : `L'application s'est arrêtée pendant la mesure. ${pluriel(active.valides, 'réponse')} déjà reçues sont gardées, il en reste ${nb(active.restantes)} à demander.`}>
-          <ul className="direct" style={{ margin: 0 }}>{active.moteurs.map((m) => {
-            const t = presence(direct.filter((l) => l.moteur === m), cible!.id);
-            return <li key={m}><b>{CATALOGUE[m].nom}</b><b className="num">{t ? pct(t.taux) : ''}</b><Intervalle t={t} l={300} /><small className="doux num">{t ? `${marge(t)}, ${t.n} rép.` : enEchec.has(m) ? 'en échec' : 'en attente'}</small></li>;
-          })}</ul>
-          {active.erreurs > 0 && <p className="message err">{pluriel(active.erreurs, 'appel')} en erreur. <Lien href={adresse(`${projet.chemin}/reponses`, { lancement: active.id, etat: 'erreur' })}>Voir pourquoi</Lien></p>}
-          <div className="outils" style={{ marginTop: 16 }}>
-            {active.statut === 'interrompu' && piloter('reprendre', `Reprendre les ${nb(active.restantes)} appels restants`, 'btn fort')}
-            {piloter('arreter', 'Arrêter la mesure', 'btn', 'Arrêter cette mesure ? Les réponses déjà reçues sont gardées.')}
-          </div>
+      <Tete titre="Moniteurs">{guide ? 'Dernière étape : vos prompts partent aux moteurs, et leurs réponses remplissent le dashboard.'
+        : "Un moniteur relance les mêmes prompts à intervalle fixe, tant que l'application est ouverte. Un passage manqué est rattrapé une fois à la réouverture."}</Tete>
+      {(guide || premiere) && <Etapes ici={guide ? 3 : 4} chemin={projet.chemin} />}
+      {montree && (
+        <Zone id="mesure" titre={titre} note={tourne ? 'Chaque réponse reçue ajoute son trait. La marge se resserre à mesure.'
+          : active ? `L'application s'est arrêtée pendant la mesure. ${montree.valides > 1 ? `Les ${nb(montree.valides)} réponses déjà reçues sont gardées` : 'Ce qui est reçu est gardé'}, il reste ${pluriel(active.restantes, 'appel')} à faire.` : undefined}>
+          <Mesure moteurs={suivi} tourne={tourne} reste={tourne ? resteEstime(suivi) : null}
+            presences={new Map(suivi.map((m) => [m.moteur, presence(direct.filter((l) => l.moteur === m.moteur), cible.id)]))}>
+            {montree.erreurs > 0 && <p className="message err">{pluriel(montree.erreurs, 'appel')} en erreur, hors calcul. <Lien href={adresse(reponses, { lancement: montree.id, etat: 'erreur' })}>Voir pourquoi</Lien></p>}
+            <div className="outils">
+              {finie && finie.valides > 0 && <Lien className="btn fort geant" href={projet.chemin}>Voir les résultats</Lien>}
+              {active?.statut === 'interrompu' && piloter('reprendre', `Reprendre les ${nb(active.restantes)} appels restants`, 'btn fort geant')}
+              {montree.valides > 0 && <Lien className="btn" href={adresse(reponses, { lancement: montree.id, etat: 'valide' })}>Lire les réponses reçues</Lien>}
+              {active && piloter('arreter', 'Arrêter la mesure', 'btn nu', 'Arrêter cette mesure ? Les réponses déjà reçues sont gardées.')}
+            </div>
+          </Mesure>
         </Zone>
       )}
-      <Zone titre="Lancer ou programmer une mesure" note={`${pluriel(prompts.length, 'prompt')} ${prompts.length > 1 ? 'suivis' : 'suivi'}, posés tels quels à chaque moteur.`} outils={<Lien href={`${projet.chemin}/prompts`}>Modifier les prompts</Lien>}>
+      {!(guide && active) && (
         <Composeur projet={projet.id} demo={projet.demo} occupe={Boolean(active)} maximum={MAX_REPONSES} prompts={prompts.length} promptsHorsMarque={prompts.filter((p) => p.type !== 'marque').length}
+          guide={guide} note={`${pluriel(prompts.length, 'prompt')} ${prompts.length > 1 ? 'suivis' : 'suivi'}, posés tels quels à chaque moteur.`} outils={<Lien href={`${projet.chemin}/prompts`}>Modifier les prompts</Lien>}
           moteurs={MOTEURS.map((m) => { const c = coutUnitaire(m); return { id: m, nom: CATALOGUE[m].nom, modele: modeleChoisi(m), note: CATALOGUE[m].note, cle: cles[m], prix: c.dollars, constate: c.constate }; })} />
-      </Zone>
-      <Zone titre="Mesures programmées">
+      )}
+      {(!guide || moniteurs.length > 0) && <Zone titre="Mesures programmées">
         {!moniteurs.length ? <p className="doux">Aucune. Choisissez « Chaque jour » ou « Chaque semaine » ci-dessus pour suivre l&apos;évolution sans y penser.</p> : (
           <div className="scroll"><table style={{ minWidth: 760 }}>
             <thead><tr><th>Moniteur</th><th>Contenu</th><th>Rythme</th><th>Prochain passage</th><th><span className="vh">Actions</span></th></tr></thead>
@@ -77,8 +89,8 @@ export default async function Moniteurs({ params }: PropsPage) {
             })}</tbody>
           </table></div>
         )}
-      </Zone>
-      {lancements.length > 0 && (
+      </Zone>}
+      {lancements.length > 0 && !(guide && active) && (
         <Zone titre="Historique" note={lancements.length === 30 ? 'Les 30 dernières mesures.' : undefined}>
           <div className="scroll"><table style={{ minWidth: 760 }}>
             <thead><tr><th>Mesure</th><th>État</th><th>Moteurs</th><th className="num">Prompts</th><th className="num">Répétitions</th><th className="num">Réponses</th><th className="num">Erreurs</th><th className="num">Coût connu</th></tr></thead>
@@ -91,6 +103,12 @@ export default async function Moniteurs({ params }: PropsPage) {
             ))}</tbody>
           </table></div>
         </Zone>
+      )}
+      {guide && tourne && (
+        <Suite etape={4} alerte={!active.valides} bouton={active.valides ? <Lien className="btn fort geant" href={projet.chemin}>Voir les premiers résultats</Lien>
+          : <button type="button" className="btn geant" disabled aria-describedby="suite-etat">Voir les premiers résultats</button>}>
+          {active.valides ? 'Le dashboard se remplit déjà. La mesure continue si vous quittez cet écran.' : 'Mesure lancée. On attend la première réponse.'}
+        </Suite>
       )}
     </>
   );

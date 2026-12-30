@@ -3,7 +3,7 @@ import { ajouterPromptsAction, genererPromptsAction } from '@/actions';
 import { NOM_TYPE, TYPES_PROMPT, type TypePrompt } from '@/base/types';
 import { adresse } from '@/composants/adresse';
 import { Lien, Tete, Zone } from '@/composants/base';
-import { Etapes } from '@/composants/etapes';
+import { Etapes, Suite } from '@/composants/etapes';
 import { pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { projetDe, type PropsPage } from '@/composants/projet';
@@ -24,12 +24,14 @@ export default async function Prompts({ params }: PropsPage) {
   const prompts = v.prompts.filter((p) => p.prompt.statut !== 'archive');
   const suivis = prompts.filter((p) => p.prompt.statut === 'actif').length;
   const aide = projet.demo ? null : assistantDisponible();
-  const suite = suivis > 0 && <Lien className="btn fort" href={`${projet.chemin}/moniteurs`}>{v.vide ? 'Continuer vers la première mesure' : 'Lancer une mesure'}</Lien>;
+  const mesurer = `${projet.chemin}/moniteurs`;
+  const suite = suivis > 0 && !v.vide && <Lien className="btn fort etroit" href={mesurer}>Lancer une mesure</Lien>;
+  const horsMarque = prompts.some((p) => p.prompt.statut === 'actif' && p.prompt.type !== 'marque');
   return (
     <>
       <Tete titre="Prompts" outils={suite}>{suivis === 1 ? '1 prompt suivi' : `${suivis} prompts suivis`}. Cliquez sur un texte pour le modifier. Il part tel quel au moteur, sans consigne ajoutée.</Tete>
-      {v.vide && <Etapes ici={2} />}
-      <Zone titre="Ajouter des prompts">
+      {v.vide && <Etapes ici={2} chemin={projet.chemin} />}
+      <Zone id="ajouter" titre="Ajouter des prompts">
         <div className="duo">
           <Formulaire action={ajouterPromptsAction} vider className="pile">
             <input type="hidden" name="projet" value={projet.id} />
@@ -45,7 +47,7 @@ export default async function Prompts({ params }: PropsPage) {
               <p className="aide" style={{ marginTop: 4 }}>{aide ? "L'assistant écrit 3 questions par catégorie d'après la fiche, les concurrents et les personas."
                 : 'Des questions types, remplies avec votre offre et vos concurrents.'} À relire avant de lancer.</p></div>
             {aide && <label className="choix"><input type="checkbox" name="ia" defaultChecked />Utiliser {CATALOGUE[aide].nom}, un appel facturé sur votre clé</label>}
-            <div><Envoyer className="btn" attente="Écriture">Proposer des prompts</Envoyer></div>
+            <div><Envoyer className={suivis ? 'btn' : 'btn fort'} attente="Écriture">Proposer des prompts</Envoyer></div>
           </Formulaire>
         </div>
       </Zone>
@@ -72,6 +74,14 @@ export default async function Prompts({ params }: PropsPage) {
           </Zone>
         );
       })}
+      {v.vide && (
+        <Suite etape={3} alerte={!suivis} bouton={suivis ? <Lien className="btn fort geant" href={mesurer}>Passer à la première mesure</Lien>
+          : <button type="button" className="btn geant" disabled aria-describedby="suite-etat">Passer à la première mesure</button>}>
+          {!suivis ? <>Il faut au moins un prompt suivi. <a href="#ajouter">Demander des propositions ou écrire les vôtres</a></>
+            : horsMarque ? `Prêt : ${suivis > 1 ? `${suivis} prompts suivis. Relisez-les` : '1 prompt suivi. Relisez-le'}, puis passez à la mesure.`
+              : 'Tous vos prompts nomment votre marque : la présence ne pourra pas être calculée. Ajoutez une question sans votre nom.'}
+        </Suite>
+      )}
     </>
   );
 }

@@ -1,52 +1,89 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { creerProjetAction, lireSiteAction } from '@/actions';
 import type { Fiche } from '@/generation/assistant';
 import { Zone } from './base';
-import { Etapes } from './etapes';
+import { Etapes, Suite } from './etapes';
 import { ChampsFiche } from './fiche';
-import { Envoyer, Formulaire } from './formulaire';
+import { enListe } from './format';
+import { Envoyer } from './formulaire';
 
-export function Creation({ assistant }: { assistant: string | null }) {
-  const [fiche, setFiche] = useState<Partial<Fiche> & { url: string } | null>(null);
-  const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null);
+type Depart = Partial<Fiche> & { url: string };
+
+// `children` : ce qui n'a de sens qu'avant de commencer, comme la démo.
+export function Creation({ assistant, children }: { assistant: string | null; children: ReactNode }) {
+  const [fiche, setFiche] = useState<Depart | null>(null);
+  const [avis, setAvis] = useState('');
+  const [erreur, setErreur] = useState('');
   const [adresse, setAdresse] = useState('');
   const [avecIA, setAvecIA] = useState(true);
   const [occupe, demarrer] = useTransition();
 
+  const ouvrir = (f: Depart, texte = '') => { setErreur(''); setAvis(texte); setFiche(f); scrollTo(0, 0); };
   const lire = () => demarrer(async () => {
     const r = await lireSiteAction(adresse, avecIA && assistant !== null);
-    if (r.fiche) { setFiche({ ...r.fiche, url: r.url ?? adresse }); setMessage(r.avis ? { texte: r.avis, erreur: true } : null); }
-    else setMessage({ texte: r.erreur ?? 'Lecture impossible.', erreur: true });
+    if (r.fiche) ouvrir({ ...r.fiche, url: r.url ?? adresse }, r.avis);
+    else setErreur(r.erreur ?? 'Lecture impossible.');
   });
+  const aLaMain = () => ouvrir({ url: adresse });
 
-  if (!fiche) return (
+  if (fiche) return <FicheMarque fiche={fiche} avis={avis} retour={() => setFiche(null)} />;
+  const pret = adresse.trim() !== '';
+  return (
     <>
       <Etapes ici={0} />
-      <Zone>
-        <form className="pile" style={{ maxWidth: 640 }} onSubmit={(e) => { e.preventDefault(); lire(); }}>
-          <label className="champ">Adresse du site<small>On lit la page d&apos;accueil pour préremplir la fiche. Vous corrigez ensuite.</small>
-            <input name="adresse" required maxLength={300} autoComplete="url" inputMode="url" placeholder="exemple.fr" value={adresse} onChange={(e) => setAdresse(e.target.value)} style={{ minHeight: 52, fontSize: '1.25rem' }} /></label>
-          {assistant ? <label className="choix"><input type="checkbox" checked={avecIA} onChange={(e) => setAvecIA(e.target.checked)} />Compléter avec {assistant} : offre, points forts, concurrents, persona. Un appel facturé sur votre clé.</label>
-            : <p className="aide">Avec une clé API, un assistant remplit aussi l&apos;offre, les concurrents et un persona. <a href="/reglages">Ajouter une clé</a></p>}
-          <div className="outils">
-            <button className={message?.erreur ? 'btn' : 'btn fort'} disabled={occupe}>{occupe ? 'Lecture...' : 'Lire le site'}</button>
-            <button type="button" className={message?.erreur ? 'btn fort' : 'btn nu'} disabled={occupe} onClick={() => { setMessage(null); setFiche({ url: adresse }); }}>{message?.erreur ? 'Continuer à la main' : 'Remplir à la main'}</button>
+      <form onSubmit={(e) => { e.preventDefault(); lire(); }}>
+        <Zone>
+          <div className="pile" style={{ maxWidth: 640 }}>
+            <label className="champ">Adresse du site<small>On lit la page d&apos;accueil pour préremplir la fiche. Vous corrigez ensuite.</small>
+              <input name="adresse" required maxLength={300} autoComplete="url" inputMode="url" placeholder="exemple.fr" value={adresse} onChange={(e) => { setAdresse(e.target.value); setErreur(''); }} style={{ minHeight: 52, fontSize: '1.25rem' }} /></label>
+            {assistant ? <label className="choix"><input type="checkbox" checked={avecIA} onChange={(e) => setAvecIA(e.target.checked)} />Compléter avec {assistant} : offre, points forts, concurrents, persona. Un appel facturé sur votre clé.</label>
+              : <p className="aide">Avec une clé API, un assistant remplit aussi l&apos;offre, les concurrents et un persona. <a href="/reglages?retour=nouveau">Ajouter une clé</a></p>}
+            <div className="outils">
+              {erreur ? <button className="btn" disabled={occupe}>Réessayer</button>
+                : <button type="button" className="btn nu" disabled={occupe} onClick={aLaMain}>Remplir à la main</button>}
+            </div>
           </div>
-          <p role="status" className={`message ${message?.erreur ? 'err' : ''}`}>{message?.texte}</p>
-          {message?.erreur && <p>Vous pouvez continuer sans cette lecture : l&apos;adresse est gardée, il reste la fiche à remplir. Le suivi marchera pareil.</p>}
-        </form>
-      </Zone>
+        </Zone>
+        <Suite etape={1} alerte={!pret || Boolean(erreur)}
+          bouton={erreur ? <button type="button" className="btn fort geant" disabled={occupe} onClick={aLaMain}>Continuer à la main</button>
+            : <button className={`btn geant ${pret ? 'fort' : ''}`} disabled={occupe} aria-describedby="suite-etat">{occupe ? 'Lecture du site...' : 'Lire le site et continuer'}</button>}>
+          {occupe ? `On lit la page d'accueil${avecIA && assistant ? `, puis ${assistant} complète la fiche` : ''}. L'étape 2 s'ouvre toute seule.`
+            : erreur ? `${erreur} Vous pouvez continuer sans cette lecture : l'adresse est gardée, il reste la fiche à remplir.`
+              : pret ? "Prêt. On lit la page, puis vous vérifiez la fiche." : "Il manque l'adresse de votre site."}
+        </Suite>
+      </form>
+      {children}
     </>
   );
+}
+
+type Saisie = { nom: string; url: string; pays: string; alias: string };
+
+function FicheMarque({ fiche, avis, retour }: { fiche: Depart; avis: string; retour: () => void }) {
+  const [etat, envoyer] = useActionState(creerProjetAction, null);
+  const [saisie, setSaisie] = useState<Saisie>({ nom: fiche.nom ?? '', url: fiche.url, pays: 'FR', alias: fiche.alias?.join('\n') ?? '' });
+  const [vu, setVu] = useState<typeof etat>(null);
+  const ref = useRef<HTMLFormElement>(null);
+  // Le bouton de l'étape 1 a disparu : la lecture reprend au titre de l'étape 2, au clavier aussi.
+  const titre = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titre.current?.focus({ preventScroll: true }), []);
+  const erreur = etat !== vu ? etat?.erreur : undefined;
+  const manque = [!saisie.nom.trim() && 'le nom', !saisie.url.trim() && 'le site', !/^[a-z]{2}$/i.test(saisie.pays) && 'le pays en deux lettres'].filter((x) => x !== false);
   return (
     <>
       <Etapes ici={1} />
-      <Zone>
-        <Formulaire action={creerProjetAction}>
-          {message && <p role="status" className="message err" style={{ marginBottom: 16 }}>{message.texte}</p>}
+      {/* React vide les champs après un envoi refusé : on l'en empêche. */}
+      <form ref={ref} action={envoyer} onReset={(e) => e.preventDefault()} onInput={(e) => {
+        const f = new FormData(e.currentTarget);
+        const lu = (k: keyof Saisie) => String(f.get(k) ?? '');
+        setSaisie({ nom: lu('nom'), url: lu('url'), pays: lu('pays'), alias: lu('alias') });
+        setVu(etat);
+      }}>
+        <Zone>
+          {avis && <p role="status" className="message err" style={{ marginBottom: 16 }}>{avis}</p>}
           <div className="duo">
-            <div className="pile"><h2>Votre marque</h2><ChampsFiche v={fiche} /></div>
+            <div className="pile"><h2 ref={titre} tabIndex={-1}>Votre marque</h2><ChampsFiche v={fiche} guide /></div>
             <div className="pile">
               <div><h2>Concurrents à suivre</h2><p className="aide">Ils servent à calculer la part de voix et la position.</p></div>
               <label className="champ">Un par ligne<small>Nom, puis un point-virgule et le site si vous le connaissez : Exemple ; exemple.fr</small>
@@ -60,12 +97,14 @@ export function Creation({ assistant }: { assistant: string | null }) {
               <label className="champ">Ce que cette personne cherche<textarea name="persona_objectifs" maxLength={1000} defaultValue={fiche.persona?.objectifs} /></label>
             </div>
           </div>
-          <div className="outils" style={{ marginTop: 24 }}>
-            <button type="button" className="btn" onClick={() => setFiche(null)}>Changer de site</button>
-            <Envoyer>Continuer vers les prompts</Envoyer>
-          </div>
-        </Formulaire>
-      </Zone>
+          <button type="button" className="btn nu" style={{ marginTop: 24 }} onClick={retour}>Changer de site</button>
+        </Zone>
+        <Suite etape={2} alerte={manque.length > 0 || Boolean(erreur)} bouton={<Envoyer className={`btn geant ${manque.length ? '' : 'fort'}`} attente="Enregistrement">Enregistrer et passer aux prompts</Envoyer>}>
+          {erreur ?? (manque.length ? `Il manque ${enListe(manque)}.`
+            : saisie.alias.trim() ? "Prêt. Relisez les écritures du nom : ce sont elles qu'on cherche dans les réponses."
+              : <>Vous pouvez continuer, mais aucune autre écriture du nom n&apos;est saisie. <button type="button" className="lien" onClick={() => ref.current?.querySelector<HTMLElement>('[name=alias]')?.focus()}>En ajouter une</button></>)}
+        </Suite>
+      </form>
     </>
   );
 }

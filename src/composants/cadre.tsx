@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { lireProjet, listerMarques, listerProjets, listerPrompts } from '@/base/donnees';
-import { mesureActive } from '@/execution/lecture';
+import { aDesReponses, mesureActive } from '@/execution/lecture';
 import { Lien } from './base';
 import { ECRANS } from './ecrans';
 import { nb } from './format';
@@ -26,16 +26,18 @@ export function Cadre({ projet, children }: { projet?: number; children: ReactNo
       <header id="rail">
         <Link className="logo" href={base || '/'} aria-label="LLM Radar, accueil"><Logo /><span>LLM Radar</span></Link>
         {p && <Recherche destinations={destinations} />}
-        <Navigation projet={p?.id} projets={listerProjets().map(({ id, nom, demo }) => ({ id, nom, demo }))} />
+        <Navigation projet={p?.id} projets={listerProjets().map(({ id, nom, demo }) => ({ id, nom, demo }))}
+          creation={Boolean(p) && !aDesReponses(p!.id)} mesure={active && { statut: active.statut as 'en_cours' | 'interrompu', recues: active.recues, total: active.total }} />
       </header>
       <main id="contenu" tabIndex={-1}>
         {p?.demo && <div className="bandeau" role="note"><span><b>Démo.</b> Marques, sites et réponses inventés.</span><Lien href="/nouveau">Suivre ma marque</Lien></div>}
         {active?.statut === 'en_cours' && (
-          <div className="bandeau"><Rafraichir /><b>Mesure en cours</b><progress max={active.total} value={active.recues} aria-label="Avancement de la mesure" />
-            <span>{nb(active.recues)} sur {nb(active.total)}</span><Lien href={`${base}/moniteurs`}>Suivre</Lien></div>
+          <><Rafraichir />
+          <div className="bandeau etroit"><b>Mesure en cours</b><progress max={active.total} value={active.recues} aria-label="Avancement de la mesure" />
+            <span>{nb(active.recues)} sur {nb(active.total)}</span><Lien href={`${base}/moniteurs#mesure`}>Suivre</Lien></div></>
         )}
         {active?.statut === 'interrompu' && (
-          <div className="bandeau"><span><b>Mesure interrompue.</b> {nb(active.total - active.recues)} réponses restent à demander.</span><Lien href={`${base}/moniteurs`}>Reprendre ou arrêter</Lien></div>
+          <div className="bandeau"><span><b>Mesure interrompue.</b> {nb(active.total - active.recues)} réponses restent à demander.</span><Lien href={`${base}/moniteurs#mesure`}>Reprendre ou arrêter</Lien></div>
         )}
         {children}
       </main>

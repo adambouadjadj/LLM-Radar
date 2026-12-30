@@ -1,7 +1,7 @@
 import { createServer, get } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { ficheSansIA, trier } from '@/generation/assistant';
+import { autresEcritures, ficheSansIA, trier } from '@/generation/assistant';
 import { adressePrivee, adressesPossibles, expliquer, extraire, lireCorps, lireSite, SansReponse, suivre } from '@/generation/site';
 import type { Marque } from '@/base/types';
 
@@ -12,6 +12,12 @@ describe('lecture d un site', () => {
     expect(p).toMatchObject({ titre: 'Escale Bleue | Croisières', description: "Tout l'été en mer", titres: ['Partir loin'], domaine: 'escale-bleue.example' });
     expect(p.texte).toBe('Partir loin Texte utile');
     expect(ficheSansIA(p).nom).toBe('Escale Bleue');
+  });
+  it('propose les autres écritures du nom lues sur la page', () => {
+    const page = extraire('<title>Croisières 2026 : départs - AB Océan</title><h1>AB OCEAN</h1>', 'https://www.abocean.example/');
+    expect(ficheSansIA(page)).toMatchObject({ nom: 'AB Océan', alias: ['abocean'] });
+    expect(autresEcritures(page, 'abocean')).toEqual(['AB Océan']);
+    expect(autresEcritures(page, 'Autre nom')).toEqual([]);
   });
   it('reste rapide sur une page piégée', () => {
     const debut = performance.now();

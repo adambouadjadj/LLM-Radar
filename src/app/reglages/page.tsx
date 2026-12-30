@@ -4,10 +4,12 @@ import { clesPresentes } from '@/base/cles';
 import { un } from '@/base/connexion';
 import { lireProjet, listerProjets } from '@/base/donnees';
 import { MOTEURS } from '@/base/types';
+import { listerPrompts } from '@/base/donnees';
 import { lireEntier, type Params } from '@/composants/adresse';
-import { Tete, Zone } from '@/composants/base';
+import { Lien, Tete, Zone } from '@/composants/base';
 import { Cadre } from '@/composants/cadre';
 import { dollars, pluriel } from '@/composants/format';
+import { Suite } from '@/composants/etapes';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { Theme } from '@/composants/interactif';
 import { modeleChoisi } from '@/execution/lancements';
@@ -16,9 +18,14 @@ import { CATALOGUE } from '@/moteurs/catalogue';
 export const metadata: Metadata = { title: 'Réglages' };
 
 export default async function Reglages({ searchParams }: { searchParams: Promise<Params> }) {
-  const projet = lireProjet(lireEntier(await searchParams, 'projet') ?? 0) ?? listerProjets()[0];
+  const sp = await searchParams;
+  const projet = lireProjet(lireEntier(sp, 'projet') ?? 0) ?? listerProjets()[0];
   const cles = clesPresentes();
   const total = projet ? un<{ n: number }>("SELECT count(*) n FROM reponses WHERE projet_id=? AND statut='ok'", projet.id)!.n : 0;
+  // Venu d'une étape de création : on garde le chemin du retour.
+  const pretes = MOTEURS.filter((m) => cles[m]).length;
+  const etape = sp.retour === 'nouveau' ? 1 : projet && !projet.demo && !total ? (listerPrompts(projet.id).some((p) => p.statut === 'actif') ? 4 : 3) : 0;
+  const retour = ({ 1: ['/nouveau', 'Revenir au nouveau suivi'], 3: [`/p/${projet?.id}/prompts`, 'Revenir aux prompts'], 4: [`/p/${projet?.id}/moniteurs`, 'Revenir à la première mesure'] } as Record<number, string[]>)[etape];
   return (
     <Cadre projet={projet?.id}>
       <Tete titre="Réglages">Les clés restent sur cette machine, en clair, dans <span className="code">data/cles.json</span>. Elles ne sont jamais renvoyées au navigateur. Une seule clé suffit pour commencer.</Tete>
@@ -55,6 +62,12 @@ export default async function Reglages({ searchParams }: { searchParams: Promise
             </Formulaire>
           </div>
         </Zone>
+      )}
+      {retour && (
+        <Suite etape={etape} alerte={!pretes} bouton={pretes || etape !== 4 ? <Lien className="btn fort geant" href={retour[0]!}>{retour[1]}</Lien>
+          : <button type="button" className="btn geant" disabled aria-describedby="suite-etat">{retour[1]}</button>}>
+          {pretes ? `${pluriel(pretes, 'clé')} ${pretes > 1 ? 'enregistrées' : 'enregistrée'}. Vous pouvez continuer.` : 'Aucune clé enregistrée. Une seule suffit pour lancer une mesure.'}
+        </Suite>
       )}
     </Cadre>
   );

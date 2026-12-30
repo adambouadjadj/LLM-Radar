@@ -19,8 +19,8 @@ export const Tete = ({ titre, children, outils }: { titre: ReactNode; children?:
   </div>
 );
 
-export const Zone = ({ titre, note, outils, children }: { titre?: string; note?: ReactNode; outils?: ReactNode; children: ReactNode }) => (
-  <section className="zone">
+export const Zone = ({ id, titre, note, outils, children }: { id?: string; titre?: string; note?: ReactNode; outils?: ReactNode; children: ReactNode }) => (
+  <section className="zone" id={id}>
     {titre && <div className="entete"><div><h2>{titre}</h2>{note && <p>{note}</p>}</div>{outils}</div>}
     {children}
   </section>

@@ -25,7 +25,7 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 5. **Du chiffre à la preuve en un clic.** Présence, case, domaine : tout ouvre les réponses concernées, avec le même compte.
 6. **Pas de cartes.** Des filets de 1 px et un alignement commun. Rayon de 3 px, aucune ombre hors fenêtre de recherche.
 7. **Une question par écran.** Dashboard : où suis-je cité ? Réponses : qu'a dit le moteur ? Analytics : comment ça évolue ? Concurrents : qui me devance, et où ? Sources : que lit le moteur, et où je manque ? Un nouveau bloc doit répondre à la question de son écran, sinon il va ailleurs.
-8. **Le mouvement explique.** L'échogramme se remplit dans l'ordre des lancements, et pendant une mesure la marge se resserre à mesure que les réponses arrivent. Rien d'autre ne bouge. Tout est coupé avec `prefers-reduced-motion`.
+8. **Le mouvement explique.** L'échogramme se remplit dans l'ordre des lancements, et pendant une mesure la marge se resserre à mesure que les réponses arrivent. Chaque réponse reçue fait pousser son trait, et les appels en cours cherchent leur hauteur. Rien d'autre ne bouge. Tout est coupé avec `prefers-reduced-motion`.
 9. **Textes** : phrases courtes, casse normale. Mono réservée aux identifiants de modèle et chemins. 12 px minimum.
 
 ## Accessibilité et formats
@@ -40,6 +40,10 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 - **Sources** : premier ajout choisi. Trois vues, un moteur à la fois. La barre montre qui est nommé quand la source est là, le repère vertical reporte le taux moyen de la marque. Moins de 10 réponses : pas de barre, seulement « x sur n ».
 - **Ce qui a bougé** (Analytics) : validé le 2026-12-30. Seuls les écarts nets sont listés, avec le nombre de faux écarts attendus par hasard.
 - **Qui est cité, prompt par prompt** (Concurrents) : validé le 2026-12-30, à la place du tableau « Là où un concurrent vous devance ».
+
+- **Guide de création** : quatre étapes en tête d'écran et une barre en bas, avec un seul gros bouton qui nomme la suite et la raison quand il est bloqué. Elle suit aussi dans Prompts, Moniteurs et Réglages jusqu'à la première mesure.
+- **Mesure en cours** (Moniteurs) : un trait par appel, un mur par moteur, à la place d'un indicateur d'attente générique. Le temps restant n'apparaît qu'une fois calculé.
+- **Lancer une mesure** : bouton distinct sous Moniteurs. Il montre l'avancement depuis tous les écrans.
 
 ## Interdits
 

@@ -6,7 +6,7 @@ export type Trouvaille = { id: number; debut: number; fin: number };
 export type Mention = { id: number; occurrences: number; rang: number; position: number };
 
 // Replie accents et ligatures en gardant, pour chaque caractère, sa place dans le texte d'origine.
-function plier(texte: string): { plie: string; places: number[] } {
+export function plier(texte: string): { plie: string; places: number[] } {
   let plie = '';
   const places: number[] = [];
   let i = 0;
