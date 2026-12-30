@@ -87,8 +87,8 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
             </Zone>
           )}
           {croise.length > 0 && (
-            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres. Un écart net peut encore venir du hasard : 3 à 5 % des prompts avec 3 concurrents, 6 à 7 % avec 6.</>}>
-              <div className="scroll"><table className="matrice croise" style={{ minWidth: 530 + v.marques.length * 112 }}>
+            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres. Un écart net peut encore venir du hasard : si les marques se valent, 3 à 5 % des prompts avec 3 concurrents, 6 à 7 % avec 6.</>}>
+              <div className="scroll"><table className="matrice croise" style={{ minWidth: 530 + v.marques.length * 112, maxWidth: 900 + v.marques.length * 190 }}>
                 <thead><tr><th>Prompt</th>{v.marques.map((x) => <th key={x.id} className="num">{x.nom}{x.cible ? ' (vous)' : ''}</th>)}<th className="num">Écart</th><th className="num">Concurrent sans vous</th></tr></thead>
                 <tbody>{(tout ? croise : croise.slice(0, MAX_PROMPTS)).map((c) => {
                   const ici = { jours: v.jours, moteur: m.moteur, prompt: c.prompt.id };
