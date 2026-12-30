@@ -1,4 +1,4 @@
-export type Source = { url: string; titre: string; citee: boolean };
+export type Source = { url: string; titre: string; citee: boolean; numero?: number };
 export type Resultat = {
   texte: string;
   brut: string;

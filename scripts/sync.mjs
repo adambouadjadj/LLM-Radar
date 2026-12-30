@@ -1,5 +1,5 @@
 // Synchronisation du repo et garde-fous avant push. Sans dépendance.
-//   demarrage : récupère la dernière version sans jamais écraser (--hook : sortie JSON pour Claude Code)
+//   demarrage : compare avec GitHub sans rien modifier (--hook : sortie JSON pour Claude Code)
 //   ligne     : barre d'état de Claude Code
 //   fin       : rappel à la fermeture, muet si tout est sur GitHub
 //   secrets   : cherche secrets et termes privés dans ce qui n'est pas encore sur GitHub
@@ -86,15 +86,8 @@ function synchroniser(alertes, infos) {
   else if (existe(distante)) {
     const [avance, retard] = git(['rev-list', '--left-right', '--count', `HEAD...${distante}`]).sortie.split(/\s+/).map(Number);
     if (retard && avance) alertes.push(`${e.branche} a divergé (${avance} commit(s) ici, ${retard} sur GitHub). Rien n'a été fusionné.`);
-    else if (retard && e.modifs.length) alertes.push(`${e.branche} a ${retard} commit(s) de retard, non récupérés à cause des modifications locales.`);
-    // Du code qui se lance tout seul (hooks, scripts) n'est jamais récupéré sans relecture.
-    else if (retard && git(['diff', '--name-only', 'HEAD', distante, '--', 'scripts', '.claude', 'AGENTS.md', 'CLAUDE.md', 'package.json']).sortie) {
-      alertes.push(`${e.branche} a ${retard} commit(s) de retard qui touchent scripts ou réglages. À relire puis récupérer : git merge --ff-only origin/${e.branche}`);
-    } else if (retard) {
-      const r = git(['merge', '--ff-only', '--quiet', distante]);
-      if (r.ok) infos.push(`${e.branche} mise à jour (${retard} commit(s)).`);
-      else alertes.push(`${e.branche} n'a pas pu être mise à jour : ${r.erreur}`);
-    }
+    // Jamais de fusion automatique : scripts, hooks et consignes d'agent s'exécuteraient sans relecture.
+    else if (retard) alertes.push(`${e.branche} a ${retard} commit(s) de retard. À relire puis récupérer : git merge --ff-only origin/${e.branche}`);
   }
   const autres = lignes(git(['for-each-ref', '--sort=-committerdate', `--no-merged=refs/remotes/origin/${PRINCIPALE}`,
     '--format=%(refname:lstrip=3) (%(committerdate:short))', 'refs/remotes/origin']).sortie)

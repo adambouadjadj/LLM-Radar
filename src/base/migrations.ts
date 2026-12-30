@@ -59,7 +59,7 @@ export const MIGRATIONS: string[] = [
     moniteur_id INTEGER REFERENCES moniteurs(id) ON DELETE SET NULL,
     origine TEXT NOT NULL CHECK (origine IN ('manuel','planifie','demo')),
     statut TEXT NOT NULL CHECK (statut IN ('en_cours','termine','interrompu','annule')),
-    pid INTEGER,
+    battement TEXT NOT NULL, -- rafraîchi pendant l'exécution, périmé si l'application s'est arrêtée
     cree_le TEXT NOT NULL,
     termine_le TEXT
   );
@@ -98,7 +98,8 @@ export const MIGRATIONS: string[] = [
     url TEXT NOT NULL,
     domaine TEXT NOT NULL,
     titre TEXT NOT NULL DEFAULT '',
-    citee INTEGER NOT NULL
+    citee INTEGER NOT NULL,
+    numero INTEGER -- marqueur [n] dans le texte de Perplexity
   );
   CREATE INDEX sources_reponse ON sources(reponse_id);
   CREATE TABLE reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);

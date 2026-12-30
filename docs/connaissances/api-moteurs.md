@@ -12,7 +12,7 @@ source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/
 | --- | --- | --- | --- |
 | Endpoint | `POST api.openai.com/v1/responses` | `POST api.perplexity.ai/v1/agent` | `POST generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent` |
 | Modèle par défaut | `gpt-6.2-sol` | `perplexity/sonar` | `gemini-3.8-flash` |
-| Recherche web | outil `web_search`, forcé par `tool_choice: "required"` | outil `web_search` | non utilisée, voir [la note dédiée](gemini-recherche-interdite.md) |
+| Recherche web | outil `web_search`, forcé par `tool_choice: "required"` | outil `web_search`, forcé de la même façon | non utilisée, voir [la note dédiée](gemini-recherche-interdite.md) |
 | Sources | `annotations` de type `url_citation`, plus `action.sources` | élément `search_results`, marqueurs `[1]` ou `[web:1]` dans le texte | aucune |
 | Requêtes lancées | `web_search_call.action.queries` | `search_results.queries` | aucune |
 | Coût | calculé depuis `usage` | fourni dans `usage.cost.total_cost` | calculé depuis `usageMetadata` |

@@ -4,7 +4,11 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
-| 2026-12-30 | Marque déjà nommée dans le prompt exclue de la part de voix et de la position | « Alternatives à X » fait presque toujours citer X | Relecture, à valider |
+| 2026-12-30 | Part de voix et position sur les seuls prompts neutres | « Alternatives à X » avantage soit X, soit tous les autres. L'exclusion de X seule ne corrigeait que la moitié du biais | Relecture, à valider |
+| 2026-12-30 | Évolution à poids égal par couple prompt et modèle | Changer le nombre de répétitions ou de modèle passait pour une évolution | Relecture, à valider |
+| 2026-12-30 | Intervalle de Wilson gardé, sa limite dite à l'écran | Il est prudent pour un panel de prompts fixe, et reste lisible. Il ne dit rien des questions non suivies | Agent, à valider |
+| 2026-12-30 | Un lancement donne signe de vie toutes les 10 s. Sans signe depuis 60 s, il est déclaré interrompu | Un numéro de processus peut être réattribué et bloquer le projet pour toujours | Agent, à valider |
+| 2026-12-30 | Recherche web forcée aussi chez Perplexity (`tool_choice: required`) | Même condition pour toutes ses réponses | Relecture, à valider |
 | 2026-12-30 | Taux de présence lu par moteur, Gemini jamais fondu avec les autres | Il répond de mémoire, les deux autres cherchent sur le web | Relecture, à valider |
 | 2026-12-30 | Évolution calculée à périmètre constant | Ajouter un prompt ou un moteur ferait bouger le taux sans que rien n'ait changé | Relecture, à valider |
 | 2026-12-30 | Prompt modifié après usage : l'ancien est archivé, le nouveau repart de zéro | Les réponses restent rattachées à la question vraiment posée | Agent, à valider |

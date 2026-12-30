@@ -48,7 +48,7 @@ export function creerDemo(maintenant = new Date()): number {
       date.setDate(date.getDate() - j);
       if (j > 0) date.setHours(9, 0, 0, 0);
       const iso = date.toISOString();
-      const l = executer("INSERT INTO lancements (projet_id, origine, statut, cree_le, termine_le) VALUES (?,'demo','termine',?,?)", id, iso, iso).id;
+      const l = executer("INSERT INTO lancements (projet_id, origine, statut, battement, cree_le, termine_le) VALUES (?,'demo','termine',?,?,?)", id, iso, iso, iso).id;
       for (const p of prompts) for (const m of MOTEURS) for (let r = 1; r <= REPETITIONS; r++) {
         const modele = CATALOGUE[m].modeles[0]!.id;
         const s = simuler(projet, { moteur: m, modele, repetition: r, prompt_id: p.id }, p.texte, date, 1 - j / JOURS);

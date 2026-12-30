@@ -2,7 +2,7 @@
 import { executer, tous } from '@/base/connexion';
 import { lireMoniteur } from '@/base/donnees';
 import type { Frequence } from '@/base/types';
-import { demarrer, nettoyerAuDemarrage } from './lancements';
+import { demarrer, nettoyerOrphelins } from './lancements';
 
 // Prochain passage strictement après `apres`, à l'heure locale. setDate gère les changements d'heure.
 export function prochainPassage(frequence: Frequence, jour: number, heure: string, apres: Date): Date {
@@ -39,9 +39,9 @@ export function verifierMoniteurs(maintenant = new Date()) {
 const partage = globalThis as unknown as { __radarPlanificateur?: NodeJS.Timeout };
 export function demarrerPlanificateur() {
   if (partage.__radarPlanificateur) return;
-  nettoyerAuDemarrage();
   const passe = () => {
     try {
+      nettoyerOrphelins();
       verifierMoniteurs();
     } catch (err) {
       console.error('Planificateur', err instanceof Error ? err.message : '');

@@ -19,10 +19,10 @@ export function enregistrerSources(reponse: number, sources: Source[]) {
     const url = nettoyerUrl(s.url);
     if (!url) continue;
     const deja = parUrl.get(url);
-    parUrl.set(url, { url, titre: s.titre || deja?.titre || '', citee: s.citee || Boolean(deja?.citee) });
+    parUrl.set(url, { url, titre: s.titre || deja?.titre || '', citee: s.citee || Boolean(deja?.citee), numero: s.numero ?? deja?.numero });
   }
   for (const s of parUrl.values()) {
-    executer('INSERT INTO sources (reponse_id, url, domaine, titre, citee) VALUES (?,?,?,?,?)', reponse, s.url, domaineDe(s.url), s.titre, s.citee ? 1 : 0);
+    executer('INSERT INTO sources (reponse_id, url, domaine, titre, citee, numero) VALUES (?,?,?,?,?,?)', reponse, s.url, domaineDe(s.url), s.titre, s.citee ? 1 : 0, s.numero ?? null);
   }
 }
 

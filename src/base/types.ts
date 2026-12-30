@@ -29,5 +29,5 @@ export type Moniteur = {
 };
 export type Lancement = {
   id: number; projet_id: number; moniteur_id: number | null; origine: 'manuel' | 'planifie' | 'demo';
-  statut: 'en_cours' | 'termine' | 'interrompu' | 'annule'; pid: number | null; cree_le: string; termine_le: string | null;
+  statut: 'en_cours' | 'termine' | 'interrompu' | 'annule'; battement: string; cree_le: string; termine_le: string | null;
 };

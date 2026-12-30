@@ -19,6 +19,11 @@ describe('détection des marques', () => {
     expect(nb('EB Voyages (escale-bleue.example)', eb)).toBe(2);
     expect(nb('Va sur www.escale-bleue.example.', eb)).toBe(1);
   });
+  it('reconnaît un domaine quelle que soit sa casse', () => {
+    const b = e(1, 'Réservation Facile', 'booking.example');
+    expect(nb('Sur Booking.example ou BOOKING.EXAMPLE', b)).toBe(2);
+    expect(nb('À la fin.Costa propose', e(1, 'Costa'))).toBe(1);
+  });
   it('ne compte pas une source citée, mais garde un libellé de lien', () => {
     expect(nb('Bon plan ([escale-bleue.example](https://www.escale-bleue.example/a?utm_source=openai)).', eb)).toBe(0);
     expect(nb('Regarde [Escale Bleue](https://www.escale-bleue.example/a).', eb)).toBe(1);

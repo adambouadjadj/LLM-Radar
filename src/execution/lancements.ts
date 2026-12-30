@@ -4,13 +4,15 @@ import { lireCle } from '@/base/cles';
 import { lireLancement, lireProjet, lireReglage, listerMarques, listerPrompts } from '@/base/donnees';
 import { MOTEURS, type Moteur, type Projet } from '@/base/types';
 import { enregistrerMentions, enregistrerSources } from '@/analyse/analyser';
-import { INTERROGER } from '@/moteurs';
+import { INTERROGER, RELIRE } from '@/moteurs';
 import { CATALOGUE, estimationParDefaut, trouverModele } from '@/moteurs/catalogue';
 import { simuler } from '@/moteurs/demo';
 import { ErreurMoteur, type Resultat } from '@/moteurs/types';
 
 export const MAX_REPONSES = 500;
 const PARALLELE = 3; // appels simultanés par moteur
+const BATTEMENT_MS = 10_000;
+const PERIME_MS = 60_000; // sans battement depuis ce délai, le lancement est orphelin
 
 const partage = globalThis as unknown as { __radarEnCours?: Map<number, AbortController> };
 const enCours = (partage.__radarEnCours ??= new Map());
@@ -44,10 +46,11 @@ export function creerLancement(projetId: number, o: OptionsLancement): number {
   const total = prompts.length * moteurs.length * o.repetitions;
   if (total > MAX_REPONSES) throw new Error(`${total} réponses demandées, le maximum par lancement est ${MAX_REPONSES}.`);
 
+  nettoyerOrphelins();
   return transaction(() => {
     if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", projetId)) throw new Error('Un lancement est déjà en cours sur ce projet.');
-    const { id } = executer("INSERT INTO lancements (projet_id, moniteur_id, origine, statut, pid, cree_le) VALUES (?,?,?,'en_cours',?,?)",
-      projetId, o.moniteur ?? null, o.origine, process.pid, new Date().toISOString());
+    const { id } = executer("INSERT INTO lancements (projet_id, moniteur_id, origine, statut, battement, cree_le) VALUES (?,?,?,'en_cours',?,?)",
+      projetId, o.moniteur ?? null, o.origine, new Date().toISOString(), new Date().toISOString());
     // Répétitions d'abord : si le lancement s'arrête, chaque prompt a déjà quelques réponses.
     for (let r = 1; r <= o.repetitions; r++) for (const p of prompts) for (const m of moteurs) {
       executer('INSERT INTO reponses (lancement_id, projet_id, prompt_id, type, moteur, modele, repetition) VALUES (?,?,?,?,?,?,?)',
@@ -80,14 +83,25 @@ async function traiter(t: Tache, projet: Projet, texte: string, signal: AbortSig
       signal.aborted ? 'annule' : 'erreur', e.message, e.brut, Date.now() - debut, new Date().toISOString(), t.id);
     return e;
   }
-  // La réponse brute est écrite d'abord, seule : une panne d'analyse ne la fait pas perdre.
-  executer("UPDATE reponses SET statut='ok', texte=?, brut=?, requetes=?, recherche_web=?, cout=?, duree_ms=?, recu_le=? WHERE id=?",
+  // La réponse brute est écrite d'abord, seule. Elle ne devient valide qu'une fois analysée :
+  // une panne entre les deux ne peut pas passer pour une absence de la marque.
+  executer('UPDATE reponses SET texte=?, brut=?, requetes=?, recherche_web=?, cout=?, duree_ms=?, recu_le=? WHERE id=?',
     r.texte, r.brut, JSON.stringify(r.requetes), r.rechercheWeb ? 1 : 0, r.cout, Date.now() - debut, new Date().toISOString(), t.id);
-  transaction(() => {
-    enregistrerMentions(t.id, r.texte, listerMarques(projet.id));
-    enregistrerSources(t.id, r.sources);
-  });
+  valider(t.id, projet.id, r);
   return null;
+}
+
+function valider(id: number, projet: number, r: Resultat) {
+  try {
+    transaction(() => {
+      enregistrerMentions(id, r.texte, listerMarques(projet));
+      enregistrerSources(id, r.sources);
+      executer("UPDATE reponses SET statut='ok' WHERE id=?", id);
+    });
+  } catch (err) {
+    console.error('Analyse impossible, réponse', id, err instanceof Error ? err.message : '');
+    executer("UPDATE reponses SET statut='erreur', erreur='Réponse reçue, analyse impossible.' WHERE id=?", id);
+  }
 }
 
 export async function executerLancement(id: number): Promise<void> {
@@ -96,6 +110,9 @@ export async function executerLancement(id: number): Promise<void> {
   if (!l || !projet || l.statut !== 'en_cours' || enCours.has(id)) return;
   const controle = new AbortController();
   enCours.set(id, controle);
+  const battre = () => executer('UPDATE lancements SET battement=? WHERE id=?', new Date().toISOString(), id);
+  battre();
+  const coeur = setInterval(battre, BATTEMENT_MS);
   try {
     const textes = new Map(listerPrompts(projet.id, true).map((p) => [p.id, p.texte]));
     await Promise.all(MOTEURS.map(async (m) => {
@@ -120,6 +137,7 @@ export async function executerLancement(id: number): Promise<void> {
     console.error('Lancement interrompu', id, err instanceof Error ? err.message : '');
     marquerInterrompu(id);
   } finally {
+    clearInterval(coeur);
     enCours.delete(id);
   }
 }
@@ -133,11 +151,19 @@ export function demarrer(projet: number, o: OptionsLancement): number {
 
 export function annuler(id: number) {
   const c = enCours.get(id);
-  if (c) c.abort();
-  else executer("UPDATE lancements SET statut='annule', termine_le=? WHERE id=? AND statut='interrompu'", new Date().toISOString(), id);
+  if (c) return c.abort();
+  // Personne ne l'exécute ici : on le clôt directement, sinon il bloquerait le projet.
+  transaction(() => {
+    executer("UPDATE reponses SET statut='annule' WHERE lancement_id=? AND statut IN ('attente','en_cours')", id);
+    executer("UPDATE lancements SET statut='annule', termine_le=? WHERE id=? AND statut IN ('en_cours','interrompu')", new Date().toISOString(), id);
+  });
 }
 
 function marquerInterrompu(id: number) {
+  // Une réponse déjà reçue, donc payée, est analysée depuis son brut au lieu d'être redemandée.
+  const recues = tous<{ id: number; projet_id: number; moteur: Moteur; modele: string; brut: string }>(
+    "SELECT id, projet_id, moteur, modele, brut FROM reponses WHERE lancement_id=? AND statut='en_cours' AND brut IS NOT NULL", id);
+  for (const r of recues) valider(r.id, r.projet_id, RELIRE[r.moteur](r.brut, r.modele));
   transaction(() => {
     executer("UPDATE reponses SET statut='attente' WHERE lancement_id=? AND statut='en_cours'", id);
     executer("UPDATE lancements SET statut='interrompu' WHERE id=? AND statut='en_cours'", id);
@@ -146,29 +172,21 @@ function marquerInterrompu(id: number) {
 
 // Reprise volontaire seulement : relancer tout seul au démarrage dépenserait sans prévenir.
 export function reprendre(id: number) {
+  nettoyerOrphelins();
   const pris = transaction(() => {
     const l = lireLancement(id);
     if (!l || l.statut !== 'interrompu') return false;
     if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", l.projet_id)) throw new Error('Un lancement est déjà en cours sur ce projet.');
-    executer("UPDATE lancements SET statut='en_cours', pid=? WHERE id=?", process.pid, id);
+    executer("UPDATE lancements SET statut='en_cours', battement=? WHERE id=?", new Date().toISOString(), id);
     return true;
   });
   if (pris) void executerLancement(id);
 }
 
-function vivant(pid: number | null): boolean {
-  if (!pid) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-export function nettoyerAuDemarrage() {
-  for (const l of tous<{ id: number; pid: number | null }>("SELECT id, pid FROM lancements WHERE statut='en_cours'")) {
-    const ici = l.pid === process.pid;
-    if (ici ? !enCours.has(l.id) : !vivant(l.pid)) marquerInterrompu(l.id);
+export function nettoyerOrphelins(maintenant = Date.now()) {
+  const limite = new Date(maintenant - PERIME_MS).toISOString();
+  for (const l of tous<{ id: number }>("SELECT id FROM lancements WHERE statut='en_cours' AND battement < ?", limite)) {
+    // Un PC qui sort de veille a un battement vieux, mais le lancement tourne toujours ici.
+    if (!enCours.has(l.id)) marquerInterrompu(l.id);
   }
 }

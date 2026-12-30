@@ -56,8 +56,9 @@ const compact = (t: string) => plier(t).plie.toLowerCase().replace(/[^\p{L}\p{N}
 export function trouver(texte: string, entites: Entite[]): Trouvaille[] {
   const { plie, places } = plier(masquerSources(texte));
   // Noms de domaine écrits dans le texte : « croisière » ne doit pas être trouvée dans « ma-croisiere.fr ».
-  const domaines = [...plie.matchAll(/(?<![\p{L}\p{N}@._-])(?:[a-z0-9-]+\.)+[a-z]{2,12}(?![\p{L}\p{N}-])/gu)]
-    .map((m) => ({ debut: m.index, fin: m.index + m[0].length, texte: m[0].replace(/^www\./, '') }));
+  // « Booking.com » en est un, « fin.Costa » (espace oubliée après un point) non.
+  const domaines = [...plie.matchAll(/(?<![\p{L}\p{N}@._-])(?:(?:[A-Za-z0-9-]+\.)+[a-z]{2,12}|(?:[A-Z0-9-]+\.)+[A-Z]{2,12})(?![\p{L}\p{N}-])/gu)]
+    .map((m) => ({ debut: m.index, fin: m.index + m[0].length, texte: m[0].toLowerCase().replace(/^www\./, '') }));
 
   const brutes: Trouvaille[] = [];
   for (const e of entites) {

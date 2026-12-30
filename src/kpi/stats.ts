@@ -13,11 +13,20 @@ export function wilson(oui: number, n: number): Taux | null {
 }
 
 export type Ecart = { points: number; bas: number; haut: number; net: boolean };
+export type Paire = { avant: { oui: number; n: number }; apres: { oui: number; n: number } };
 
-// Écart entre deux taux, méthode de Newcombe. « net » : l'intervalle ne contient pas zéro.
-export function ecart(avant: Taux, apres: Taux): Ecart {
-  const d = apres.taux - avant.taux;
-  const bas = d - Math.hypot(apres.taux - apres.bas, avant.haut - avant.taux);
-  const haut = d + Math.hypot(apres.haut - apres.taux, avant.taux - avant.bas);
-  return { points: d, bas, haut, net: bas > 0 || haut < 0 };
+// Écart moyen entre deux périodes, chaque paire (un prompt sur un modèle) pesant autant.
+// Sans ce poids égal, changer le nombre de répétitions d'un prompt ferait bouger le total.
+// Variance de chaque taux lissée par (oui + 1) / (n + 2) : jamais nulle avec 0 ou 100 %.
+export function ecartMoyen(paires: Paire[]): Ecart | null {
+  if (!paires.length) return null;
+  const variance = ({ oui, n }: { oui: number; n: number }) => {
+    const p = (oui + 1) / (n + 2);
+    return (p * (1 - p)) / n;
+  };
+  const points = paires.reduce((a, { avant, apres }) => a + apres.oui / apres.n - avant.oui / avant.n, 0) / paires.length;
+  const demi = (Z * Math.sqrt(paires.reduce((a, x) => a + variance(x.avant) + variance(x.apres), 0))) / paires.length;
+  const bas = Math.max(-1, points - demi);
+  const haut = Math.min(1, points + demi);
+  return { points, bas, haut, net: bas > 0 || haut < 0 };
 }

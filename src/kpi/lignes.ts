@@ -26,12 +26,12 @@ export function chargerLignes(projet: number): Ligne[] {
   const sour = parReponse(tous<{ reponse_id: number; domaine: string }>(
     'SELECT DISTINCT s.reponse_id, s.domaine FROM sources s JOIN reponses r ON r.id = s.reponse_id WHERE r.projet_id = ? AND s.citee = 1', projet));
 
-  return tous<{ id: number; prompt_id: number; type: TypePrompt; moteur: Moteur; recu_le: string; recherche_web: number }>(
-    "SELECT id, prompt_id, type, moteur, recu_le, recherche_web FROM reponses WHERE projet_id = ? AND statut = 'ok' ORDER BY recu_le", projet)
+  return tous<{ id: number; prompt_id: number; type: TypePrompt; moteur: Moteur; modele: string; recu_le: string; recherche_web: number }>(
+    "SELECT id, prompt_id, type, moteur, modele, recu_le, recherche_web FROM reponses WHERE projet_id = ? AND statut = 'ok' ORDER BY recu_le", projet)
     .map((r) => {
       const domaines = (sour.get(r.id) ?? []).map((s) => s.domaine);
       return {
-        id: r.id, prompt_id: r.prompt_id, type: r.type, moteur: r.moteur, jour: jourLocal(new Date(r.recu_le)), recherche_web: Boolean(r.recherche_web),
+        id: r.id, prompt_id: r.prompt_id, type: r.type, moteur: r.moteur, modele: r.modele, jour: jourLocal(new Date(r.recu_le)), recherche_web: Boolean(r.recherche_web),
         nommees: nommees.get(r.prompt_id) ?? [],
         mentions: (ment.get(r.id) ?? []).map((m) => ({ marque_id: m.marque_id, rang: m.rang })),
         domaines,

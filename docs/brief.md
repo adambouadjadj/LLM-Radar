@@ -27,19 +27,19 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Mentions organiques | nombre de réponses organiques où la marque est nommée au moins une fois |
 | Taux de présence | mentions organiques / réponses organiques valides |
 | Marge d'erreur | intervalle de Wilson à 95 % sur ce taux |
-| Part de voix | réponses nommant la marque / somme, sur la marque et chaque concurrent suivi, des réponses qui les nomment. Une marque déjà nommée dans le prompt n'est pas comptée pour cette réponse |
-| Position | rang de la première apparition de la marque parmi les marques suivies présentes dans la réponse et absentes du prompt, moyenne sur les réponses où elle apparaît |
+| Part de voix | réponses nommant la marque / somme, sur la marque et chaque concurrent suivi, des réponses qui les nomment. Calculée sur les prompts **neutres** : ceux qui ne nomment aucune marque suivie |
+| Position | rang de la première apparition de la marque parmi les marques suivies, moyenne sur les réponses à des prompts neutres où elle apparaît |
 | Domaines cités | nombre de réponses qui citent le domaine comme source, une fois par réponse |
 | Site cité | part des réponses avec recherche web qui citent le domaine de la marque |
-| Évolution | écart en points avec la période précédente de même durée, par moteur, sur les seuls prompts et moteurs présents dans les deux périodes. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |
+| Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |
 
-Le taux de présence se lit **par moteur**. Gemini répond sans recherche web : il n'est jamais fondu avec OpenAI et Perplexity. Part de voix, position et domaines portent sur le groupe « avec recherche web » ou sur un seul moteur, au choix.
+Le taux de présence se lit **par moteur**. Gemini répond sans recherche web : il n'est jamais fondu avec OpenAI et Perplexity. Tous les autres KPI se lisent aussi moteur par moteur.
 
 Chaque réponse garde l'indication « avec ou sans recherche web » : Perplexity décide seul de chercher ou non.
 
 ## Limites à dire à l'écran
 
-- L'intervalle de confiance vaut pour les prompts suivis, pas pour toutes les questions qu'un client pourrait poser.
+- L'intervalle de confiance vaut pour les prompts suivis, pas pour toutes les questions qu'un client pourrait poser. Il suppose des réponses indépendantes, or les répétitions d'un même prompt se ressemblent.
 - Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).
 - La détection cherche le nom et les alias saisis. Une marque non saisie n'est pas vue.
 

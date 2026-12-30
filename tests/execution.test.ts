@@ -5,11 +5,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { executer, ouvrir, tous, un, utiliserBase } from '@/base/connexion';
+import { base, executer, ouvrir, tous, un, utiliserBase } from '@/base/connexion';
 import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
 import { reanalyser } from '@/analyse/analyser';
-import { creerLancement, executerLancement, nettoyerAuDemarrage, reprendre } from '@/execution/lancements';
+import { annuler, creerLancement, executerLancement, nettoyerOrphelins, reprendre } from '@/execution/lancements';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
 import { vue } from '@/kpi/vue';
@@ -125,17 +125,35 @@ describe('lancement', () => {
     expect(() => creerLancement(projet, { moteurs: ['openai'], repetitions: 20, origine: 'manuel' })).toThrow(/maximum/);
   });
 
-  it('marque interrompu un lancement orphelin, puis le reprend', async () => {
-    repondre = ok('ok');
+  it('marque interrompu un lancement orphelin, puis le reprend sans repayer une réponse reçue', async () => {
+    repondre = ok('Escale Bleue');
     const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
-    executer("UPDATE reponses SET statut='en_cours' WHERE id=1");
-    executer('UPDATE lancements SET pid=0');
-    nettoyerAuDemarrage();
+    const brut = JSON.stringify(ok('Escale Bleue')({ chemin: 'openai', entetes: {}, corps: {} }).corps);
+    executer("UPDATE reponses SET statut='en_cours', texte='Escale Bleue', brut=?, recu_le=? WHERE id=1", brut, new Date().toISOString());
+    executer("UPDATE lancements SET battement='2020-01-01T00:00:00.000Z'");
+    nettoyerOrphelins();
     expect(lireLancement(id)!.statut).toBe('interrompu');
+    expect(statuts()).toEqual({ ok: 1, attente: 1 });
+    expect(vue(projet, 7, 'web').mentionsOrganiques).toBe(1);
     expect(recus).toHaveLength(0); // rien ne repart tout seul
     reprendre(id);
     await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
-    expect(statuts()).toEqual({ ok: 2 });
+    expect(recus).toHaveLength(1);
+  });
+  it('un lancement orphelin ne bloque ni l annulation ni un nouveau lancement', () => {
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    annuler(id);
+    expect(lireLancement(id)!.statut).toBe('annule');
+    creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    executer("UPDATE lancements SET battement='2020-01-01T00:00:00.000Z'");
+    expect(() => creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' })).not.toThrow();
+  });
+  it('une panne d analyse donne une erreur, pas une fausse absence', async () => {
+    repondre = ok('Escale Bleue');
+    base().exec("CREATE TRIGGER panne BEFORE INSERT ON mentions BEGIN SELECT RAISE(ABORT, 'panne'); END");
+    await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+    expect(statuts()).toEqual({ erreur: 2 });
+    expect(un<{ brut: string }>('SELECT brut FROM reponses WHERE id=1')!.brut).toContain('Escale Bleue');
   });
 });
 

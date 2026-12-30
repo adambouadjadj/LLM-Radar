@@ -3,7 +3,7 @@ import { un } from '@/base/connexion';
 import { listerMarques, listerMoniteurs, listerPrompts } from '@/base/donnees';
 import { MOTEURS, type Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { domainesCites, evolution, grouper, organiques, partDeVoix, position, presence, siteCite } from './calcul';
+import { domainesCites, evolution, grouper, neutres, organiques, partDeVoix, position, presence, siteCite } from './calcul';
 import { chargerLignes, jourLocal } from './lignes';
 
 export const PERIODES = [7, 30, 90, 365] as const;
@@ -63,9 +63,9 @@ export function vue(projet: number, jours: number, portee: Portee, maintenant = 
     reponsesOrganiques: orga.length,
     parMoteur,
     cadre: {
-      reponses: cadre.length, position: position(cadre, cible.id), siteCite: siteCite(cadre), domaines: domainesCites(cadre),
+      reponses: cadre.length, neutres: neutres(cadre).length, position: position(cadre, cible.id), siteCite: siteCite(cadre), domaines: domainesCites(cadre),
       partDeVoix: partDeVoix(cadre, marques.map((m) => m.id)).map((p) => ({
-        ...p, marque: marques.find((m) => m.id === p.marque_id)!, evolution: evolution(cadreAvant, cadre, p.marque_id),
+        ...p, marque: marques.find((m) => m.id === p.marque_id)!, evolution: evolution(neutres(cadreAvant), neutres(cadre), p.marque_id),
       })),
       parType: (['info', 'transac', 'concurrent'] as const).map((type) => ({ type, presence: presence(cadre.filter((l) => l.type === type), cible.id) })),
     },

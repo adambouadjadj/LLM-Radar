@@ -36,7 +36,7 @@ export function lireReponsePerplexity(brut: string): Resultat {
   const sources = new Map<string, Source>();
   for (const s of recherches.flatMap((e) => e.results ?? [])) {
     const citee = s.id !== undefined && cites.has(s.id);
-    if (citee || !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: s.title ?? '', citee });
+    if (citee || !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: s.title ?? '', citee, ...(s.id !== undefined && { numero: s.id }) });
   }
   return {
     texte, brut, sources: [...sources.values()],
@@ -55,6 +55,7 @@ export async function interrogerPerplexity(d: Demande): Promise<Resultat> {
     input: d.prompt,
     max_steps: 3,
     tools: [{ type: 'web_search', user_location: { country: d.pays } }],
+    tool_choice: 'required',
   }, d.cle, d.signal);
   return lireReponsePerplexity(brut);
 }
