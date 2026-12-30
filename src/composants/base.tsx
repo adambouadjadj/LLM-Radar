@@ -24,7 +24,7 @@ export const Zone = ({ titre, note, outils, children }: { titre?: string; note?:
 
 export const Vide = ({ titre, children }: { titre: string; children: ReactNode }) => <div className="vide"><h2>{titre}</h2>{children}</div>;
 
-export const Seg = ({ nom, options, valeur, vers }: { nom: string; options: [string, string][]; valeur: string; vers: (v: string) => string }) => (
+export const Seg = ({ nom, options, valeur, vers }: { nom: string; options: readonly (readonly [string, string])[]; valeur: string; vers: (v: string) => string }) => (
   <div className="seg" role="group" aria-label={nom}>
     <span aria-hidden="true">{nom}</span>
     {options.map(([v, t]) => <Lien key={v} href={vers(v)} scroll={false} replace aria-current={v === valeur ? 'true' : undefined}>{t}</Lien>)}

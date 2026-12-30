@@ -27,7 +27,7 @@ button{cursor:pointer}
 /* Structure */
 #app{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:100vh}
 #rail{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:18px 12px 12px;display:flex;flex-direction:column;gap:22px}
-.logo{display:flex;align-items:center;gap:12px;padding:0 10px;text-decoration:none;font-weight:700;font-stretch:112%;font-size:var(--t-3);letter-spacing:-.01em}
+.logo{white-space:nowrap;display:flex;align-items:center;gap:12px;padding:0 10px;text-decoration:none;font-weight:700;font-stretch:112%;font-size:var(--t-3);letter-spacing:-.01em}
 #menu{display:none}
 nav{display:flex;flex-direction:column;flex:1}
 nav .bloc{margin-bottom:20px}
@@ -74,10 +74,10 @@ input[type=range]{width:100%;height:28px}
 /* Relevé par moteur */
 .releve header{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between}
 .releve header span{font-size:var(--t-1);color:var(--encre-3)}
-.lecture{display:flex;align-items:flex-end;gap:14px;margin:10px 0 6px}
-.lecture .grand{font-size:var(--t-6);font-weight:650;font-stretch:112%;line-height:.95;letter-spacing:-.04em;text-decoration:none}
+.lecture{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px;margin:10px 0 6px}
+.lecture .grand{flex:none;white-space:nowrap;font-size:var(--t-6);font-weight:650;font-stretch:112%;line-height:.95;letter-spacing:-.04em;text-decoration:none}
 .lecture a.grand:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.lecture div{font-size:var(--t-1);line-height:1.4;color:var(--encre-2)}
+.lecture div{flex:1 1 185px;font-size:var(--t-1);line-height:1.4;color:var(--encre-2)}
 .lecture b{color:var(--encre);font-weight:600}
 .mesures{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 14px;margin-top:12px}
 .mesures dt{font-size:var(--t-1);color:var(--encre-3)}
@@ -211,7 +211,7 @@ kbd{font:inherit;font-size:var(--t-1);color:var(--encre-3)}
   .liste a{padding-left:20px}.fiche{padding-inline:20px}.corps{grid-template-columns:1fr}
   .etapes{padding-inline:20px}
 }
-@media(max-width:860px){
+@media(max-width:940px){
   #app{display:block}
   #rail{position:static;height:auto;flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:0;padding:8px 16px}
   .logo{padding:0}
@@ -246,17 +246,20 @@ nav h2{padding:0 10px 4px;color:var(--encre-3);font-weight:450;font-size:var(--t
 .projets{padding-inline:8px!important;margin-bottom:18px!important;min-height:36px!important;padding-block:4px!important}
 .choix-prompt{width:auto!important;max-width:340px;flex:1 1 200px;min-height:34px!important;padding-block:4px!important}
 .graphe g.pt{cursor:pointer}
-@media(max-width:860px){.bandeau{padding-inline:16px}.rangee{grid-template-columns:minmax(0,1fr) auto}}
-@media(max-width:860px){
+@media(max-width:940px){.bandeau{padding-inline:16px}.rangee{grid-template-columns:minmax(0,1fr) auto}}
+@media(max-width:940px){
   .recherche{min-height:44px;margin-left:auto;padding-inline:14px;border-color:var(--bord)}.recherche kbd{display:none}
   .taux.cap span{letter-spacing:-.04em;font-size:12px}
 }
 /* Le texte d'un prompt se lit en entier : le champ grandit avec lui. */
 textarea.nue{field-sizing:content;resize:none;min-height:36px;padding-block:6px;overflow:hidden}
 @supports not (field-sizing:content){textarea.nue{resize:vertical;overflow:auto}}
-@media(max-width:860px){
+@media(max-width:940px){
   .prompts thead{display:none}.prompts,.prompts tbody{display:block}
   .prompts tr{display:grid;grid-template-columns:36px repeat(3,minmax(0,1fr)) 40px;align-items:center;border-bottom:1px solid var(--trait);padding-block:6px}
   .prompts td{border:0;padding:2px 0;height:auto}.prompts td:nth-child(2){grid-column:2/-2}.prompts td:last-child{grid-area:1/5}
   .prompts td:nth-child(3){grid-column:2}.prompts td:nth-child(4){grid-column:3}.prompts td:nth-child(5){grid-column:4}.prompts td.num{grid-row:2;text-align:left;padding-left:11px;font-size:var(--t-1)}.prompts td.num::before{content:attr(data-nom);display:block;color:var(--encre-3)}
 }
+/* Évolution face aux autres : aucune réponse ne s'ouvre au clic, le curseur reste neutre. */
+.graphe.face g.pt{cursor:default}
+.face .fin{fill:var(--encre-3)}.face .fin.contre,.face .fin.moi{fill:var(--encre)}.face .fin.moi{font-weight:650}

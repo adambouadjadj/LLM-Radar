@@ -3,7 +3,7 @@ import type { Mesure } from '@/kpi/vue';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Barres, Evolution, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
-import { comparer, dec, intervalle, pct, pluriel } from '@/composants/format';
+import { comparer, dec, intervalle, pct, phraseRang, pluriel } from '@/composants/format';
 import { Courbe, Echogramme, type LigneEcho } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { Croix, ERREUR, Legende } from '@/composants/signes';
@@ -13,8 +13,9 @@ import { CATALOGUE } from '@/moteurs/catalogue';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-function Releve({ m, v, reponses, seul }: { m: Mesure; v: Vue; reponses: string; seul: boolean }) {
+function Releve({ m, v, chemin, seul }: { m: Mesure; v: Vue; chemin: string; seul: boolean }) {
   const { nom, rechercheWeb } = CATALOGUE[m.moteur];
+  const reponses = `${chemin}/reponses`;
   const base = { jours: v.jours, moteur: m.moteur };
   const p = m.presence;
   return (
@@ -24,7 +25,8 @@ function Releve({ m, v, reponses, seul }: { m: Mesure; v: Vue; reponses: string;
         <>
           <div className="lecture">
             <Lien className="grand" href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} aria-label={`${pct(p.taux)} de présence chez ${nom}, voir les réponses`}>{pct(p.taux)}</Lien>
-            <div>{intervalle(p)}<br /><Lien href={adresse(reponses, { ...base, base: 'organique' })}>{p.oui} sur {pluriel(p.n, 'réponse')}</Lien></div>
+            <div>{intervalle(p)}<br /><Lien href={adresse(reponses, { ...base, base: 'organique' })}>{p.oui} sur {pluriel(p.n, 'réponse')}</Lien>
+              {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)} data-tip="Rang parmi les marques suivies|sur les prompts qui n'en nomment aucune">{phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
           </div>
           <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={seul ? 180 : 96} titre={`Présence de ${v.cible.nom} chez ${nom}`} vers={adresse(reponses, { ...base, base: 'organique' })} />
           <dl className="mesures">
@@ -100,7 +102,7 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
       <Filtres chemin={projet.chemin} jours={v.jours} moteur={moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ tri }} />
       <h2 className="vh">Taux de présence par moteur</h2>
       <div className="cols" style={{ '--n': montres.length } as React.CSSProperties}>
-        {montres.map((m) => <Releve key={m.moteur} m={m} v={v} reponses={reponses} seul={montres.length === 1} />)}
+        {montres.map((m) => <Releve key={m.moteur} m={m} v={v} chemin={projet.chemin} seul={montres.length === 1} />)}
       </div>
       {echo.lignes.length > 0 && (
         <div className="large">

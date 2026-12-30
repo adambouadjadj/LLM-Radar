@@ -29,6 +29,8 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Marge d'erreur | intervalle de Wilson à 95 % sur ce taux |
 | Part de voix | réponses nommant la marque / somme, sur la marque et chaque concurrent suivi, des réponses qui les nomment. Calculée sur les prompts **neutres** : ceux qui ne nomment aucune marque suivie |
 | Position | rang de la première apparition de la marque parmi les marques suivies, moyenne sur les réponses à des prompts neutres où elle apparaît |
+| Rang | place de la marque parmi les marques suivies, par nombre de réponses à des prompts neutres qui la nomment. Même nombre, même rang. « Derrière » ou « devant » seulement si l'écart est net : parmi les réponses qui citent l'une des deux marques sans l'autre, l'intervalle à 95 % du partage ne contient pas la moitié. Sinon « proche de » |
+| Évolution face aux autres | présence, part de voix ou position de chaque marque, jour par jour, sur les prompts neutres. Seuls comptent les couples prompt et modèle présents à tous les jours affichés, avec le même poids. Un jour qui partage moins de la moitié des couples est écarté, et l'écran le dit |
 | Domaines cités | nombre de réponses qui citent le domaine comme source, une fois par réponse |
 | Site cité | part des réponses avec recherche web qui citent le domaine de la marque |
 | Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |

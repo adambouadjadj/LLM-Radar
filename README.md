@@ -36,7 +36,7 @@ Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affi
 | Dashboard | Présence par moteur, évolution, part de voix, position, site cité, détail prompt par prompt |
 | Réponses | Le texte exact de chaque réponse, les marques repérées, les sources, les recherches faites par le moteur |
 | Analytics | Courbes, présence par type de prompt, rang d'apparition |
-| Concurrents | Classement et prompts où un concurrent vous devance |
+| Concurrents | Classement, évolution face aux autres et prompts où un concurrent vous devance |
 | Prompts, Moniteurs | Questions suivies, lancements, relances programmées, historique |
 | Brand book, Personas | Ce que l'outil cherche, et pour qui les questions sont écrites |
 

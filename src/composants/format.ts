@@ -1,3 +1,4 @@
+import type { Classement } from '@/kpi/calcul';
 import type { Taux } from '@/kpi/stats';
 
 const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
@@ -27,4 +28,10 @@ export function comparer(l: { nom: string; presence: Taux }[]): string {
   if (haut.presence.oui === 0) return `Jamais cité chez ${noms(haut.presence)}.`;
   if (a(haut.presence) === a(bas.presence)) return `Cité aussi souvent chez ${noms(haut.presence)} (${a(haut.presence)}).`;
   return `Le plus souvent cité chez ${noms(haut.presence)} (${a(haut.presence)}), le moins chez ${noms(bas.presence)} (${a(bas.presence)}).`;
+}
+
+// Le rang ne dit « derrière » ou « devant » que si l'écart est net, sinon « proche de ».
+export function phraseRang(c: Classement, nom: (id: number) => string): string {
+  const mots = { egalite: 'à égalité avec', derriere: 'derrière', devant: 'devant', proche: 'proche de' };
+  return `${rang(c.rang)} sur ${c.total}, ${mots[c.lien]} ${enListe.format(c.voisins.map(nom))}`;
 }

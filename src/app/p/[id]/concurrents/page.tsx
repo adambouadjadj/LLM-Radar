@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { enregistrerConcurrentAction, supprimerConcurrentAction } from '@/actions';
 import type { Marque } from '@/base/types';
-import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
-import { Filtres, Lien, Tete, Zone } from '@/composants/base';
+import { adresse, lireEntier, lireJours, lireMoteur } from '@/composants/adresse';
+import { Filtres, Lien, Seg, Tete, Zone } from '@/composants/base';
 import { dec, nb, pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
+import { FaceAuxAutres, type MesureMarque } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { Intervalle } from '@/composants/signes';
 import { neutres, organiques, presence } from '@/kpi/calcul';
@@ -26,6 +27,8 @@ const Champs = ({ projet, m }: { projet: number; m?: Marque }) => (
   </>
 );
 
+const MESURES: [MesureMarque, string][] = [['presence', 'Présence'], ['part', 'Part de voix'], ['position', 'Position']];
+
 export default async function Concurrents({ params, searchParams }: PropsPage) {
   const projet = await projetDe(params);
   const sp = await searchParams;
@@ -34,6 +37,12 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
   const reponses = `${projet.chemin}/reponses`;
   const concurrents = v.marques.filter((x) => !x.cible);
   const filtre = { jours: v.jours, moteur: m?.moteur, base: 'neutre' };
+
+  const mesure = MESURES.find(([x]) => x === sp.mesure) ?? MESURES[0]!;
+  // Par défaut, face au concurrent le plus cité.
+  const contre = concurrents.find((c) => c.id === lireEntier(sp, 'contre'))?.id ?? m?.marques.find((x) => !x.marque.cible)?.marque_id;
+  const ici = (x: Record<string, string | number | undefined>) => adresse(`${projet.chemin}/concurrents`, { jours: v.jours, moteur: m?.moteur, mesure: mesure[0], contre, ...x });
+  const temps = m?.parJour;
 
   // Prompts neutres où un concurrent est plus souvent cité que la marque suivie.
   const trous = !m ? [] : v.prompts.flatMap(({ prompt, lignes }) => {
@@ -50,7 +59,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
       </Tete>
       {m && (
         <>
-          <Filtres chemin={`${projet.chemin}/concurrents`} jours={v.jours} moteur={m.moteur} moteurs={v.moteurs.map((x) => x.moteur)} tous={false} />
+          <Filtres chemin={`${projet.chemin}/concurrents`} jours={v.jours} moteur={m.moteur} moteurs={v.moteurs.map((x) => x.moteur)} tous={false} params={{ mesure: typeof sp.mesure === 'string' ? sp.mesure : undefined, contre: lireEntier(sp, 'contre') }} />
           <Zone titre="Classement" note={`${pluriel(m.neutres, 'réponse')} à des prompts qui ne nomment aucune marque suivie. La présence y diffère donc de celle du dashboard.`}>
             <div className="scroll"><table style={{ minWidth: 720 }}>
               <thead><tr><th>Marque</th><th className="num">Présence</th><th>Intervalle à 95 %, de 0 à 100</th><th className="num">Part de voix</th><th className="num">Position</th><th className="num">Devant vous</th></tr></thead>
@@ -66,6 +75,15 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
               ))}</tbody>
             </table></div>
           </Zone>
+          {temps && temps.points.length > 0 && concurrents.length > 0 && (
+            <Zone titre="Évolution face aux autres" note={`Chaque point porte sur un seul jour : regardez la tendance, pas un saut isolé. Calculé sur ${pluriel(temps.prompts, 'prompt')} ${temps.prompts > 1 ? 'communs' : 'commun'} à tous les jours affichés, à poids égal.${temps.ecartes ? ` ${pluriel(temps.ecartes, 'jour')} sans assez de prompts en commun ${temps.ecartes > 1 ? 'sont écartés' : 'est écarté'}.` : ''}`}>
+              <div className="outils" style={{ marginBottom: 14 }}>
+                <Seg nom="Mesure" valeur={mesure[0]} options={MESURES} vers={(x) => ici({ mesure: x })} />
+                <Seg nom="Comparer à" valeur={String(contre)} options={concurrents.map((c) => [String(c.id), c.nom])} vers={(x) => ici({ contre: x })} />
+              </div>
+              <FaceAuxAutres points={temps.points} marques={v.marques.map((x) => ({ id: x.id, nom: x.nom, cible: Boolean(x.cible) }))} mesure={mesure[0]} nom={mesure[1]} contre={contre} />
+            </Zone>
+          )}
           {trous.length > 0 && (
             <Zone titre="Là où un concurrent vous devance" note="Prompts où une marque suivie est plus souvent citée que vous, du plus grand écart au plus petit. Sur peu de réponses, l'écart peut venir du hasard.">
               <div className="scroll"><table style={{ minWidth: 640 }}>

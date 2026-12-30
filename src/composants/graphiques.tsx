@@ -1,10 +1,11 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { JourMarques } from '@/kpi/calcul';
 import type { Taux } from '@/kpi/stats';
 import { adresse } from './adresse';
 import { Lien } from './base';
-import { intervalle, jourCourt, jourLong, pct } from './format';
+import { dec, intervalle, jourCourt, jourLong, pct } from './format';
 import { ERREUR, Trait } from './signes';
 
 function useLargeur(depart: number) {
@@ -55,6 +56,74 @@ export function Courbe({ points, du, au, titre, h: H = 96, vers }: { points: Poi
         })}
       </svg>
     </div>
+  );
+}
+
+export type MesureMarque = 'presence' | 'part' | 'position';
+
+// Toutes les marques sur une mesure : la vôtre en couleur, une autre en encre, le reste en retrait.
+export function FaceAuxAutres({ points, marques, mesure, nom, contre }: {
+  points: JourMarques[]; marques: { id: number; nom: string; cible: boolean }[]; mesure: MesureMarque; nom: string; contre?: number;
+}) {
+  const [ref, W] = useLargeur(900);
+  const H = 260;
+  const inverse = mesure === 'position';
+  const val = (p: JourMarques, id: number) => p.marques[id]![mesure];
+  const dire = (v: number | null) => (v === null ? 'aucune' : inverse ? dec(v) : pct(v));
+  const poids = (m: { id: number; cible: boolean }) => (m.cible ? 2 : m.id === contre ? 1 : 0);
+  const [g, d, haut, bas] = [38, W < 520 ? 122 : 150, 10, 22];
+  const connus = points.flatMap((p) => marques.map((m) => val(p, m.id))).filter((v) => v !== null);
+  const max = inverse ? Math.max(2, Math.ceil(Math.max(1, ...connus))) : Math.min(1, Math.ceil((Math.max(0, ...connus) + 0.02) * 10) / 10);
+  const t = (j: string) => Date.parse(`${j}T12:00:00Z`);
+  const [t0, t1] = [t(points[0]!.jour), t(points.at(-1)!.jour)];
+  const droite = Math.max(g + 1, W - d);
+  const x = (j: string) => (t1 === t0 ? g : g + ((t(j) - t0) / (t1 - t0)) * (droite - g));
+  const y = (v: number) => haut + (inverse ? (v - 1) / (max - 1) : 1 - v / max) * (H - haut - bas);
+  const trait = (m: { id: number; cible: boolean }) => (['var(--creux)', 'var(--encre)', 'var(--signal)'] as const)[poids(m)];
+  const series = marques.map((m) => ({ m, pts: points.flatMap((p) => { const v = val(p, m.id); return v === null ? [] : [{ x: x(p.jour), y: y(v) }]; }) }))
+    .filter((s) => s.pts.length).sort((a, b) => poids(a.m) - poids(b.m));
+  // Noms au bout des lignes, écartés puis reliés par un trait pour ne jamais se chevaucher.
+  const bouts = series.map((s) => ({ ...s, der: s.pts.at(-1)!, y: s.pts.at(-1)!.y })).sort((a, b) => a.y - b.y);
+  const pas = Math.min(17, (H - bas) / Math.max(1, bouts.length));
+  bouts.forEach((b, i) => { if (i) b.y = Math.max(b.y, bouts[i - 1]!.y + pas); });
+  const trop = Math.max(0, (bouts.at(-1)?.y ?? 0) - (H - bas));
+  bouts.forEach((b) => { b.y -= trop; });
+  bouts.forEach((b, i) => { b.y = Math.max(b.y, haut + i * pas); });
+  const reperes = inverse ? Array.from({ length: max }, (_, i) => i + 1) : [0, max / 2, max];
+  const court = (n: string) => { const c = Math.floor((d - 24) / 8); return n.length > c ? `${n.slice(0, c - 1)}\u2026` : n; };
+  const trie = (p: JourMarques) => marques.map((m) => ({ m, v: val(p, m.id) })).sort((a, b) => (a.v === null ? 1 : b.v === null ? -1 : inverse ? a.v - b.v : b.v - a.v));
+  return (
+    <>
+      <div className="graphe face" ref={ref}>
+        <svg width={W} height={H} role="img" aria-label={`${nom} de chaque marque, du ${jourCourt(points[0]!.jour)} au ${jourCourt(points.at(-1)!.jour)}. Les valeurs sont dans le tableau qui suit.`}>
+          {reperes.map((v) => <g key={v}><line x1={g} x2={droite} y1={y(v)} y2={y(v)} stroke="var(--trait)" /><text x={g - 8} y={y(v) + 4} textAnchor="end">{inverse ? v : Math.round(v * 100)}</text></g>)}
+          {series.map(({ m, pts }) => <path key={m.id} d={`M${pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`} fill="none" stroke={trait(m)} strokeWidth={[1.5, 2, 2.5][poids(m)]} strokeLinejoin="round" />)}
+          {bouts.map(({ m, der, y: fin }) => (
+            <g key={m.id}><path d={`M${der.x + 5} ${der.y}L${droite + 14} ${fin}`} stroke="var(--trait)" fill="none" />
+              <circle cx={der.x} cy={der.y} r="4" fill={trait(m)} stroke="var(--surface)" strokeWidth="2" />
+              <text x={droite + 18} y={fin + 4} className={`fin ${['', 'contre', 'moi'][poids(m)]}`}>{court(m.nom)}</text></g>
+          ))}
+          <text x={g} y={H - 4}>{jourCourt(points[0]!.jour)}</text>
+          {points.length > 1 && <text x={droite} y={H - 4} textAnchor="end">{jourCourt(points.at(-1)!.jour)}</text>}
+          {points.map((p, i) => {
+            const c = x(p.jour);
+            const a = i ? (x(points[i - 1]!.jour) + c) / 2 : g - 6;
+            const b = i < points.length - 1 ? (x(points[i + 1]!.jour) + c) / 2 : c + 10;
+            return (
+              <g key={p.jour} className="pt" data-tip={[jourLong(p.jour), ...trie(p).map(({ m, v }) => `${m.nom} : ${dire(v)}`)].join('|')}>
+                <line x1={c} x2={c} y1={haut} y2={H - bas} /><rect className="col" x={a} y="0" width={Math.max(1, b - a)} height={H} />
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <details style={{ marginTop: 12 }}><summary>Voir les valeurs</summary>
+        <div className="scroll"><table style={{ minWidth: 160 + marques.length * 110 }}>
+          <thead><tr><th>Jour</th>{marques.map((m) => <th key={m.id} className="num">{m.nom}</th>)}</tr></thead>
+          <tbody>{points.map((p) => <tr key={p.jour}><td>{jourLong(p.jour)}</td>{marques.map((m) => <td key={m.id} className="num">{dire(val(p, m.id))}</td>)}</tr>)}</tbody>
+        </table></div>
+      </details>
+    </>
   );
 }
 

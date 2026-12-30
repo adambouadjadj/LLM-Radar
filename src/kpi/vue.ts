@@ -2,7 +2,7 @@
 import { listerMarques, listerPrompts } from '@/base/donnees';
 import { MOTEURS, type Marque, type Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { domainesCites, duel, evolution, grouper, neutres, organiques, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
+import { classer, domainesCites, duel, evolution, grouper, neutres, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
 import { chargerErreurs, chargerLignes, jourLocal, type Erreur } from './lignes';
 
 
@@ -37,6 +37,8 @@ function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreu
     marques: partDeVoix(l, marques.map((m) => m.id)).map((p) => ({
       ...p, marque: marques.find((m) => m.id === p.marque_id)!, position: position(l, p.marque_id), duel: duel(l, cible.id, p.marque_id),
     })),
+    classement: classer(l, marques.map((m) => m.id), cible.id),
+    parJour: parJour(l, marques.map((m) => m.id)),
     parType: (['info', 'transac', 'concurrent'] as const).map((type) => ({ type, presence: presence(l.filter((x) => x.type === type), cible.id) })),
     rangs: { places: [1, 2, 3, 4].map((r) => rangs.filter((x) => x !== null && (r === 4 ? x >= 4 : x === r)).length), absente: rangs.filter((x) => x === null).length },
     serie: [...grouper(l, (x) => x.jour)].flatMap(([jour, x]) => {

@@ -85,3 +85,56 @@ export function duel(l: Ligne[], cible: number, autre: number): { devant: number
   const communes = neutres(l).filter((x) => nomme(x, cible) && nomme(x, autre));
   return { devant: communes.filter((x) => rangDe(x, autre)! < rangDe(x, cible)!).length, n: communes.length };
 }
+
+// Place de la marque suivie parmi les marques suivies, sur les prompts neutres. Même compte, même rang.
+export type Classement = { rang: number; total: number; lien: 'egalite' | 'derriere' | 'devant' | 'proche'; voisins: number[] };
+export function classer(l: Ligne[], marques: number[], cible: number): Classement | null {
+  const base = neutres(l);
+  const scores = marques.map((id) => ({ id, n: base.filter((x) => nomme(x, id)).length }));
+  const moi = scores.find((s) => s.id === cible);
+  if (!moi || marques.length < 2 || !scores.some((s) => s.n > 0)) return null;
+  const autres = scores.filter((s) => s.id !== cible);
+  const place = { rang: 1 + autres.filter((s) => s.n > moi.n).length, total: marques.length };
+  const egaux = autres.filter((s) => s.n === moi.n);
+  if (egaux.length) return { ...place, lien: 'egalite', voisins: egaux.map((s) => s.id) };
+  // Voisin : la marque juste au-dessus, ou juste en dessous pour la première.
+  const cote = place.rang > 1 ? autres.filter((s) => s.n > moi.n) : autres;
+  const n = place.rang > 1 ? Math.min(...cote.map((s) => s.n)) : Math.max(...cote.map((s) => s.n));
+  const voisins = cote.filter((s) => s.n === n).map((s) => s.id);
+  return { ...place, lien: voisins.every((v) => ecartNet(base, cible, v)) ? (place.rang > 1 ? 'derriere' : 'devant') : 'proche', voisins };
+}
+
+// Les deux marques sont lues dans les mêmes réponses : seules comptent celles qui citent l'une sans l'autre.
+// L'écart est net si l'intervalle à 95 % de leur partage ne contient pas la moitié.
+function ecartNet(l: Ligne[], a: number, b: number): boolean {
+  const seuls = l.filter((x) => nomme(x, a) !== nomme(x, b));
+  const t = wilson(seuls.filter((x) => nomme(x, a)).length, seuls.length);
+  return t !== null && (t.bas > 0.5 || t.haut < 0.5);
+}
+
+// Toutes les marques, jour par jour, à périmètre constant : seuls comptent les couples prompt et modèle présents
+// à chaque jour gardé, avec le même poids. Un jour qui partage moins de la moitié des couples gardés est écarté.
+export type JourMarques = { jour: string; marques: Record<number, { presence: number; part: number | null; position: number | null }> };
+export function parJour(l: Ligne[], marques: number[]): { points: JourMarques[]; prompts: number; ecartes: number } {
+  const jours = [...grouper(neutres(l), (x) => x.jour)].sort(([a], [b]) => (a < b ? 1 : -1))
+    .map(([jour, x]) => ({ jour, couples: grouper(x, (y) => `${y.prompt_id}|${y.modele}`) }));
+  let communs = [...(jours[0]?.couples.keys() ?? [])];
+  const gardes = jours.filter(({ couples }) => {
+    const partages = communs.filter((c) => couples.has(c));
+    if (partages.length * 2 < communs.length) return false;
+    communs = partages;
+    return true;
+  });
+  const moyenne = (v: number[]) => v.reduce((a, x) => a + x, 0) / v.length;
+  const points = gardes.toReversed().map(({ jour, couples }) => {
+    const groupes = communs.map((c) => couples.get(c)!);
+    const mesures = marques.map((id) => {
+      const presence = moyenne(groupes.map((g) => g.filter((x) => nomme(x, id)).length / g.length));
+      const rangs = moyenne(groupes.map((g) => g.reduce((a, x) => a + (rangDe(x, id) ?? 0), 0) / g.length));
+      return { id, presence, position: presence ? rangs / presence : null };
+    });
+    const total = mesures.reduce((a, m) => a + m.presence, 0);
+    return { jour, marques: Object.fromEntries(mesures.map((m) => [m.id, { presence: m.presence, part: total ? m.presence / total : null, position: m.position }])) };
+  });
+  return { points, prompts: new Set(communs.map((c) => c.split('|')[0])).size, ecartes: jours.length - gardes.length };
+}
