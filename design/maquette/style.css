@@ -137,6 +137,13 @@ th:last-child,td:last-child{padding-right:0}
 .matrice td{padding:0;border:0}.matrice tbody th{vertical-align:middle}.egal{table-layout:fixed}.serre td{padding-block:2px}.matrice .case{display:block;padding:12px 14px;margin:0 2px 2px 0;text-decoration:none}
 .matrice .case small{display:block;color:inherit;font-size:var(--t-1)}
 
+.marques tbody th{border:0;color:var(--encre);font-size:var(--t-2);font-stretch:94%;padding-block:4px;width:34%;line-height:1.3}.marques .case{padding:10px 12px;text-align:right}.marques thead th.num{padding-right:14px}
+.marques .ecart{padding:4px 0 4px 14px}.ecart small{display:block;font-size:var(--t-1);color:var(--encre-2);font-weight:400;line-height:1.2}
+.part{position:relative;display:flex;gap:2px;height:12px}.part::after{content:"";position:absolute;left:var(--ref);top:-4px;bottom:-4px;width:2px;background:var(--encre);box-shadow:0 0 0 1px var(--surface)}.part i{flex:0 1 0;min-width:0}
+.p1{background:var(--signal)}.p2{background:var(--neutre)}.p3{background:var(--creux)}
+.tsources td small{display:block;color:var(--encre-3);font-size:var(--t-1)}.tsources tr.moi td{font-weight:650}.tsources tr.moi .pale{font-weight:400}
+.cle{width:14px;height:12px;align-self:center}
+
 /* Réponses : liste et lecteur */
 .lecteur{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);border-bottom:1px solid var(--trait)}
 .liste{max-height:calc(100vh - 170px);overflow:auto;border-right:1px solid var(--trait)}

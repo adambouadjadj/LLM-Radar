@@ -7,14 +7,12 @@ Outil local qui mesure si ChatGPT, Perplexity et Gemini parlent de votre marque,
 Il faut [Node.js](https://nodejs.org) 24 ou plus.
 
 ```
-git clone -b travail/interface https://github.com/adambouadjadj/LLM-Radar.git
+git clone https://github.com/adambouadjadj/LLM-Radar.git
 cd LLM-Radar
 npm install
 npm run build
 npm start
 ```
-
-La branche `travail/interface` est nécessaire tant qu'elle n'est pas fusionnée : `master` contient encore l'ancienne version.
 
 Ouvrir ensuite http://127.0.0.1:3210.
 

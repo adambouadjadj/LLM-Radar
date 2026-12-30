@@ -1,6 +1,11 @@
 /* Calculs conformes à docs/brief.md. Un taux n'existe que par moteur, jamais fondu en un chiffre global. */
 const organique=x=>PROMPTS[x.p].cat!=='marque';
+/* Prompt neutre : son texte ne nomme aucune marque, ni la vôtre ni un concurrent. */
+const neutre=x=>['info','transac'].includes(PROMPTS[x.p].cat);
+const normal=q=>q.toLowerCase().replace(/\s+/g,' ').trim();
 const cite=(x,b='norvane')=>x.ordre.includes(b);
+/* Un concurrent est nommé, pas la marque suivie. */
+const sansVous=x=>!x.erreur&&!cite(x)&&x.ordre.length>0;
 function wilson(k,n){if(!n)return null;const z=1.96,p=k/n,d=1+z*z/n,c=(p+z*z/2/n)/d,h=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/d;return{p,k,n,bas:Math.max(0,c-h),haut:Math.min(1,c+h)}}
 function choisir({m,de,a,p,organiques=true}={}){return REPONSES.filter(x=>(!m||x.m===m)&&(de==null||x.r>=de)&&(a==null||x.r<=a)&&(p==null||x.p===p)&&(!organiques||organique(x)))}
 const valides=l=>l.filter(x=>!x.erreur);

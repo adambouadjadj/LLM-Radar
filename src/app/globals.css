@@ -280,9 +280,10 @@ textarea.nue{field-sizing:content;resize:none;min-height:36px;padding-block:6px;
 .p1{background:var(--signal)}.p2{background:var(--neutre)}.p3{background:var(--creux)}
 .cle{width:14px;height:12px;align-self:center;forced-color-adjust:none}
 .sources{min-width:800px}.sources .barre{width:26%}
-@media(max-width:940px){
+@media(max-width:1100px){
   .sources{min-width:0}.sources thead{display:none}.sources,.sources tbody{display:block}
-  .sources tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;border-bottom:1px solid var(--trait);padding-block:12px}
+  .sources tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 16px;border-bottom:1px solid var(--trait);padding-block:12px}
   .sources td{border:0;padding:0}.sources td.source,.sources td.barre{grid-column:1/-1;width:auto;min-width:0}.sources td.barre{order:1;padding-block:6px}
   .sources td.num{text-align:left}.sources td.num::before{content:attr(data-nom);display:block;color:var(--encre-3);font-size:var(--t-1);font-weight:400}
 }
+@media(max-width:600px){.sources tr{grid-template-columns:repeat(2,minmax(0,1fr))}}
