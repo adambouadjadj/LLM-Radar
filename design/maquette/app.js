@@ -1,0 +1,272 @@
+/* Maquette de l'interface. Chaque écran est une fonction qui rend du HTML depuis calculs.js. */
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pc=(v,d=0)=>v==null?'sans objet':(v*100).toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d})+' %';
+const nb=v=>v.toLocaleString('fr-FR'),dec=v=>v==null?'aucune':v.toLocaleString('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1});
+const jour=(d,an)=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',...(an&&{year:'numeric'})});
+const pl=(n,s)=>`${nb(n)} ${n>1?s.split(' ').map(m=>m+'s').join(' '):s}`;
+const E={periode:8,moteur:'',tri:'cat',rep:{etat:'',p:'',r:'',moteur:'',sel:null},etape:0,lance:{m:new Set(MOTEURS.map(m=>m.id)),n:3},texteTest:"Pour deux enfants, regardez d'abord Cargolin, puis Norvane Cargo si le local est étroit. Brisk est plus cher."};
+const fin=()=>LANCEMENTS.length-1,debut=()=>LANCEMENTS.length-E.periode;
+const actifs=()=>MOTEURS.filter(m=>!E.moteur||m.id===E.moteur);
+const moteur=id=>MOTEURS.find(m=>m.id===id),marque=id=>MARQUES.find(m=>m.id===id);
+
+/* ---------- pièces communes ---------- */
+const seg=(nom,cle,options,val)=>`<fieldset class="seg"><legend>${nom}</legend>${options.map(([v,t])=>`<button type="button" data-seg="${cle}" data-v="${v}" aria-pressed="${String(v)===String(val)}">${t}</button>`).join('')}</fieldset>`;
+const filtres=(plus='')=>`<div class="filtres">${seg('Période','periode',[[4,'4 semaines'],[8,'8 semaines'],[12,'12 semaines']],E.periode)}${seg('Moteur','moteur',[['','Tous'],...MOTEURS.map(m=>[m.id,m.nom])],E.moteur)}${plus}</div>`;
+const tete=(t,p,o='')=>`<div class="tete"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="outils">${o}</div></div>`;
+/* Barre d'intervalle : trait = intervalle à 95 %, point = taux mesuré. */
+function intervalle(w,{moi=true,l=170,max=1}={}){
+  if(!w)return'<span class="pale">pas de réponse</span>';
+  const x=v=>4+v/max*(l-8),c=moi?'var(--signal)':'var(--neutre)';
+  return`<svg class="ic" width="${l}" height="16" viewBox="0 0 ${l} 16" role="img" aria-label="${pc(w.p)}, entre ${pc(w.bas)} et ${pc(w.haut)}"><rect x="4" y="7.5" width="${l-8}" height="1" fill="var(--trait)"/><rect x="${x(w.bas)}" y="5" width="${Math.max(2,x(w.haut)-x(w.bas))}" height="6" rx="1" fill="${c}" opacity=".38"/><circle cx="${x(w.p)}" cy="8" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/></svg>`}
+/* Trait d'écho : hauteur = rang d'apparition. */
+const H=[20,14,10,6];
+function trait(x,X,l,b=22){
+  if(x.erreur)return`<path d="M${X} ${b-6}l${l} 5m0 -5l${-l} 5" stroke="var(--alerte)" stroke-width="1.5"/>`;
+  const i=x.ordre.indexOf('norvane');
+  return i<0?`<rect x="${X}" y="${b-2}" width="${l}" height="2" fill="var(--creux)"/>`:`<rect x="${X}" y="${b-H[Math.min(i,3)]}" width="${l}" height="${H[Math.min(i,3)]}" fill="var(--signal)"/>`}
+function echo(l,ms,large){
+  const nt=l.length,groupes=ms.length;
+  const pas=Math.max(4,Math.min(9,(large-8-(groupes-1)*5)/Math.max(nt,1))),t=Math.max(2.5,Math.min(5,pas-2));
+  let X=0,s='';ms.forEach((m,i)=>{if(i)X+=5;l.filter(x=>x.m===m.id).forEach(x=>{s+=trait(x,X,t);X+=pas})});
+  const w=Math.max(1,X-pas+t);
+  return`<svg width="${w.toFixed(1)}" height="22" viewBox="0 0 ${w.toFixed(1)} 22" aria-hidden="true">${s}</svg>`}
+const picto=x=>`<svg width="6" height="22" viewBox="0 0 6 22" aria-hidden="true">${trait(x,0,5)}</svg>`;
+const croix='<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6m0-6l-6 6" stroke="currentColor" stroke-width="1.6"/></svg>';
+const EX=n=>({ordre:n<0?[]:[...Array(n).fill('x'),'norvane'],erreur:null});
+const legende=()=>`<div class="legende"><span>${picto(EX(0))}citée en 1er</span><span>${picto(EX(1))}2e</span><span>${picto(EX(2))}3e</span><span>${picto(EX(3))}4e ou après</span><span>${picto(EX(-1))}absente</span><span>${picto({erreur:1})}erreur, non comptée</span></div>`;
+
+/* ---------- courbe de présence avec bande d'intervalle ---------- */
+function courbe(el){
+  const m=el.dataset.m,b=el.dataset.b||'norvane',W=Math.floor(el.clientWidth),Hh=+el.dataset.h||96;if(!W)return;
+  const pts=[];for(let r=debut();r<=fin();r++)pts.push({r,w:presence(choisir({m,de:r,a:r}),b)});
+  const g=34,d=8,h=8,bas=20,x=i=>g+(pts.length<2?0:i/(pts.length-1)*(W-g-d)),y=v=>h+(1-v)*(Hh-h-bas);
+  const ok=pts.map((p,i)=>({...p,i})).filter(p=>p.w);
+  const bande='M'+ok.map(p=>`${x(p.i)} ${y(p.w.haut)}`).join('L')+'L'+[...ok].reverse().map(p=>`${x(p.i)} ${y(p.w.bas)}`).join('L')+'Z';
+  const pasx=(W-g-d)/Math.max(1,pts.length-1),der=ok.at(-1);
+  el.innerHTML=`<svg width="${W}" height="${Hh}" role="img" aria-label="Présence de ${esc(marque(b).nom)} chez ${moteur(m).nom}, de ${pc(ok[0].w.p)} le ${jour(LANCEMENTS[ok[0].r])} à ${pc(der.w.p)} le ${jour(LANCEMENTS[der.r])}">
+  ${[0,.5,1].map(v=>`<line x1="${g}" x2="${W-d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--trait)"/><text x="${g-8}" y="${y(v)+4}" text-anchor="end">${v*100}</text>`).join('')}
+  <path d="${bande}" fill="var(--lavis)"/><path d="M${ok.map(p=>`${x(p.i)} ${y(p.w.p)}`).join('L')}" fill="none" stroke="var(--signal)" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="${x(der.i)}" cy="${y(der.w.p)}" r="4" fill="var(--signal)" stroke="var(--surface)" stroke-width="2"/>
+  <text x="${g}" y="${Hh-4}">${jour(LANCEMENTS[pts[0].r])}</text><text x="${W-d}" y="${Hh-4}" text-anchor="end">${jour(LANCEMENTS[fin()])}</text>
+  ${ok.map(p=>`<g class="pt" data-tip="${pc(p.w.p)}|entre ${pc(p.w.bas)} et ${pc(p.w.haut)}|${p.w.k} sur ${p.w.n} réponses, ${jour(LANCEMENTS[p.r])}"><line x1="${x(p.i)}" x2="${x(p.i)}" y1="${h}" y2="${Hh-bas}"/><circle cx="${x(p.i)}" cy="${y(p.w.p)}" r="5"/><rect class="col" x="${x(p.i)-pasx/2}" y="0" width="${pasx}" height="${Hh}"/></g>`).join('')}</svg>`}
+
+/* ---------- dashboard ---------- */
+function releve(m){
+  const l=choisir({m:m.id,de:debut(),a:fin()}),av=debut()-E.periode>=0?choisir({m:m.id,de:debut()-E.periode,a:debut()-1}):[];
+  const w=presence(l),e=ecart(w,presence(av)),err=l.length-valides(l).length;
+  return`<article class="releve"><header><h2>${m.nom}</h2><span>${m.web?'avec recherche web':'sans recherche web'}</span></header>
+  <div class="lecture"><a class="grand" href="#reponses" data-vers='{"etat":"citee","moteur":"${m.id}"}' aria-label="${pc(w.p)} de présence chez ${m.nom}, voir les réponses">${pc(w.p)}</a>
+  <div>entre <b>${pc(w.bas)}</b> et <b>${pc(w.haut)}</b><br>${w.k} sur ${pl(w.n,'réponse')}</div></div>
+  <div class="graphe" data-courbe data-m="${m.id}" data-h="${E.moteur?180:96}"></div>
+  <dl class="mesures"><div><dt>Évolution</dt><dd>${e?(Math.round(e.d*100)>0?'+':Math.round(e.d*100)<0?'\u2212':'')+Math.abs(Math.round(e.d*100))+' pts':'aucune'} <small class="sous">${e?e.net?'écart net':'dans la marge':''}</small></dd></div>
+  <div><dt>Part de voix</dt><dd>${pc(partDeVoix(l))}</dd></div><div><dt>Position</dt><dd>${dec(position(l))}</dd></div>
+  <div><dt>Site cité</dt><dd>${m.web?pc(siteCite(l)):'<small>sans objet</small>'}</dd></div></dl>
+  ${err?`<p class="etat err" style="margin-top:8px">${croix}${pl(err,'appel')} en erreur, hors calcul</p>`:''}</article>`}
+function echogramme(){
+  const ms=actifs(),mobile=innerWidth<=860,W=$('#contenu').clientWidth;
+  const place=mobile?W-32-ms.length*58-4:(innerWidth>=1800?W-460:W)-64-Math.max(220,(W-64-ms.length*78-14)/3)-ms.length*78-14;
+  const besoin=ms.length*REPETITIONS*4+(ms.length-1)*5+12,n=Math.max(1,Math.min(E.periode,Math.floor(place/besoin))),d=LANCEMENTS.length-n;
+  let ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif);
+  const t=p=>presence(choisir({p:p.id,de:debut(),a:fin(),m:E.moteur||undefined}))?.p??0;
+  if(E.tri==='bas')ps=[...ps].sort((a,b)=>t(a)-t(b));
+  let cat='';
+  const lignes=ps.map((p,li)=>{
+    const titre=E.tri==='cat'&&p.cat!==cat?`<h3 class="cat">${CATEGORIES[cat=p.cat]}</h3>`:'';
+    const cases=Array.from({length:n},(_,i)=>{const r=d+i,l=choisir({p:p.id,de:r,a:r}).filter(x=>ms.some(m=>m.id===x.m)),v=valides(l),k=v.filter(x=>cite(x)).length;
+      const det=ms.map(m=>{const q=valides(l.filter(x=>x.m===m.id));return`${m.nom} : ${q.filter(x=>cite(x)).length} sur ${q.length}`}).join('|');
+      return`<button type="button" style="--i:${i}" tabindex="${li||i?-1:0}" data-cel="${li},${i}" data-vers='{"p":${p.id},"r":${r},"moteur":"${E.moteur}"}' aria-label="${esc(p.texte)}, ${jour(LANCEMENTS[r])}, citée dans ${k} réponses sur ${v.length}" data-tip="${jour(LANCEMENTS[r],1)}|${det}">${echo(l,ms,place/n)}</button>`}).join('');
+    const taux=ms.map(m=>{const w=presence(choisir({p:p.id,m:m.id,de:debut(),a:fin()}));return`<span class="${w&&w.p<.15?'faible':''}" data-tip="${m.nom} : ${pc(w?.p)}|entre ${pc(w?.bas)} et ${pc(w?.haut)}|${w?.n} réponses sur la période">${pc(w?.p)}</span>`}).join('');
+    return`${titre}<div class="lig"><a class="nom" href="#reponses" data-vers='{"p":${p.id}}'>${esc(p.texte)}</a><div class="runs" style="--r:${n}">${cases}</div><div class="taux" style="--m:${ms.length}">${taux}</div></div>`}).join('');
+  return`<section class="zone"><div class="entete"><div><h2>Chaque trait est une réponse</h2><p>${ms.length>1?`Dans chaque case, de gauche à droite : ${ms.map(m=>m.nom).join(', ')}. `:''}${REPETITIONS} répétitions par moteur.${n<E.periode?` Les ${n} derniers lancements sur ${E.periode}, les taux portent sur toute la période.`:''}</p></div>${seg('Trier','tri',[['cat','Par catégorie'],['bas','Moins présente d\'abord']],E.tri)}</div>
+  <div class="echo balaye"><div class="cap p">Prompt</div><div class="runs cap" style="--r:${n}">${Array.from({length:n},(_,i)=>`<span>${jour(LANCEMENTS[d+i])}</span>`).join('')}</div><div class="taux cap" style="--m:${ms.length}">${ms.map(m=>`<span>${m.nom}</span>`).join('')}</div>${lignes}</div>
+  <div style="margin-top:14px">${legende()}</div></section>`}
+function classement(m){
+  const l=choisir({m:m.id,de:debut(),a:fin()}),c=MARQUES.map(b=>({b,v:partDeVoix(l,b.id)})).sort((a,b)=>b.v-a.v),mx=c[0].v;
+  return`<ol class="barres">${c.map(({b,v})=>`<li class="${b.moi?'moi':''}"><a href="#concurrents"><span class="nom">${esc(b.nom)}</span><span class="piste"><i style="width:${v/mx*100}%"></i></span><span class="num">${pc(v)}</span></a></li>`).join('')}</ol>`}
+function dashboard(){
+  const f={de:debut(),a:fin()},ms=actifs(),ws=ms.map(m=>({m,w:presence(choisir({m:m.id,...f}))})).sort((a,b)=>b.w.p-a.w.p);
+  const mCl=E.moteur?actifs()[0]:MOTEURS[0],web=actifs().filter(m=>m.web);
+  const phrase=ws.length>1?`Vous êtes le plus visible chez ${ws[0].m.nom} (${pc(ws[0].w.p)}) et le moins chez ${ws.at(-1).m.nom} (${pc(ws.at(-1).w.p)}).`:`${ws[0].w.k} réponses sur ${ws[0].w.n} vous citent chez ${ws[0].m.nom}.`;
+  const doms=web.map(m=>[m,domaines(choisir({m:m.id,...f})).slice(0,6)]);
+  return tete('Norvane',`${phrase} Hors prompts qui contiennent déjà votre nom.`,`<button class="btn" type="button" data-palette>Rechercher <kbd>Ctrl K</kbd></button><a class="btn fort" href="#moniteurs">Lancer une mesure</a>`)+filtres()+
+  `<h2 class="vh">Taux de présence par moteur</h2><div class="cols" style="--n:${ms.length}">${ms.map(releve).join('')}</div>
+  <div class="large"><div>${echogramme()}</div><div class="cols" style="--n:${1+doms.length}">
+  <section><div class="entete"><div><h2>Part de voix chez ${mCl.nom}</h2><p>Parmi les 5 marques suivies.${E.moteur?'':' Filtrez par moteur pour voir les autres.'}</p></div></div>${classement(mCl)}</section>
+  ${doms.map(([m,l])=>`<section><div class="entete"><div><h2>Domaines cités par ${m.nom}</h2><p>Réponses qui citent le domaine en source.</p></div></div><ol class="barres">${l.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/l[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol></section>`).join('')||`<section><h2>Domaines cités</h2><p class="doux" style="margin-top:8px">Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.</p></section>`}</div></div>`}
+
+/* ---------- réponses ---------- */
+function filtrees(){const f=E.rep;return REPONSES.filter(x=>(!f.moteur||x.m===f.moteur)&&(f.p===''||f.p==null||x.p===+f.p)&&(f.r===''||f.r==null?x.r>=debut():x.r===+f.r)&&(!f.source||x.sources.includes(f.source))&&(!f.etat||(f.etat==='erreur'?x.erreur:f.etat==='citee'?!x.erreur&&cite(x)&&organique(x):!x.erreur&&!cite(x)))).sort((a,b)=>b.r-a.r||a.id-b.id)}
+function surligne(t){
+  const noms=MARQUES.flatMap(b=>b.alias.map(a=>[a,b])).sort((a,b)=>b[0].length-a[0].length);
+  return esc(t).replace(new RegExp(`(?<![\\p{L}\\d])(${noms.map(n=>n[0]).join('|')})(?![\\p{L}\\d])`,'giu'),a=>{const b=noms.find(n=>n[0].toLowerCase()===a.toLowerCase())[1];return`<mark class="${b.moi?'moi':''}">${a}</mark>`})}
+const verdict=x=>x.erreur?'Erreur':cite(x)?`Citée, ${x.ordre.indexOf('norvane')+1===1?'1re':x.ordre.indexOf('norvane')+1+'e'} sur ${x.ordre.length}`:'Absente';
+function reponses(){
+  const l=filtrees(),f=E.rep;if(!l.some(x=>x.id===f.sel))f.sel=l[0]?.id??null;const x=REPONSES[f.sel];
+  const opt=(v,t,c)=>`<option value="${v}" ${String(v)===String(c??'')?'selected':''}>${esc(t)}</option>`;
+  const actifsF=[f.r!==''&&f.r!=null?`Lancement du ${jour(LANCEMENTS[f.r])}`:'',f.source?`Source : ${f.source}`:''].filter(Boolean);
+  return tete('Réponses',`${pl(l.length,'réponse')}. Le texte est celui renvoyé par le moteur, enregistré avant toute analyse.`,'<span class="pale">Flèches haut et bas pour passer de l\'une à l\'autre</span>')+
+  `<div class="filtres">${seg('Résultat','etat',[['','Toutes'],['citee','Citée'],['absente','Absente'],['erreur','Erreur']],f.etat)}${seg('Moteur','rmoteur',[['','Tous'],...MOTEURS.map(m=>[m.id,m.nom])],f.moteur||'')}
+  <select id="rp" aria-label="Prompt" style="width:auto;max-width:340px;flex:1 1 200px;min-height:34px;padding-block:4px">${opt('','Tous les prompts',f.p)}${PROMPTS.map(p=>opt(p.id,p.texte,f.p)).join('')}</select>${actifsF.length?`<button class="btn nu" type="button" data-raz>${esc(actifsF.join(', '))}, retirer</button>`:''}</div>`+
+  (!l.length?`<div class="vide"><h2>Aucune réponse avec ces filtres</h2><p>Élargissez le résultat ou le moteur.</p><button class="btn" type="button" data-raz>Retirer les filtres</button></div>`:
+  `<div class="lecteur"><div class="liste" role="group" aria-label="Liste des réponses">${l.slice(0,120).map(y=>`<button type="button" data-rep="${y.id}" ${y.id===f.sel?'aria-current="true"':''}>${picto(y)}<span class="q">${esc(PROMPTS[y.p].texte)}</span><span class="pale num">${jour(LANCEMENTS[y.r])}</span><small>${moteur(y.m).nom}, essai ${y.rep+1}. ${verdict(y)}</small></button>`).join('')}${l.length>120?`<p class="pale" style="padding:14px 32px">Les 120 plus récentes sur ${nb(l.length)}. Filtrez pour voir les autres.</p>`:''}</div><div id="fiche">${fiche(x)}</div></div>`)}
+function fiche(x){
+  const m=moteur(x.m),p=PROMPTS[x.p];
+  return`<article class="fiche" tabindex="-1"><p class="doux" style="margin-bottom:6px">Prompt ${CATEGORIES[p.cat].toLowerCase()}, envoyé tel quel</p><h2>${esc(p.texte)}</h2>
+  <dl class="meta"><div><dt>Résultat</dt><dd>${verdict(x)}</dd></div><div><dt>Moteur</dt><dd>${m.nom}</dd></div><div><dt>Modèle</dt><dd class="code">${m.modele}</dd></div><div><dt>Recherche web</dt><dd>${x.erreur?'inconnue':x.web?'oui':'non'}</dd></div><div><dt>Lancement</dt><dd>${jour(LANCEMENTS[x.r],1)}</dd></div><div><dt>Essai</dt><dd>${x.rep+1} sur ${REPETITIONS}</dd></div></dl>
+  ${x.erreur?`<p class="etat err" style="font-size:1rem;white-space:normal">${croix}${esc(x.erreur)}</p><p class="doux" style="margin:10px 0 16px;max-width:60ch">Aucun texte reçu. Cette réponse ne compte pas comme une absence, elle est exclue des taux.</p>`:
+  `<div class="corps"><div class="brut">${texte(x).map(t=>`<p>${surligne(t).replace(/\[(\d)\]/g,(_,n)=>`<a href="https://${x.sources[n-1]}/" target="_blank" rel="noopener noreferrer" aria-label="Source ${n}, ${x.sources[n-1]}">[${n}]</a>`)}</p>`).join('')}</div>
+  <div class="pile"><div><h3>Ordre d'apparition</h3>${x.ordre.length?`<ol class="ordre">${x.ordre.map((b,i)=>`<li class="${b==='norvane'?'moi':''}"><b>${i+1}</b>${esc(marque(b).nom)}</li>`).join('')}</ol>`:'<p class="doux">Aucune marque suivie dans cette réponse.</p>'}</div>
+  <div><h3>Sources citées</h3>${x.web?`<ol class="ordre">${x.sources.map((s,i)=>`<li class="${s===MOI.site?'moi':''}"><b>${i+1}</b><a href="https://${s}/" target="_blank" rel="noopener noreferrer">${s}</a></li>`).join('')}</ol>`:'<p class="doux">Ce moteur est interrogé sans recherche web.</p>'}</div></div></div>`}</article>`}
+
+/* ---------- analytics ---------- */
+function analytics(){
+  const f={de:debut(),a:fin()},ms=actifs();
+  const cases=['info','transac','concurrent'].map(c=>`<tr><th scope="row" style="border:0;color:var(--encre);font-size:.875rem">${CATEGORIES[c]}</th>${ms.map(m=>{const w=presence(choisir({m:m.id,...f}).filter(x=>PROMPTS[x.p].cat===c)),i=Math.round(w.p*78);
+    return`<td><a class="case" href="#reponses" data-vers='{"moteur":"${m.id}"}' style="background:color-mix(in oklab,var(--signal) ${Math.min(i,44)}%,var(--surface))"><b>${pc(w.p)}</b><small>${pc(w.bas)} à ${pc(w.haut)}, ${w.n} rép.</small></a></td>`}).join('')}</tr>`).join('');
+  const rangs=ms.map(m=>{const v=valides(choisir({m:m.id,...f}));return[m,v.length,[0,1,2,3].map(i=>v.filter(x=>{const j=x.ordre.indexOf('norvane');return i===3?j>=3:j===i}).length),v.filter(x=>!cite(x)).length]});
+  return tete('Analytics','La présence se lit moteur par moteur. Ils ne travaillent pas dans les mêmes conditions, les additionner n\'aurait pas de sens.')+filtres()+
+  `<div class="cols" style="--n:${ms.length}">${ms.map(m=>`<section><div class="entete"><h2>${m.nom}</h2><p>présence en %, bande à 95 %</p></div><div class="graphe" data-courbe data-m="${m.id}" data-h="220"></div></section>`).join('')}</div>
+  <section class="zone"><div class="entete"><div><h2>Par type de prompt</h2><p>Plus la case est soutenue, plus la marque est présente.</p></div></div><div class="scroll"><table class="matrice" style="min-width:${180+ms.length*170}px"><thead><tr><th></th>${ms.map(m=>`<th scope="col">${m.nom}</th>`).join('')}</tr></thead><tbody>${cases}</tbody></table></div></section>
+  <section class="zone"><div class="entete"><div><h2>À quel rang la marque apparaît</h2><p>Nombre de réponses selon l'ordre d'apparition parmi les marques suivies.</p></div></div><div class="scroll"><table class="egal" style="min-width:560px"><thead><tr><th>Moteur</th>${['1re','2e','3e','4e ou après','Absente','Réponses valides'].map(t=>`<th class="num">${t}</th>`).join('')}</tr></thead><tbody>${rangs.map(([m,n,r,a])=>`<tr><td><b>${m.nom}</b></td>${[...r,a,n].map(v=>`<td class="num">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+  <section class="zone"><div class="entete"><h2>Valeurs par lancement</h2><p>Les mêmes chiffres que les courbes.</p></div><div class="scroll"><table style="min-width:640px"><thead><tr><th>Lancement</th>${ms.map(m=>`<th class="num">${m.nom}</th><th class="num">Intervalle</th>`).join('')}</tr></thead><tbody>${Array.from({length:E.periode},(_,i)=>fin()-i).map(r=>`<tr><td>${jour(LANCEMENTS[r],1)}</td>${ms.map(m=>{const w=presence(choisir({m:m.id,de:r,a:r}));return`<td class="num"><b>${pc(w.p)}</b></td><td class="num doux">${pc(w.bas)} à ${pc(w.haut)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>
+  <section class="zone"><h2>Ce que ces chiffres ne disent pas</h2><ul class="doux" style="margin-top:8px;max-width:80ch;display:grid;gap:6px"><li>L'intervalle vaut pour les prompts suivis, pas pour toutes les questions qu'un client pourrait poser.</li><li>Une réponse d'API n'est pas la réponse exacte de l'application grand public.</li><li>Une marque que vous n'avez pas saisie n'est pas détectée.</li></ul></section>`}
+
+/* ---------- concurrents ---------- */
+function concurrents(){
+  const m=E.moteur?moteur(E.moteur):MOTEURS[0],l=choisir({m:m.id,de:debut(),a:fin()}),v=valides(l);
+  const lignes=MARQUES.map(b=>({b,w:presence(l,b.id),pv:partDeVoix(l,b.id),po:position(l,b.id)})).sort((a,b)=>b.w.p-a.w.p);
+  const trous=PROMPTS.filter(p=>p.cat!=='marque').map(p=>{const q=choisir({m:m.id,p:p.id,de:debut(),a:fin()}),moi=presence(q),top=MARQUES.slice(1).map(b=>({b,w:presence(q,b.id)})).sort((a,b)=>b.w.p-a.w.p)[0];return{p,moi,top,d:top.w.p-moi.p}}).filter(t=>t.d>0).sort((a,b)=>b.d-a.d).slice(0,6);
+  return tete('Concurrents',`Ce que ${m.nom} répond quand il cite les marques que vous suivez.`,'<button class="btn" type="button" data-info="Dans l\'app : nom, alias et site du concurrent.">Ajouter un concurrent</button>')+
+  `<div class="filtres">${seg('Période','periode',[[4,'4 semaines'],[8,'8 semaines'],[12,'12 semaines']],E.periode)}${seg('Moteur','moteur',MOTEURS.map(q=>[q.id,q.nom]),m.id)}</div>
+  <section class="zone"><div class="entete"><h2>Classement</h2><p>${v.length} réponses valides</p></div><div class="scroll"><table style="min-width:720px"><thead><tr><th>Marque</th><th class="num">Présence</th><th>Intervalle à 95 %, de 0 à 100</th><th class="num">Part de voix</th><th class="num">Position</th><th class="num">Site cité</th><th class="num">Devant vous</th></tr></thead><tbody>
+  ${lignes.map(({b,w,pv,po})=>{const duel=v.filter(x=>cite(x)&&cite(x,b.id)),dv=duel.filter(x=>x.ordre.indexOf(b.id)<x.ordre.indexOf('norvane')).length;return`<tr class="${b.moi?'moi':''}"><td>${esc(b.nom)}${b.moi?' (vous)':''}</td><td class="num">${pc(w.p)}</td><td>${intervalle(w,{moi:!!b.moi,l:240})}</td><td class="num">${pc(pv)}</td><td class="num">${dec(po)}</td><td class="num">${m.web?pc(siteCite(l,b.site)):'sans objet'}</td><td class="num">${b.moi?'':`${dv} fois sur ${duel.length}`}</td></tr>`}).join('')}</tbody></table></div></section>
+  <section class="zone"><div class="entete"><div><h2>Là où un concurrent vous devance</h2><p>Prompts où une marque suivie est plus souvent citée que vous, du plus grand écart au plus petit.</p></div></div><div class="scroll"><table style="min-width:640px"><thead><tr><th>Prompt</th><th>En tête</th><th class="num">Sa présence</th><th class="num">La vôtre</th><th></th></tr></thead><tbody>${trous.map(t=>`<tr><td>${esc(t.p.texte)}</td><td>${esc(t.top.b.nom)}</td><td class="num">${pc(t.top.w.p)}</td><td class="num"><b>${pc(t.moi.p)}</b></td><td class="num"><a href="#reponses" data-vers='{"p":${t.p.id},"moteur":"${m.id}","etat":"absente"}'>Lire</a></td></tr>`).join('')}</tbody></table></div></section>`}
+
+/* ---------- prompts ---------- */
+const listePrompts=()=>Object.entries(CATEGORIES).map(([c,n])=>`<section class="zone"><div class="entete"><h2>${n}</h2><p>${{info:'Une question générale sur votre marché.',transac:'Une intention d\'achat ou d\'essai.',concurrent:'Une question qui nomme un concurrent.',marque:'Contient votre nom, donc exclu du taux de présence.'}[c]}</p></div><div class="scroll"><table class="serre" style="min-width:620px"><thead><tr><th style="width:44px"><span class="vh">Suivi</span></th><th>Prompt</th>${MOTEURS.map(m=>`<th class="num" style="width:96px">${m.nom}</th>`).join('')}</tr></thead><tbody>${PROMPTS.filter(p=>p.cat===c).map(p=>`<tr><td><input type="checkbox" id="pa${p.id}" data-actif="${p.id}" ${p.actif?'checked':''} aria-label="Suivre ce prompt"></td><td><input id="pt${p.id}" data-prompt="${p.id}" value="${esc(p.texte)}" aria-label="Texte du prompt" style="border-color:transparent;background:none;padding-inline:8px"></td>${MOTEURS.map(m=>`<td class="num">${pc(presence(choisir({p:p.id,m:m.id,de:debut(),a:fin(),organiques:false}))?.p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('');
+const prompts=()=>tete('Prompts',`${PROMPTS.filter(p=>p.actif).length} prompts suivis. Cliquez sur un texte pour le modifier. Il part tel quel au moteur, sans consigne ajoutée.`,'<button class="btn" type="button" data-info="Dans l\'app : une ligne vide s\'ouvre dans la catégorie choisie.">Ajouter un prompt</button>')+listePrompts();
+
+/* ---------- moniteurs et lancement ---------- */
+function composeur(){
+  const n=PROMPTS.filter(p=>p.actif).length,no=PROMPTS.filter(p=>p.actif&&p.cat!=='marque').length,ms=MOTEURS.filter(m=>E.lance.m.has(m.id)),k=E.lance.n,appels=n*k*ms.length,prix=ms.reduce((a,m)=>a+cout(m)*n*k,0),w=wilson(no*k*.5,no*k);
+  return`<div class="duo"><div class="pile"><fieldset class="moteurs"><legend class="vh">Moteurs</legend>${MOTEURS.map(m=>`<label><input type="checkbox" id="lm-${m.id}" data-lm="${m.id}" ${E.lance.m.has(m.id)?'checked':''}><b>${m.nom}</b><span class="code pale">${m.modele}</span><small>${m.web?'Avec recherche web, sources enregistrées.':'Sans recherche web : ce que le modèle sait déjà de vous.'}</small></label>`).join('')}</fieldset>
+  <label class="champ" for="reps">Répétitions par prompt : ${k}<input type="range" id="reps" min="1" max="10" value="${k}"><small>Une IA ne répond pas deux fois pareil. Plus vous répétez, plus la marge se resserre.</small></label></div>
+  <div class="pile"><div><h3>Marge attendue sur un lancement</h3><p class="aide">Par moteur, au plus large, sur ${pl(no,'prompt')} hors marque.</p><div id="marge" style="margin-top:14px">${intervalle(w,{l:Math.min(420,innerWidth-40)})}</div></div>
+  <dl class="bilan"><div><dt>Marge</dt><dd>± ${Math.round((w.haut-w.bas)*50)} pts</dd></div><div><dt>Appels</dt><dd>${nb(appels)}</dd></div><div><dt>Coût estimé</dt><dd>${prix.toLocaleString('fr-FR',{style:'currency',currency:'USD'})}</dd></div></dl>
+  <p class="aide">Prix publics des modèles, avec 4 000 tokens lus et 800 écrits par réponse. Le coût réel s'affiche après le lancement.</p>
+  <div><button class="btn fort" type="button" id="lancer" ${appels?'':'disabled'}>Lancer ${pl(appels,'appel')}</button></div></div></div><div id="direct" class="direct" aria-live="polite"></div>`}
+function moniteurs(){
+  const L=[['Suivi hebdomadaire','15 prompts, 3 moteurs, 3 répétitions','Chaque lundi à 8 h',jour(LANCEMENTS[fin()]),'4 janv.'],['Alternatives à Cargolin','1 prompt, 2 moteurs, 10 répétitions','À la demande','14 déc.','aucun']];
+  return tete('Moniteurs','Un moniteur relance les mêmes prompts à intervalle fixe. Il tourne tant que l\'application est ouverte.')+
+  `<section class="zone"><div class="entete"><h2>Lancer une mesure</h2><p>Simulation, aucun appel réel.</p></div><div id="composeur">${composeur()}</div></section>
+  <section class="zone"><div class="entete"><h2>Mesures programmées</h2></div><div class="scroll"><table style="min-width:680px"><thead><tr><th>Moniteur</th><th>Contenu</th><th>Rythme</th><th>Dernier</th><th>Prochain</th></tr></thead><tbody>${L.map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:`<b>${c}</b>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`}
+/* Les réponses arrivent une par une et la marge se resserre : le seul mouvement long de l'app. */
+let horloge;
+function lancer(){
+  clearInterval(horloge);
+  const ms=MOTEURS.filter(m=>E.lance.m.has(m.id)),alea=tirage(Date.now()|0),file=[];
+  for(let k=0;k<E.lance.n;k++)PROMPTS.filter(p=>p.actif&&p.cat!=='marque').forEach(p=>ms.forEach(m=>file.push([p,m,k])));
+  const recu={};ms.forEach(m=>recu[m.id]=[]);
+  const z=$('#direct'),L=Math.max(120,z.clientWidth-(innerWidth<=860?180:320));
+  const peindre=fini=>{const n=Object.values(recu).flat().length;z.innerHTML=`<h3>${fini?'Mesure terminée':'Mesure en cours'}, ${n} réponses organiques sur ${file.length}</h3><ul>${ms.map(m=>{const w=presence(recu[m.id]);return`<li><b>${m.nom}</b><b class="num">${w?pc(w.p):''}</b>${intervalle(w,{l:L})}<small class="doux num">${w?`± ${Math.round((w.haut-w.bas)*50)} pts`:'en attente'}</small></li>`}).join('')}</ul>`};
+  const pousser=n=>{for(const[p,m,k]of file.splice(0,0).concat(file.slice(fait,fait+n)))recu[m.id].push(repondre(fin(),p,MOTEURS.indexOf(m),k,alea));fait+=n};let fait=0;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){pousser(file.length);return peindre(true)}
+  const lot=Math.max(1,Math.ceil(file.length/60));peindre();
+  horloge=setInterval(()=>{if(!$('#direct'))return clearInterval(horloge);pousser(lot);const ok=fait>=file.length;peindre(ok);if(ok)clearInterval(horloge)},70)}
+
+/* ---------- fiche de marque, personas, réglages, parcours ---------- */
+const formMarque=()=>`<div class="pile"><label class="champ" for="bn">Nom<input id="bn" value="Norvane"></label><label class="champ" for="bs">Site<input id="bs" value="https://norvane.example"></label><div class="champ"><h3>Alias détectés</h3><p class="aide" style="margin:2px 0 8px">Les autres façons d'écrire votre nom.</p><ul class="puces" id="alias">${MOI.alias.map((a,i)=>`<li>${esc(a)}<button type="button" data-alias="${i}" aria-label="Retirer ${esc(a)}" ${i?'':'disabled'}>${i?'×':''}</button></li>`).join('')}</ul><form id="falias" style="display:flex;gap:8px;margin-top:10px"><input id="nalias" aria-label="Nouvel alias" placeholder="Nouvel alias"><button class="btn">Ajouter</button></form></div><label class="champ" for="bd">Description<textarea id="bd">Vélos cargo électriques compacts, conçus pour la ville et les petits locaux.</textarea></label></div>`;
+const brand=()=>tete('Brand book','Ce que l\'outil cherche dans les réponses. Un nom mal saisi, et vos mentions ne sont pas comptées.')+`<section class="zone"><div class="duo">${formMarque()}<div class="pile"><label class="champ" for="essai">Tester la détection<small>Collez une réponse d'IA pour vérifier ce qui est reconnu.</small><textarea id="essai" style="min-height:130px">${esc(E.texteTest)}</textarea></label><div class="brut" id="detecte"></div></div></div></section>`;
+function detecter(){const z=$('#detecte');if(!z)return;const h=surligne(E.texteTest),n=(h.match(/class="moi"/g)||[]).length;z.innerHTML=`<p>${h}</p><p class="aide" style="margin-top:12px">${n?`Norvane reconnue ${n} fois.`:'Norvane n\'est pas reconnue dans ce texte.'}</p>`}
+const personas=()=>tete('Personas','Pour qui les prompts sont écrits. Ils servent à les générer, ils ne sont pas envoyés aux moteurs.','<button class="btn" type="button" data-info="Dans l\'app : une fiche vide s\'ouvre.">Ajouter un persona</button>')+`<div class="cols" style="--n:3">${PERSONAS.map((p,i)=>`<section class="pile"><div><h2>${p.nom}</h2><p class="pale">${p.age}</p></div><label class="champ" for="pf${i}">Profil<textarea id="pf${i}">${p.profil}</textarea></label><label class="champ" for="po${i}">Ce qu'il cherche<textarea id="po${i}">${p.objectif}</textarea></label><div><h3>Prompts liés</h3><ul class="ordre">${PROMPTS.filter(q=>q.persona===i&&q.cat!=='marque').map(q=>`<li>${esc(q.texte)}</li>`).join('')}</ul></div></section>`).join('')}</div>`;
+const reglages=()=>tete('Réglages','Les clés restent sur cette machine, en clair, dans <span class="code">data/cles.json</span>. Elles ne sont jamais renvoyées au navigateur.')+`<section class="zone"><div class="entete"><h2>Moteurs et clés</h2><p>Saisie désactivée dans la maquette.</p></div><div class="scroll"><table style="min-width:760px"><thead><tr><th>Moteur</th><th>Modèle</th><th>Recherche web</th><th style="width:34%">Clé API</th><th>État</th></tr></thead><tbody>${MOTEURS.map((m,i)=>`<tr><td><b>${m.nom}</b></td><td><select id="mod-${m.id}" aria-label="Modèle ${m.nom}"><option>${m.modele}</option></select></td><td>${m.web?'oui':'non'}</td><td><input id="acces-${m.id}" disabled placeholder="Enregistrée, finit par 4f2${i}" aria-label="Clé ${m.nom}"></td><td>${i<2?'Vérifiée le 28 déc.':'<span class="etat err">Refusée par Gemini, à remplacer</span>'}</td></tr>`).join('')}</tbody></table></div></section><section class="zone"><h2>Données</h2><p class="doux" style="margin:6px 0 14px">${nb(REPONSES.length)} réponses enregistrées depuis le ${jour(LANCEMENTS[0],1)}.</p><button class="btn" type="button" data-info="Dans l'app : export CSV de toutes les réponses.">Exporter en CSV</button></section>`;
+const ETAPES=['Votre site','Votre marque','Vos prompts','Premier lancement'];
+function parcours(){
+  const c=[`<section class="zone"><form id="fsite" class="pile" style="max-width:640px"><label class="champ" for="url">Adresse du site<small>On lit la page d'accueil pour préremplir la fiche. Vous corrigez ensuite.</small><input id="url" type="url" value="https://norvane.example" required style="min-height:52px;font-size:1.25rem"></label><div><button class="btn fort">Lire le site</button></div></form></section>`,
+  `<section class="zone"><div class="duo">${formMarque()}<div class="pile"><div><h2>Concurrents à suivre</h2><p class="aide">Ils servent à calculer la part de voix et la position.</p></div><ul class="ordre">${MARQUES.slice(1).map(b=>`<li>${esc(b.nom)} <span class="pale">${b.site}</span></li>`).join('')}</ul></div></div></section>`,
+  listePrompts(),`<section class="zone"><div id="composeur">${composeur()}</div></section>`][E.etape];
+  return tete('Nouveau suivi','Quatre étapes, puis vos premiers chiffres.')+`<ol class="etapes">${ETAPES.map((t,i)=>`<li style="display:contents"><button type="button" data-etape="${i}" class="${i<E.etape?'fait':''}" ${i===E.etape?'aria-current="step"':''}>${i+1}. ${t}</button></li>`).join('')}</ol>${c}${E.etape&&E.etape<3?`<section class="zone outils"><button class="btn" type="button" data-etape="${E.etape-1}">Précédent</button><button class="btn fort" type="button" data-etape="${E.etape+1}">Continuer vers : ${ETAPES[E.etape+1].toLowerCase()}</button></section>`:''}`}
+
+/* ---------- navigation ---------- */
+const ECRANS={dashboard:['Dashboard',dashboard],reponses:['Réponses',reponses],analytics:['Analytics',analytics],concurrents:['Concurrents',concurrents],prompts:['Prompts',prompts],moniteurs:['Moniteurs',moniteurs],marque:['Brand book',brand],personas:['Personas',personas],reglages:['Réglages',reglages],nouveau:['Nouveau suivi',parcours]};
+const MENU=[['Lire',['dashboard','reponses','analytics','concurrents']],['Mesurer',['prompts','moniteurs']],['Décrire',['marque','personas']]];
+let ici='dashboard';
+function rendre(garde){
+  const f=garde&&document.activeElement?.id,cel=garde&&document.activeElement?.dataset;
+  const s=cel&&cel.seg?`[data-seg="${cel.seg}"][data-v="${cel.v}"]`:null;
+  $('#contenu').innerHTML=ECRANS[ici][1]();
+  $('#nav').innerHTML=MENU.map(([t,l])=>`<div class="bloc"><h3>${t}</h3>${l.map(lien).join('')}</div>`).join('')+`<div class="bas">${['nouveau','reglages'].map(lien).join('')}</div>`;
+  document.title=`${ECRANS[ici][0]}, LLM Radar`;
+  $$('[data-courbe]').forEach(courbe);detecter();
+  if(s)$(s)?.focus();else if(f)document.getElementById(f)?.focus();
+  if(garde)$('.balaye')?.classList.remove('balaye')}
+const lien=k=>`<a href="#${k}" ${k===ici?'aria-current="page"':''}>${ECRANS[k][0]}</a>`;
+function aller(){const k=location.hash.slice(1);if(k==='contenu')return;ici=ECRANS[k]?k:'dashboard';fermerMenu();rendre();scrollTo(0,0)}
+const fermerMenu=()=>{$('#nav').classList.remove('ouvert');$('#menu').setAttribute('aria-expanded','false')};
+addEventListener('hashchange',()=>{aller();$('#contenu').focus({preventScroll:true})});
+
+function vers(v){E.rep={etat:'',p:'',r:'',moteur:'',source:'',sel:null,...JSON.parse(v)}}
+function choisirReponse(id,focus){E.rep.sel=id;$$('.liste button').forEach(b=>{const o=+b.dataset.rep===id;o?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');if(o){b.scrollIntoView({block:'nearest'});if(focus)b.focus({preventScroll:true})}});$('#fiche').innerHTML=fiche(REPONSES[id])}
+document.addEventListener('click',e=>{
+  const c=q=>e.target.closest(q);let b;
+  if(b=c('[data-vers]')){vers(b.dataset.vers);if(b.tagName==='BUTTON')location.hash='reponses'}
+  if(c('.saut')){e.preventDefault();$('#contenu').focus()}
+  if(b=c('[data-seg]')){const{seg:k,v}=b.dataset;if(k==='periode')E.periode=+v;else if(k==='etat')E.rep.etat=v;else if(k==='rmoteur')E.rep.moteur=v;else E[k]=v;rendre(true)}
+  if(b=c('[data-rep]'))choisirReponse(+b.dataset.rep);
+  if(c('[data-raz]')){vers('{}');rendre()}
+  if(b=c('[data-etape]')){E.etape=+b.dataset.etape;rendre();scrollTo(0,0)}
+  if(b=c('[data-alias]')){MOI.alias.splice(+b.dataset.alias,1);rendre();$('#nalias')?.focus()}
+  if(b=c('[data-info]')){const r=b.getBoundingClientRect();montrer(b.dataset.info,r.left,r.bottom+8);setTimeout(cacher,3200)}
+  if(c('[data-palette]'))ouvrir();
+  if(c('#lancer'))lancer();
+  if(c('#menu')){const o=$('#nav').classList.toggle('ouvert');$('#menu').setAttribute('aria-expanded',o)}
+  if(c('#theme'))theme(sombre()?'light':'dark');
+  if(e.target===$('#palette'))$('#palette').close();
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='reps'){E.lance.n=+t.value;$('#composeur').innerHTML=composeur();$('#reps').focus()}
+  if(t.id==='essai'){E.texteTest=t.value;detecter()}
+  if(t.id==='cherche')chercher(t.value)});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.lm){t.checked?E.lance.m.add(t.dataset.lm):E.lance.m.delete(t.dataset.lm);$('#composeur').innerHTML=composeur();$('#'+t.id).focus()}
+  if(t.id==='rp'){E.rep.p=t.value;rendre(true)}
+  if(t.dataset.actif){PROMPTS[t.dataset.actif].actif=t.checked;rendre(true)}
+  if(t.dataset.prompt)PROMPTS[t.dataset.prompt].texte=t.value.trim()||PROMPTS[t.dataset.prompt].texte;
+  if(t.name==='signal'){document.documentElement.dataset.signal=t.value;garder('signal',t.value)}});
+document.addEventListener('submit',e=>{e.preventDefault();
+  if(e.target.id==='falias'){const v=$('#nalias').value.trim();if(v&&/^[\p{L}\d .'-]+$/u.test(v)&&!MOI.alias.includes(v)){MOI.alias.push(v.replace(/\./g,'\\.'));rendre();$('#nalias').focus()}}
+  if(e.target.id==='fsite'){E.etape=1;rendre();scrollTo(0,0)}});
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return ouvrir()}
+  const cel=e.target.dataset?.cel;
+  if(cel){const[l,c]=cel.split(',').map(Number),d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key],n=d&&$(`[data-cel="${l+d[0]},${c+d[1]}"]`);if(d)e.preventDefault();if(n){e.target.tabIndex=-1;n.tabIndex=0;n.focus()}return}
+  if(ici==='reponses'&&!e.target.closest('input,select,textarea,dialog')&&/^Arrow(Up|Down)$/.test(e.key)){const l=$$('.liste button'),i=l.findIndex(b=>+b.dataset.rep===E.rep.sel),n=l[i+(e.key==='ArrowDown'?1:-1)];if(n){e.preventDefault();choisirReponse(+n.dataset.rep,true)}}
+  if(e.target.id==='cherche'){const l=$$('#trouve a'),i=l.findIndex(a=>a.classList.contains('vise'));if(/^Arrow(Up|Down)$/.test(e.key)&&l.length){e.preventDefault();const j=(i+(e.key==='ArrowDown'?1:-1)+l.length)%l.length;l[i]?.classList.remove('vise');l[j].classList.add('vise');l[j].scrollIntoView({block:'nearest'})}if(e.key==='Enter'){e.preventDefault();l[Math.max(0,i)]?.click()}}
+  if(e.key==='Escape'){cacher();fermerMenu()}});
+
+/* recherche rapide */
+function chercher(q){const n=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),l=[...Object.entries(ECRANS).map(([k,[t]])=>[t,'Écran',k,'']),...PROMPTS.map(p=>[p.texte,'Prompt','reponses',`{"p":${p.id}}`]),...MARQUES.slice(1).map(b=>[b.nom,'Concurrent','concurrents',''])].filter(x=>n(x[0]).includes(n(q))).slice(0,12);
+  $('#trouve').innerHTML=l.map((x,i)=>`<li><a href="#${x[2]}" class="${i?'':'vise'}" ${x[3]?`data-vers='${x[3]}'`:''}><span>${esc(x[0])}</span><span class="pale">${x[1]}</span></a></li>`).join('')||'<li class="pale" style="padding:12px">Rien à ce nom.</li>'}
+function ouvrir(){$('#cherche').value='';chercher('');if(!$('#palette').open)$('#palette').showModal()}
+$('#trouve').addEventListener('click',e=>{if(e.target.closest('a')){$('#palette').close();if(e.target.closest('a').hash===location.hash)setTimeout(rendre)}});
+
+/* infobulle, au survol comme au clavier */
+const bulle=$('#bulle');
+function montrer(t,x,y){const[a,...r]=t.split('|');bulle.replaceChildren();const b=document.createElement('b');b.textContent=a;bulle.append(b,...r.map(s=>{const d=document.createElement('div');d.textContent=s;return d}));bulle.hidden=false;const w=bulle.offsetWidth,h=bulle.offsetHeight;bulle.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';bulle.style.top=(y+h>innerHeight-8?y-h-32:y)+'px'}
+const cacher=()=>bulle.hidden=true;
+document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const t=e.target.closest?.('[data-tip]');t?montrer(t.dataset.tip,e.clientX+14,e.clientY+18):e.target.closest?.('[data-info]')||cacher()});
+document.addEventListener('focusin',e=>{const t=e.target.closest('[data-tip]');if(t&&t.matches(':focus-visible')){const r=t.getBoundingClientRect();montrer(t.dataset.tip,r.left,r.bottom+6)}else cacher()});
+addEventListener('scroll',cacher,{passive:true});
+
+/* thème, gardé d'une visite à l'autre si le navigateur l'accepte */
+const garder=(k,v)=>{try{localStorage.setItem('radar-'+k,v)}catch{}},lire=k=>{try{return localStorage.getItem('radar-'+k)}catch{return null}};
+const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+function theme(t){if(t){document.documentElement.dataset.theme=t;garder('theme',t)}$('#theme').textContent=sombre()?'Passer en clair':'Passer en sombre'}
+new MutationObserver(()=>theme()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+theme(lire('theme')||document.documentElement.dataset.theme||'dark');
+const sg=lire('signal');if(sg){document.documentElement.dataset.signal=sg;const i=$(`[name=signal][value="${sg}"]`);if(i)i.checked=true}
+let larg=innerWidth;addEventListener('resize',()=>{if(innerWidth===larg)return;larg=innerWidth;if(['dashboard','analytics'].includes(ici))rendre(true)});
+aller();document.fonts?.ready.then(()=>$$('[data-courbe]').forEach(courbe));
+}
