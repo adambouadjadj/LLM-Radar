@@ -19,6 +19,7 @@ Sur `travail/dashboard`, pas encore dans `master` : nouveau dashboard, filtrable
 | Quoi | Qui |
 | --- | --- |
 | Relire, essayer puis fusionner `travail/dashboard` | Adam |
+| Accepter ou non un appel OpenAI payant pour essayer le [tarif réduit](connaissances/api-moteurs.md) des mesures planifiées (`travail/cout`) | Adam |
 | Essayer l'écran Sources | Adam |
 | Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |
 | Essayer « Ce qui a bougé » (Analytics) et « Qui est cité, prompt par prompt » (Concurrents) | Adam |

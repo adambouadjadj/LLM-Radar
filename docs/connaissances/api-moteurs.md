@@ -38,6 +38,20 @@ Prix en dollars par million de tokens (entrée / sortie) : `gpt-6.2-sol` 2 / 10,
 - OpenAI donne sa limite par jour dans le message (« requests per day (RPD) »), sans code distinct de la limite par minute. Un pays refusé donne un 403 `unsupported_country_region_territory` : ce n'est pas la clé. Formes couvertes par des tests, pas encore vues en vrai.
 - Perplexity laisse parfois dans son texte un repère de citation interne, en caractères privés Unicode. Il est masqué à l'affichage.
 
+## Tarifs réduits pour une mesure qui peut attendre
+
+Lu dans la doc officielle le 2026-12-30, pas encore essayé.
+
+| | Remise | Avec la recherche web | Condition |
+| --- | --- | --- | --- |
+| OpenAI, `background: true` et `background_options.completion_window` | 30 % sur les tokens à `2h`, 40 % à `8h`. Les recherches restent à 10 $ les 1000 | Non précisé. La doc conseille le mode arrière-plan avec `web_search`, et ne cite que trois conditions pour la remise, sans parler des outils | `service_tier: default`, pas de `stream`. Bêta publique. Le délai est visé, pas garanti |
+| OpenAI, Flex | aucune | sans objet | refusé par `gpt-6.2-sol` |
+| Perplexity, Batch | aucune pour `perplexity/sonar` | oui | sans intérêt ici |
+| Gemini, Flex ou Batch | 50 % sur les tokens | non utilisée | réponse plus lente |
+
+- `store: false` : la doc ne dit pas combien de temps une réponse `2h` ou `8h` reste lisible. Avec la fenêtre par défaut, c'est environ 10 minutes. Pour la retrouver après une fermeture de l'application, l'essai part avec `store: true`.
+- `scripts/essai-arriere-plan.mjs` fait l'essai avec un seul appel facturé, puis lit le résultat sans frais.
+
 ## Pourquoi
 
 - `gpt-4o-search-preview` est arrêté depuis le 23/07/2026, `gpt-4o` s'arrête le 14/01/2027.
