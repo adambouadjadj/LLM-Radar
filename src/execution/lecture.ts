@@ -1,6 +1,7 @@
 // Lectures sur les lancements, pour l'historique et l'avancement.
-import { tous, un } from '@/base/connexion';
+import { executer, tous, un } from '@/base/connexion';
 import { MOTEURS, type Lancement, type Moteur } from '@/base/types';
+import type { Echec } from '@/moteurs/causes';
 import { PARALLELE } from './lancements';
 
 export type Bilan = Lancement & {
@@ -12,7 +13,7 @@ export function listerLancements(projet: number, limite = 30): Bilan[] {
   return tous<Omit<Bilan, 'moteurs' | 'recues'> & { moteurs: string }>(
     `SELECT l.*, count(r.id) total, sum(r.statut='ok') valides, sum(r.statut='erreur') erreurs, sum(r.statut='annule') annulees,
        sum(r.statut IN ('attente','en_cours')) restantes, count(DISTINCT r.prompt_id) prompts, max(r.repetition) repetitions,
-       sum(r.cout) cout, group_concat(DISTINCT r.moteur) moteurs
+       CASE WHEN count(r.cout) + l.cout_echecs > 0 THEN total(r.cout) + l.cout_echecs END cout, group_concat(DISTINCT r.moteur) moteurs
      FROM lancements l JOIN reponses r ON r.lancement_id = l.id WHERE l.projet_id = ? GROUP BY l.id ORDER BY l.id DESC LIMIT ?`, projet, limite)
     .map((l) => ({ ...l, moteurs: MOTEURS.filter((m) => l.moteurs.split(',').includes(m)), recues: l.total - l.restantes }));
 }
@@ -22,6 +23,22 @@ export function mesureActive(projet: number): Bilan | undefined {
   const l = listerLancements(projet, 10);
   return l.find((x) => x.statut === 'en_cours') ?? (l[0]?.statut === 'interrompu' ? l[0] : undefined);
 }
+
+// Fin de mesure pas encore vue : la dernière de chaque projet, celle du projet ouvert d'abord.
+export function finNonVue(projet?: number): Bilan | undefined {
+  const l = un<{ id: number; projet_id: number }>(
+    `SELECT id, projet_id FROM lancements l WHERE vue=0 AND origine<>'demo' AND statut IN ('termine','annule') AND id=(SELECT max(id) FROM lancements WHERE projet_id=l.projet_id)
+     ORDER BY projet_id=? DESC, termine_le DESC LIMIT 1`, projet ?? 0);
+  return l && listerLancements(l.projet_id, 1)[0];
+}
+
+// termine : la fin annoncée à l'écran. Si la mesure a été relancée entre-temps, sa nouvelle fin sera annoncée.
+export const marquerVue = (id: number, termine: string) => executer('UPDATE lancements SET vue=1 WHERE id=? AND termine_le=?', id, termine);
+
+export const mesureQuelquePart = () => Boolean(un("SELECT 1 FROM lancements WHERE statut='en_cours' LIMIT 1"));
+
+export const listerEchecs = (lancement: number) => tous<Echec>(
+  "SELECT moteur, erreur, count(*) n FROM reponses WHERE lancement_id=? AND statut='erreur' GROUP BY moteur, erreur ORDER BY moteur", lancement);
 
 // Tant qu'aucune réponse n'est arrivée, le projet est encore en création.
 export const aDesReponses = (projet: number) => Boolean(un("SELECT 1 FROM reponses WHERE projet_id=? AND statut='ok' LIMIT 1", projet));

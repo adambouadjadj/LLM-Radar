@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { lireReponseGemini } from '@/moteurs/gemini';
 import { lireReponseOpenAI } from '@/moteurs/openai';
 import { lireReponsePerplexity, liensCites, numerosCites } from '@/moteurs/perplexity';
-import { masquer } from '@/moteurs/http';
+import { coutTokens, trouverModele } from '@/moteurs/catalogue';
+import { resumerEchecs } from '@/moteurs/causes';
+import { lireLimite, masquer } from '@/moteurs/http';
 
 const openai = (extra: object = {}) => JSON.stringify({
   id: 'resp_1', status: 'completed',
@@ -103,6 +105,34 @@ describe('Gemini', () => {
     expect(() => lireReponseGemini('{"promptFeedback":{"blockReason":"SAFETY"}}', 'x')).toThrow(/bloqué/);
     expect(() => lireReponseGemini('{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"Ou"}]}}]}', 'x')).toThrow(/incomplète/);
   });
+});
+
+it('distingue limite par minute, limite du jour et crédit', () => {
+  const google = (quotaId: string, retry = '') => JSON.stringify({ error: { code: 429, message: 'You exceeded your current quota, please check your plan and billing details.', details: [
+    { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId }] }, ...(retry ? [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: retry }] : []) ] } });
+  expect(lireLimite(google('GenerateRequestsPerDayPerProjectPerModel-FreeTier', '31s')).genre).toBe('jour');
+  expect(lireLimite(google('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '31.5s'))).toEqual({ genre: 'minute', pause: 31_500 });
+  expect(lireLimite(google('x')).genre).toBe('inconnu');
+  expect(lireLimite('{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}').genre).toBe('credit');
+  expect(lireLimite('')).toEqual({ genre: 'minute', pause: null });
+});
+
+it('applique la remise de cache au coût OpenAI', () => {
+  const m = trouverModele('openai', 'gpt-6.2-sol');
+  expect(coutTokens(m, 1_000_000, 0)).toBeCloseTo(2);
+  expect(coutTokens(m, 1_000_000, 0, 1_000_000)).toBeCloseTo(0.1);
+  expect(coutTokens(m, 1_000_000, 0, 0, 1_000_000)).toBeCloseTo(2.5);
+});
+
+it('dit les échecs en une phrase par moteur, et quoi faire', () => {
+  expect(resumerEchecs([
+    { moteur: 'gemini', erreur: 'Pas de réponse après 3 minutes.', n: 12 },
+    { moteur: 'gemini', erreur: 'Crédit épuisé ou facturation non activée chez ce fournisseur.', n: 20 },
+    { moteur: 'openai', erreur: null, n: 1 },
+  ])).toEqual([
+    { quoi: 'Gemini : 20 pour quota ou crédit épuisé, 12 sans réponse.', faire: "Vérifiez l'offre et la facturation chez Gemini avant de relancer." },
+    { quoi: 'OpenAI : 1 pour une autre raison.', faire: 'Le détail est dans les réponses en erreur.' },
+  ]);
 });
 
 it('masque une clé dans un message d erreur', () => {

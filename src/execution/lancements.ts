@@ -7,10 +7,11 @@ import { enregistrerMentions, enregistrerSources } from '@/analyse/analyser';
 import { INTERROGER, RELIRE } from '@/moteurs';
 import { CATALOGUE, estimationParDefaut, trouverModele } from '@/moteurs/catalogue';
 import { simuler } from '@/moteurs/demo';
-import { ErreurMoteur, type Resultat } from '@/moteurs/types';
+import { ErreurMoteur, PanneMoteur, type Resultat } from '@/moteurs/types';
 
 export const MAX_REPONSES = 500;
 export const PARALLELE = 3; // appels simultanés par moteur
+const PANNES_MAX = 2 * PARALLELE; // sans réponse de suite, avant d'arrêter un moteur
 const DEMO_MS = 900;
 const BATTEMENT_MS = 10_000;
 const PERIME_MS = 60_000; // sans battement depuis ce délai, le lancement est orphelin
@@ -122,22 +123,26 @@ export async function executerLancement(id: number): Promise<void> {
     const textes = new Map(listerPrompts(projet.id, true).map((p) => [p.id, p.texte]));
     await Promise.all(MOTEURS.map(async (m) => {
       let arret = false;
+      let pannes = 0;
       await Promise.all(Array.from({ length: PARALLELE }, async () => {
         while (!arret && !controle.signal.aborted) {
           const t = prendre(id, m);
           if (!t) return;
           const e = await traiter(t, projet, textes.get(t.prompt_id)!, controle.signal);
-          if (e?.fatale) {
-            // Clé refusée ou crédit épuisé : on n'insiste pas sur ce moteur.
+          pannes = e instanceof PanneMoteur ? pannes + 1 : 0;
+          if (e?.fatale || (e && pannes >= PANNES_MAX)) {
+            // Clé refusée, crédit épuisé ou moteur muet : on n'insiste pas. Les échecs se relancent ensuite.
             arret = true;
-            executer("UPDATE reponses SET statut='erreur', erreur=?, recu_le=? WHERE lancement_id=? AND moteur=? AND statut='attente'", e.message, new Date().toISOString(), id, m);
+            executer("UPDATE reponses SET statut='erreur', erreur=?, recu_le=? WHERE lancement_id=? AND moteur=? AND statut='attente'", e.fatale ? e.message : 'Appel non envoyé : le moteur ne répondait plus.', new Date().toISOString(), id, m);
           }
         }
       }));
     }));
-    const statut = controle.signal.aborted ? 'annule' : 'termine';
-    if (statut === 'annule') executer("UPDATE reponses SET statut='annule' WHERE lancement_id=? AND statut IN ('attente','en_cours')", id);
-    executer('UPDATE lancements SET statut=?, termine_le=? WHERE id=?', statut, new Date().toISOString(), id);
+    const arrete = controle.signal.aborted;
+    if (arrete) executer("UPDATE reponses SET statut='annule' WHERE lancement_id=? AND statut IN ('attente','en_cours')", id);
+    const statut = un("SELECT 1 FROM reponses WHERE lancement_id=? AND statut='annule' LIMIT 1", id) ? 'annule' : 'termine';
+    // Une mesure arrêtée à la main n'a pas besoin d'être annoncée.
+    executer('UPDATE lancements SET statut=?, termine_le=?, vue=? WHERE id=?', statut, new Date().toISOString(), arrete ? 1 : 0, id);
   } catch (err) {
     console.error('Lancement interrompu', id, err instanceof Error ? err.message : '');
     marquerInterrompu(id);
@@ -160,7 +165,7 @@ export function annuler(id: number) {
   // Personne ne l'exécute ici : on le clôt directement, sinon il bloquerait le projet.
   transaction(() => {
     executer("UPDATE reponses SET statut='annule' WHERE lancement_id=? AND statut IN ('attente','en_cours')", id);
-    executer("UPDATE lancements SET statut='annule', termine_le=? WHERE id=? AND statut IN ('en_cours','interrompu')", new Date().toISOString(), id);
+    executer("UPDATE lancements SET statut='annule', termine_le=?, vue=1 WHERE id=? AND statut IN ('en_cours','interrompu')", new Date().toISOString(), id);
   });
 }
 
@@ -186,6 +191,30 @@ export function reprendre(id: number) {
     return true;
   });
   if (pris) void executerLancement(id);
+}
+
+// Redemande seulement les appels en échec de la dernière mesure, avec le modèle choisi aujourd'hui.
+export function relancerEchecs(id: number) {
+  nettoyerOrphelins();
+  transaction(() => {
+    const l = lireLancement(id);
+    const projet = l && lireProjet(l.projet_id);
+    if (!l || !projet) throw new Error('Mesure introuvable.');
+    if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", l.projet_id)) throw new Error('Un lancement est déjà en cours sur ce projet.');
+    if (l.statut === 'interrompu') throw new Error("Reprenez d'abord cette mesure.");
+    if (un('SELECT 1 FROM lancements WHERE projet_id=? AND id>?', l.projet_id, id)) throw new Error('Une mesure plus récente existe : relancez depuis celle-ci.');
+    const moteurs = tous<{ moteur: Moteur }>("SELECT DISTINCT moteur FROM reponses WHERE lancement_id=? AND statut='erreur'", id).map((x) => x.moteur);
+    if (!moteurs.length) throw new Error('Aucun appel en échec.');
+    const sansCle = projet.demo ? [] : moteurs.filter((m) => !lireCle(m));
+    if (sansCle.length) throw new Error(`Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.`);
+    // Un échec peut avoir été facturé : son coût reste dans celui de la mesure.
+    executer("UPDATE lancements SET cout_echecs = cout_echecs + (SELECT coalesce(sum(cout), 0) FROM reponses WHERE lancement_id=? AND statut='erreur') WHERE id=?", id, id);
+    for (const m of moteurs) {
+      executer("UPDATE reponses SET statut='attente', modele=?, texte=NULL, brut=NULL, erreur=NULL, cout=NULL, duree_ms=NULL, recu_le=NULL WHERE lancement_id=? AND moteur=? AND statut='erreur'", modeleChoisi(m), id, m);
+    }
+    executer("UPDATE lancements SET statut='en_cours', battement=?, termine_le=NULL WHERE id=?", new Date().toISOString(), id);
+  });
+  void executerLancement(id);
 }
 
 export function nettoyerOrphelins(maintenant = Date.now()) {

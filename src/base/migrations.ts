@@ -104,4 +104,9 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX sources_reponse ON sources(reponse_id);
   CREATE TABLE reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
   `,
+  `
+  -- vue : la fin de la mesure a été vue. cout_echecs : ce qu'ont coûté les appels en échec relancés depuis.
+  ALTER TABLE lancements ADD COLUMN vue INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE lancements ADD COLUMN cout_echecs REAL NOT NULL DEFAULT 0;
+  `,
 ];

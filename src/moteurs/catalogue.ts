@@ -1,7 +1,7 @@
 // Moteurs, modèles et prix. Source et date de vérification : docs/connaissances/api-moteurs.md
 import type { Moteur } from '@/base/types';
 
-export type Modele = { id: string; nom: string; entree: number; sortie: number };
+export type Modele = { id: string; nom: string; entree: number; sortie: number; cache?: number };
 export type InfoMoteur = {
   id: Moteur; nom: string; rechercheWeb: boolean; modeles: Modele[]; modeleUtilitaire: string;
   prixRecherche: number; urlCle: string; note: string;
@@ -16,9 +16,9 @@ export const CATALOGUE: Record<Moteur, InfoMoteur> = {
     urlCle: 'https://platform.openai.com/api-keys',
     note: 'API Responses avec recherche web. Proche de ChatGPT, sans en être la copie exacte.',
     modeles: [
-      { id: 'gpt-6.2-sol', nom: 'GPT-6.2 Sol', entree: 2, sortie: 10 },
-      { id: 'gpt-6.1-terra', nom: 'GPT-6.1 Terra', entree: 1, sortie: 5 },
-      { id: 'gpt-6-luna', nom: 'GPT-6 Luna', entree: 0.1, sortie: 0.5 },
+      { id: 'gpt-6.2-sol', nom: 'GPT-6.2 Sol', entree: 2, sortie: 10, cache: 0.1 },
+      { id: 'gpt-6.1-terra', nom: 'GPT-6.1 Terra', entree: 1, sortie: 5, cache: 0.05 },
+      { id: 'gpt-6-luna', nom: 'GPT-6 Luna', entree: 0.1, sortie: 0.5, cache: 0.01 },
     ],
   },
   perplexity: {
@@ -43,12 +43,14 @@ export function trouverModele(m: Moteur, id: string): Modele {
   return info.modeles.find((x) => x.id === id) ?? info.modeles[0]!;
 }
 
-export function coutTokens(modele: Modele, entree: number, sortie: number): number {
-  return (entree * modele.entree + sortie * modele.sortie) / 1_000_000;
+// relus : part de l'entrée déjà en cache, moins chère. gardes : part écrite en cache, 25 % plus chère chez OpenAI.
+export function coutTokens(modele: Modele, entree: number, sortie: number, relus = 0, gardes = 0): number {
+  return (entree * modele.entree + sortie * modele.sortie - relus * (modele.entree - (modele.cache ?? modele.entree)) + gardes * modele.entree * 0.25) / 1_000_000;
 }
 
-// Ordre de grandeur avant tout historique : une recherche, 8 000 tokens lus, 1 000 écrits.
+// Ordre de grandeur avant tout historique, d'après la première mesure réelle du 2026-12-30 :
+// 2 recherches, 18 000 tokens lus et 600 écrits avec recherche web, 1 800 écrits sans (raisonnement compris).
 export function estimationParDefaut(m: Moteur, modele: Modele): number {
   const info = CATALOGUE[m];
-  return coutTokens(modele, info.rechercheWeb ? 8000 : 50, info.rechercheWeb ? 1000 : 1500) + info.prixRecherche;
+  return coutTokens(modele, info.rechercheWeb ? 18_000 : 50, info.rechercheWeb ? 600 : 1800) + 2 * info.prixRecherche;
 }

@@ -34,15 +34,17 @@ const FicheIA = z.object({
   persona: z.object({ nom: z.string(), age: z.string(), profil: z.string(), objectifs: z.string() }),
 });
 
+// Un site écrit ce qu'il veut dans ses titres : longueur et nombre de morceaux sont bornés.
 const colle = (t: string) => plier(t).plie.toLowerCase().replace(/[^a-z0-9]/g, '');
-const morceaux = (p: PageLue) => [p.nomSite, ...[p.titre, ...p.titres].flatMap((t) => t.split(/\s+[|\-\u2013\u2014:]\s+/))].map((x) => x.trim()).filter(Boolean);
+const morceaux = (p: PageLue) => [p.nomSite, ...[p.titre, ...p.titres].flatMap((t) => t.slice(0, 500).split(/\s+[|\-\u2013\u2014:]\s+/))].map((x) => x.trim()).filter((x) => x && x.length <= 100).slice(0, 100);
 
 // Écritures du nom lues sur la page, que la détection prendrait pour un autre nom : « AB Marque » et « abmarque ».
 export function autresEcritures(p: PageLue, nom: string): string[] {
   const vues = new Set([plier(nom).plie.toLowerCase()]);
+  const reference = colle(nom);
   return [...morceaux(p), p.domaine.split('.')[0] ?? ''].filter((x) => {
     const forme = plier(x).plie.toLowerCase();
-    if (!x || colle(x) !== colle(nom) || vues.has(forme)) return false;
+    if (!x || colle(x) !== reference || vues.has(forme)) return false;
     vues.add(forme);
     return true;
   });
@@ -50,7 +52,8 @@ export function autresEcritures(p: PageLue, nom: string): string[] {
 
 export function ficheSansIA(p: PageLue): Fiche {
   const base = p.domaine.split('.')[0] ?? '';
-  const nom = p.nomSite || morceaux(p).find((x) => colle(x) === colle(base)) || base;
+  const cle = colle(base);
+  const nom = p.nomSite.slice(0, 100) || morceaux(p).find((x) => colle(x) === cle) || base;
   return { nom, alias: autresEcritures(p, nom), offre: '', description_courte: p.description || p.titre, description_longue: '', points_forts: [], concurrents: [], persona: null };
 }
 

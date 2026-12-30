@@ -24,6 +24,12 @@ describe('lecture d un site', () => {
     for (const x of ['<!--', '<script>', '<h1>', '<', '<title', '<meta name=']) extraire(x.repeat(300_000), 'https://a.example');
     expect(performance.now() - debut).toBeLessThan(3000);
   });
+  it('borne la recherche du nom sur une page piégée', () => {
+    const debut = performance.now();
+    const f = ficheSansIA({ ...p, nomSite: 'n'.repeat(300_000), titre: 'a - '.repeat(300_000), titres: Array(15).fill('b | '.repeat(100_000)) });
+    expect(f.nom.length).toBeLessThanOrEqual(100);
+    expect(performance.now() - debut).toBeLessThan(500);
+  });
   it('ne se connecte pas à la machine locale', async () => {
     await expect(lireSite('http://localhost:1')).rejects.toThrow(/réseau privé/);
     await expect(lireSite('http://127.0.0.1:1')).rejects.toThrow(/réseau privé/);

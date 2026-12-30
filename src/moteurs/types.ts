@@ -22,3 +22,5 @@ export class ErreurMoteur extends Error {
     this.name = 'ErreurMoteur';
   }
 }
+// Le moteur ne répond pas : délai dépassé, surcharge, réseau. Plusieurs de suite et on cesse d'insister.
+export class PanneMoteur extends ErreurMoteur {}
