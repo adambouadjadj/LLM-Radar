@@ -7,6 +7,7 @@ import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import { domaineDe } from '@/analyse/domaines';
 
 const MAX_OCTETS = 2_000_000;
+const DELAI_MS = 12_000; // par adresse essayée
 
 export type PageLue = { url: string; domaine: string; titre: string; description: string; nomSite: string; titres: string[]; texte: string };
 
@@ -20,11 +21,27 @@ export function adressePrivee(ip: string): boolean {
   return !/^[23]/.test(v4); // en IPv6, seules les adresses 2000::/3 sont publiques
 }
 
+// Aucune page reçue : une autre écriture de l'adresse peut encore marcher. Un refus du site n'en est pas un.
+export class SansReponse extends Error {}
+
+// Dit la vraie cause d'un échec réseau, au lieu d'un « pas de réponse » qui n'aide personne.
+export function expliquer(err: NodeJS.ErrnoException, hote: string): string {
+  const code = err.code ?? '';
+  if (code === 'ENOTFOUND') return `Site introuvable : ${hote}. Vérifiez l'adresse.`;
+  if (code === 'EAI_AGAIN') return `Impossible de chercher ${hote}. Vérifiez votre connexion internet.`;
+  if (code === 'ERR_TLS_CERT_ALTNAME_INVALID') return `Le certificat de sécurité présenté par ${hote} est prévu pour un autre site.`;
+  if (/CERT|SIGNATURE|ISSUER|SSL|TLS/.test(code)) return `Le certificat de sécurité présenté par ${hote} n'est pas valable.`;
+  if (code === 'ECONNREFUSED') return `${hote} refuse la connexion.`;
+  if (code === 'ECONNRESET') return `${hote} a coupé la connexion.`;
+  if (code === 'ABORT_ERR' || code === 'ETIMEDOUT' || err.name === 'TimeoutError') return `${hote} n'a pas répondu à temps.`;
+  return `La connexion à ${hote} a échoué${code ? ` (${code})` : ''}.`;
+}
+
 // L'adresse contrôlée est celle qui sert vraiment à la connexion : un DNS qui change de réponse
 // entre le contrôle et l'appel ne passe pas.
 const resoudre: LookupFunction = (hote, options, rappel) => {
   lookup(hote, { ...options, all: true }, (err, ips) => {
-    if (err) return rappel(new Error(`Site introuvable : ${hote}.`), '');
+    if (err) return rappel(err, '');
     if (ips.some((i) => adressePrivee(i.address))) return rappel(new Error('Cette adresse pointe vers un réseau privé.'), '');
     if (options.all) return (rappel as unknown as (e: null, l: typeof ips) => void)(null, ips);
     rappel(null, ips[0]!.address, ips[0]!.family);
@@ -40,7 +57,7 @@ function ouvrirPage(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
     (url.protocol === 'https:' ? https : http)(url, {
       signal, lookup: resoudre,
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LLMRadar/2.0)', Accept: 'text/html', 'Accept-Language': 'fr,en;q=0.7', 'Accept-Encoding': 'gzip, br, identity' },
-    }, ok).on('error', (err) => ko(/introuvable|réseau privé/.test(err.message) ? err : new Error("Le site n'a pas répondu."))).end();
+    }, ok).on('error', (err) => ko(/réseau privé/.test(err.message) ? err : new SansReponse(expliquer(err, hote)))).end();
   });
 }
 
@@ -61,7 +78,8 @@ async function lireCorps(r: IncomingMessage): Promise<string> {
     else if (codage === 'deflate') b = inflateSync(b, options);
     const jeu = r.headers['content-type']?.match(/charset=["']?([\w-]+)/i)?.[1] ?? 'utf-8';
     return new TextDecoder(jeu).decode(b);
-  } catch {
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ABORT_ERR') throw new Error("Le site n'a pas envoyé sa page à temps.");
     throw new Error('Page illisible ou trop lourde.');
   }
 }
@@ -142,14 +160,47 @@ export function extraire(html: string, url: string): PageLue {
   };
 }
 
-export async function lireSite(saisie: string): Promise<PageLue> {
+// Beaucoup de sites ne répondent correctement qu'avec www. Comme un navigateur, on essaie aussi http
+// quand la personne n'a rien précisé : le site renvoie en général vers sa bonne adresse.
+export function adressesPossibles(saisie: string): URL[] {
+  const t = saisie.trim();
+  const precise = /^https?:\/\//i.test(t);
   let url: URL;
   try {
-    url = new URL(/^https?:\/\//i.test(saisie.trim()) ? saisie.trim() : `https://${saisie.trim()}`);
+    url = new URL(precise ? t : `https://${t}`);
   } catch {
-    throw new Error('Adresse invalide.');
+    throw new Error('Adresse invalide. Exemple : exemple.fr');
   }
-  const signal = AbortSignal.timeout(20_000);
+  const liste = [url];
+  const nom = !url.port && !isIP(url.hostname.replace(/^\[|\]$/g, '')) && url.hostname.includes('.');
+  if (nom && !url.hostname.startsWith('www.')) {
+    const www = new URL(url);
+    www.hostname = `www.${url.hostname}`;
+    liste.push(www);
+  }
+  if (nom && !precise) {
+    const clair = new URL(url);
+    clair.protocol = 'http:';
+    liste.push(clair);
+  }
+  return liste;
+}
+
+export async function lireSite(saisie: string, lire: (url: URL) => Promise<PageLue> = lirePage): Promise<PageLue> {
+  let premiere: SansReponse | undefined;
+  for (const url of adressesPossibles(saisie)) {
+    try {
+      return await lire(url);
+    } catch (err) {
+      if (!(err instanceof SansReponse)) throw err;
+      premiere ??= err; // la cause utile est celle de l'adresse saisie
+    }
+  }
+  throw premiere;
+}
+
+async function lirePage(url: URL): Promise<PageLue> {
+  const signal = AbortSignal.timeout(DELAI_MS);
   for (let saut = 0; saut < 6; saut++) {
     const r = await ouvrirPage(url, signal);
     const statut = r.statusCode ?? 0;
@@ -160,7 +211,9 @@ export async function lireSite(saisie: string): Promise<PageLue> {
     }
     if (statut !== 200) {
       r.destroy();
-      throw new Error(`Le site a répondu ${statut}, il bloque peut-être les robots.`);
+      if ([401, 403, 429].includes(statut)) throw new Error(`Le site refuse la lecture automatique (code ${statut}).`);
+      if (statut === 404 || statut === 410) throw new Error(`Cette page n'existe pas (code ${statut}). Vérifiez l'adresse.`);
+      throw new Error(`Le site a répondu par une erreur (code ${statut}).`);
     }
     if (!/html/i.test(r.headers['content-type'] ?? '')) {
       r.destroy();

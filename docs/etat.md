@@ -8,7 +8,7 @@ Mis à jour le 2026-12-30.
 
 Étape 5 préparée : licence MIT et contrôle automatique GitHub Actions. Trois relectures prises en compte, avec ajout du rang sur le dashboard et de l'évolution face aux concurrents. Étape 6 commencée : 3 appels réels chez Perplexity, réponses complètes, voir [les constats](connaissances/api-moteurs.md).
 
-Publié : `master` est à `d0293ff`, écran Sources compris. « Ce qui a bougé » et « Qui est cité, prompt par prompt » sont sur `travail/ecarts-et-matrice`, pas encore dans `master`.
+Publié : `master` est à `3e54bb0`, avec l'écran Sources, « Ce qui a bougé » et « Qui est cité, prompt par prompt ». La correction de « Lire le site » est sur `travail/lecture-site`, pas encore dans `master`.
 
 ## En attente
 

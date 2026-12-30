@@ -30,10 +30,11 @@ export function Creation({ assistant }: { assistant: string | null }) {
           {assistant ? <label className="choix"><input type="checkbox" checked={avecIA} onChange={(e) => setAvecIA(e.target.checked)} />Compléter avec {assistant} : offre, points forts, concurrents, persona. Un appel facturé sur votre clé.</label>
             : <p className="aide">Avec une clé API, un assistant remplit aussi l&apos;offre, les concurrents et un persona. <a href="/reglages">Ajouter une clé</a></p>}
           <div className="outils">
-            <button className="btn fort" disabled={occupe}>{occupe ? 'Lecture...' : 'Lire le site'}</button>
-            <button type="button" className="btn nu" disabled={occupe} onClick={() => { setMessage(null); setFiche({ url: adresse }); }}>Remplir à la main</button>
+            <button className={message?.erreur ? 'btn' : 'btn fort'} disabled={occupe}>{occupe ? 'Lecture...' : 'Lire le site'}</button>
+            <button type="button" className={message?.erreur ? 'btn fort' : 'btn nu'} disabled={occupe} onClick={() => { setMessage(null); setFiche({ url: adresse }); }}>{message?.erreur ? 'Continuer à la main' : 'Remplir à la main'}</button>
           </div>
           <p role="status" className={`message ${message?.erreur ? 'err' : ''}`}>{message?.texte}</p>
+          {message?.erreur && <p>Vous pouvez continuer sans cette lecture : l&apos;adresse est gardée, il reste la fiche à remplir. Le suivi marchera pareil.</p>}
         </form>
       </Zone>
     </>

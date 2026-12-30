@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ficheSansIA, trier } from '@/generation/assistant';
-import { adressePrivee, extraire, lireSite } from '@/generation/site';
+import { adressePrivee, adressesPossibles, expliquer, extraire, lireSite, SansReponse } from '@/generation/site';
 import type { Marque } from '@/base/types';
 
 describe('lecture d un site', () => {
@@ -20,6 +20,29 @@ describe('lecture d un site', () => {
     await expect(lireSite('http://localhost:1')).rejects.toThrow(/réseau privé/);
     await expect(lireSite('http://127.0.0.1:1')).rejects.toThrow(/réseau privé/);
     await expect(lireSite('http://[::1]:1')).rejects.toThrow(/réseau privé/);
+  });
+  it('essaie www puis http quand l adresse saisie ne répond pas', async () => {
+    const liste = (x: string) => adressesPossibles(x).map((u) => u.href);
+    expect(liste('exemple.fr')).toEqual(['https://exemple.fr/', 'https://www.exemple.fr/', 'http://exemple.fr/']);
+    expect(liste('https://exemple.fr/a')).toEqual(['https://exemple.fr/a', 'https://www.exemple.fr/a']);
+    expect(liste('www.exemple.fr')).toEqual(['https://www.exemple.fr/', 'http://www.exemple.fr/']);
+    expect(liste('http://127.0.0.1')).toHaveLength(1);
+    const lire = async (u: URL) => { if (u.hostname === 'exemple.fr') throw new SansReponse('certificat'); return { ...p, url: u.href }; };
+    expect((await lireSite('exemple.fr', lire)).url).toBe('https://www.exemple.fr/');
+  });
+  it('s arrête à un refus du site, et garde la cause de l adresse saisie', async () => {
+    const vues: string[] = [];
+    await expect(lireSite('exemple.fr', async (u) => { vues.push(u.href); throw new Error('refus'); })).rejects.toThrow('refus');
+    expect(vues).toHaveLength(1);
+    await expect(lireSite('exemple.fr', async (u) => { throw new SansReponse(u.href); })).rejects.toThrow(/^https:\/\/exemple\.fr\/$/);
+  });
+  it('dit la vraie cause d un échec réseau', () => {
+    const e = (code: string) => expliquer(Object.assign(new Error('x'), { code }), 'exemple.fr');
+    expect(e('ERR_TLS_CERT_ALTNAME_INVALID')).toContain('prévu pour un autre site');
+    expect(e('CERT_HAS_EXPIRED')).toContain('certificat');
+    expect(e('ENOTFOUND')).toContain('introuvable');
+    expect(e('ABORT_ERR')).toContain('à temps');
+    expect(e('EPIPE')).toContain('EPIPE');
   });
   it('refuse les adresses privées', () => {
     for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '::1', '::ffff:127.0.0.1', 'fe80::1', 'fd00::1']) expect(adressePrivee(ip)).toBe(true);
