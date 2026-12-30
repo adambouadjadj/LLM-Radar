@@ -11,6 +11,8 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 | `maquette/donnees.js` | données fictives. Ne pas reprendre |
 | `maquette/polices/` | Martian Grotesk et Martian Mono, licence OFL jointe, servies en local |
 
+Le bandeau de la maquette permet de comparer deux versions : **Actuelle**, celle déjà transmise au code, et **Proposition**, décrite plus bas et pas encore validée.
+
 ## L'idée
 
 **Un trait = une réponse.** Le dashboard montre les réponses elles-mêmes, pas seulement leur moyenne. Hauteur du trait : rang d'apparition de la marque. Tiret : absente. Croix ambre : erreur, non comptée. Le logo reprend ces quatre états. C'est ce qui rend l'outil reconnaissable, donc pas de radar vert, de halo ni d'icône décorative en plus.
@@ -38,8 +40,25 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 ## Écrans ajoutés le 2026-12-30
 
 - **Sources** : premier ajout choisi. Trois vues, un moteur à la fois. La barre montre qui est nommé quand la source est là, le repère vertical reporte le taux moyen de la marque. Moins de 10 réponses : pas de barre, seulement « x sur n ».
-- **Ce qui a bougé** (Analytics) : proposé. Seuls les écarts nets sont listés, avec le nombre de faux écarts attendus par hasard.
-- **Qui est cité, prompt par prompt** (Concurrents) : proposé, à la place du tableau « Là où un concurrent vous devance ». À ne pas coder avant validation, comme le précédent.
+- **Ce qui a bougé** (Analytics) : validé le 2026-12-30. Seuls les écarts nets sont listés, avec le nombre de faux écarts attendus par hasard.
+- **Qui est cité, prompt par prompt** (Concurrents) : validé le 2026-12-30, à la place du tableau « Là où un concurrent vous devance ».
+
+## Proposition : le dashboard en trois temps
+
+À ne pas coder avant validation. Mêmes données et même densité, mais un ordre de lecture.
+
+1. **Une phrase.** Calculée depuis la base : la fraction la plus proche du taux de chaque moteur, puis les seuls écarts nets. Jamais de texte écrit à la main ni généré par une IA.
+2. **Un moteur à la fois.** Les trois taux restent visibles en onglets. Le moteur choisi est de plain-pied avec la courbe, les autres sont en creux. Une grande courbe, un seul concurrent dessus, choisi dans le classement.
+3. **Ce qu'il faut regarder.** Trois pistes au plus : le plus grand changement net, le plus grand retard net, la source où la marque manque le plus. Rien à dire : rien n'est affiché.
+
+Valable pour tous les écrans de la proposition :
+
+- **Lire sans partir.** Un chiffre, une case ou un point ouvre ses réponses dans un volet à droite. Flèches gauche et droite pour les parcourir, Échap pour fermer, le focus revient d'où il vient.
+- **Les commandes s'effacent.** Le choix actif est un contour, plus un aplat blanc : sur l'écran, seules les données sont vives.
+- **Une seule verticale.** Classement, pistes et sources partagent la même colonne de droite.
+- **Un taux se lit sur un repère vertical**, la bande autour donne l'intervalle. Même forme que les traits de l'échogramme.
+- **Deux mouvements de plus**, coupés avec `prefers-reduced-motion` : la courbe se déforme quand on change de moteur, le volet glisse. Survoler un lancement l'allume à la fois sur la courbe et dans l'échogramme.
+- **Texte à 94 % de largeur**, titres à 100 % : la police garde son dessin sans élargir chaque ligne.
 
 ## Interdits
 
@@ -52,9 +71,9 @@ Dégradés, halos, verre dépoli, pastilles décoratives, majuscules espacées, 
 
 ## Inspirations
 
-- [Peec AI](https://docs.peec.ai/understanding-your-dashboard) : évolution, puis marques, puis sources, puis réponses. L'ordre est bon, on garde. Vu sur [leurs captures publiques](https://peec.ai/product/ai-visibility) : le rang dit en une phrase et la courbe où l'on change de mesure, repris ici. Sept courbes de couleurs vives à la fois et un axe coupé (48 à 52 %), non.
-- [Profound](https://docs.tryprofound.com/answer-engine-insights/interpret) : un clic sur un point ouvre les réponses derrière, repris partout. Hausses et baisses listées, repris en ne gardant que les écarts nets. Matrice colorée, reprise en une seule teinte. Axe coupé où une baisse de 4 points ressemble à une chute, non.
-- [Ahrefs Brand Radar](https://help.ahrefs.com/en/articles/11064852-what-is-brand-radar-and-how-to-use-it) : barre partagée entre « la marque » et « les autres seulement », repris dans Sources. Douze marques sur une courbe, non.
+- [Peec AI](https://docs.peec.ai/understanding-your-dashboard) : évolution, puis marques, puis sources, puis réponses. L'ordre se lit bien. D'après leurs [captures publiques](https://peec.ai/product/ai-visibility), un rang dit en une phrase se comprend plus vite qu'un chiffre seul. Sept courbes de couleurs vives à la fois et un axe coupé (48 à 52 %), non.
+- [Profound](https://docs.tryprofound.com/answer-engine-insights/interpret) : un clic sur un point ouvre les réponses derrière, un principe qu'on suit aussi. Hausses et baisses listées, utile à condition de ne garder que les écarts nets. Matrice colorée, lisible si elle tient en une seule teinte. Axe coupé où une baisse de 4 points ressemble à une chute, non.
+- [Ahrefs Brand Radar](https://help.ahrefs.com/en/articles/11064852-what-is-brand-radar-and-how-to-use-it) : barre partagée entre « la marque » et « les autres seulement », claire du premier coup d'œil. Douze marques sur une courbe, non.
 - [Semrush](https://www.semrush.com/blog/ai-search-with-semrush-one/) : score sur 100 dans une jauge, sans calcul visible à l'écran, non.
 - [Qwairy](https://digitiz.fr/qwairy-outil-geo/), d'après un test publié et leurs [captures publiques](https://www.qwairy.co) : coût affiché avant de lancer, à garder. À éviter : cinq jauges de couleurs différentes, cinq mesures sur la même courbe, et jusqu'à dix signaux par ligne de prompt (pastilles, logos, barres, badges).
 - [Linear](https://linear.app/now/behind-the-latest-design-refresh) : navigation en retrait, moins de filets et d'icônes.

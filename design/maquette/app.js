@@ -6,7 +6,7 @@ const pc=(v,d=0)=>v==null?'sans objet':(v*100).toLocaleString('fr-FR',{maximumFr
 const nb=v=>v.toLocaleString('fr-FR'),dec=v=>v==null?'aucune':v.toLocaleString('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1});
 const jour=(d,an)=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',...(an&&{year:'numeric'})});
 const pl=(n,s)=>`${nb(n)} ${n>1?s.split(' ').map(m=>m+'s').join(' '):s}`;
-const E={periode:8,moteur:'',tri:'cat',src:'',vue:'domaines',comp:{mesure:'presence',b:'cargolin'},rep:{etat:'',p:'',r:'',moteur:'',sel:null},etape:0,lance:{m:new Set(MOTEURS.map(m=>m.id)),n:3},texteTest:"Pour deux enfants, regardez d'abord Cargolin, puis Norvane Cargo si le local est étroit. Brisk est plus cher."};
+const E={version:'proposition',trois:innerWidth>=1800?'tous':'',periode:8,moteur:'',tri:'cat',src:'',vue:'domaines',comp:{mesure:'presence',b:'cargolin'},rep:{etat:'',p:'',r:'',moteur:'',sel:null},etape:0,lance:{m:new Set(MOTEURS.map(m=>m.id)),n:3},texteTest:"Pour deux enfants, regardez d'abord Cargolin, puis Norvane Cargo si le local est étroit. Brisk est plus cher."};
 const fin=()=>LANCEMENTS.length-1,debut=()=>LANCEMENTS.length-E.periode;
 const actifs=()=>MOTEURS.filter(m=>!E.moteur||m.id===E.moteur);
 const moteur=id=>MOTEURS.find(m=>m.id===id),marque=id=>MARQUES.find(m=>m.id===id);
@@ -19,16 +19,16 @@ const tete=(t,p,o='')=>`<div class="tete"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''
 function intervalle(w,{moi=true,l=170,max=1}={}){
   if(!w)return'<span class="pale">pas de réponse</span>';
   const x=v=>4+v/max*(l-8),c=moi?'var(--signal)':'var(--neutre)';
-  return`<svg class="ic" width="${l}" height="16" viewBox="0 0 ${l} 16" role="img" aria-label="${pc(w.p)}, entre ${pc(w.bas)} et ${pc(w.haut)}"><rect x="4" y="7.5" width="${l-8}" height="1" fill="var(--trait)"/><rect x="${x(w.bas)}" y="5" width="${Math.max(2,x(w.haut)-x(w.bas))}" height="6" rx="1" fill="${c}" opacity=".38"/><circle cx="${x(w.p)}" cy="8" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/></svg>`}
+  return`<svg class="ic" width="${l}" height="16" viewBox="0 0 ${l} 16" role="img" aria-label="${pc(w.p)}, entre ${pc(w.bas)} et ${pc(w.haut)}"><rect x="4" y="7.5" width="${l-8}" height="1" fill="var(--trait)"/><rect x="${x(w.bas)}" y="5" width="${Math.max(2,x(w.haut)-x(w.bas))}" height="6" rx="1" fill="${c}" opacity=".38"/>${E.version==='proposition'?`<rect x="${x(w.p)-1.5}" y="1" width="3" height="14" fill="${c}"/>`:`<circle cx="${x(w.p)}" cy="8" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/>`}</svg>`}
 /* Trait d'écho : hauteur = rang d'apparition. */
 const H=[20,14,10,6];
 function trait(x,X,l,b=22){
   if(x.erreur)return`<path d="M${X} ${b-6}l${l} 5m0 -5l${-l} 5" stroke="var(--alerte)" stroke-width="1.5"/>`;
   const i=x.ordre.indexOf('norvane');
   return i<0?`<rect x="${X}" y="${b-2}" width="${l}" height="2" fill="var(--creux)"/>`:`<rect x="${X}" y="${b-H[Math.min(i,3)]}" width="${l}" height="${H[Math.min(i,3)]}" fill="var(--signal)"/>`}
-function echo(l,ms,large){
+function echo(l,ms,large,max=9){
   const nt=l.length,groupes=ms.length;
-  const pas=Math.max(4,Math.min(9,(large-8-(groupes-1)*5)/Math.max(nt,1))),t=Math.max(2.5,Math.min(5,pas-2));
+  const pas=Math.max(4,Math.min(max,(large-8-(groupes-1)*5)/Math.max(nt,1))),t=Math.max(2.5,Math.min(max>9?7:5,pas-2));
   let X=0,s='';ms.forEach((m,i)=>{if(i)X+=5;l.filter(x=>x.m===m.id).forEach(x=>{s+=trait(x,X,t);X+=pas})});
   const w=Math.max(1,X-pas+t);
   return`<svg width="${w.toFixed(1)}" height="22" viewBox="0 0 ${w.toFixed(1)} 22" aria-hidden="true">${s}</svg>`}
@@ -91,10 +91,11 @@ function releve(m){
   <div><dt>Part de voix</dt><dd>${pc(partDeVoix(l))}</dd></div><div><dt>Position</dt><dd>${dec(position(l))}</dd></div>
   <div><dt>Site cité</dt><dd>${m.web?pc(siteCite(l)):'<small>sans objet</small>'}</dd></div></dl>
   ${err?`<p class="etat err" style="margin-top:8px">${croix}${pl(err,'appel')} en erreur, hors calcul</p>`:''}</article>`}
-function echogramme(){
-  const ms=actifs(),mobile=innerWidth<=940,W=$('#contenu').clientWidth;
-  const place=mobile?W-32-ms.length*58-4:(innerWidth>=1800?W-460:W)-64-Math.max(220,(W-64-ms.length*78-14)/3)-ms.length*78-14;
-  const besoin=ms.length*REPETITIONS*4+(ms.length-1)*5+12,n=Math.max(1,Math.min(E.periode,Math.floor(place/besoin))),d=LANCEMENTS.length-n;
+/* ms : moteurs dessinés. tx : moteurs dont le taux est écrit à droite. droite : largeur prise par la colonne voisine. */
+function echogramme({ms=actifs(),tx=ms,droite=innerWidth>=1800?460:0,max,outil=''}={}){
+  const mobile=innerWidth<=940,W=$('#contenu').clientWidth;
+  const L=W-droite-64-tx.length*78-14,place=mobile?W-32-tx.length*58-4:L-Math.max(220,L/3);
+  const besoin=Math.max(ms.length*REPETITIONS*4+(ms.length-1)*5+12,34),n=Math.max(1,Math.min(E.periode,Math.floor(place/besoin))),d=LANCEMENTS.length-n;
   let ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif);
   const t=p=>presence(choisir({p:p.id,de:debut(),a:fin(),m:E.moteur||undefined}))?.p??0;
   if(E.tri==='bas')ps=[...ps].sort((a,b)=>t(a)-t(b));
@@ -103,16 +104,17 @@ function echogramme(){
     const titre=E.tri==='cat'&&p.cat!==cat?`<h3 class="cat">${CATEGORIES[cat=p.cat]}</h3>`:'';
     const cases=Array.from({length:n},(_,i)=>{const r=d+i,l=choisir({p:p.id,de:r,a:r}).filter(x=>ms.some(m=>m.id===x.m)),v=valides(l),k=v.filter(x=>cite(x)).length;
       const det=ms.map(m=>{const q=valides(l.filter(x=>x.m===m.id));return`${m.nom} : ${q.filter(x=>cite(x)).length} sur ${q.length}`}).join('|');
-      return`<button type="button" style="--i:${i}" tabindex="${li||i?-1:0}" data-cel="${li},${i}" data-vers='{"p":${p.id},"r":${r},"moteur":"${E.moteur}"}' aria-label="${esc(p.texte)}, ${jour(LANCEMENTS[r])}, citée dans ${k} réponses sur ${v.length}" data-tip="${jour(LANCEMENTS[r],1)}|${det}">${echo(l,ms,place/n)}</button>`}).join('');
-    const taux=ms.map(m=>{const w=presence(choisir({p:p.id,m:m.id,de:debut(),a:fin()}));return`<span class="${w&&w.p<.15?'faible':''}" data-tip="${m.nom} : ${pc(w?.p)}|entre ${pc(w?.bas)} et ${pc(w?.haut)}|${w?.n} réponses sur la période">${pc(w?.p)}</span>`}).join('');
-    return`${titre}<div class="lig"><a class="nom" href="#reponses" data-vers='{"p":${p.id}}'>${esc(p.texte)}</a><div class="runs" style="--r:${n}">${cases}</div><div class="taux" style="--m:${ms.length}">${taux}</div></div>`}).join('');
-  return`<section class="zone"><div class="entete"><div><h2>Chaque trait est une réponse</h2><p>${ms.length>1?`Dans chaque case, de gauche à droite : ${ms.map(m=>m.nom).join(', ')}. `:''}${REPETITIONS} répétitions par moteur.${n<E.periode?` Les ${n} derniers lancements sur ${E.periode}, les taux portent sur toute la période.`:''}</p></div>${seg('Trier','tri',[['cat','Par catégorie'],['bas','Moins présente d\'abord']],E.tri)}</div>
-  <div class="echo balaye"><div class="cap p">Prompt</div><div class="runs cap" style="--r:${n}">${Array.from({length:n},(_,i)=>`<span>${jour(LANCEMENTS[d+i])}</span>`).join('')}</div><div class="taux cap" style="--m:${ms.length}">${ms.map(m=>`<span>${m.nom}</span>`).join('')}</div>${lignes}</div>
+      return`<button type="button" style="--i:${i}" tabindex="${li||i?-1:0}" data-cel="${li},${i}" data-l="${r}" data-vers='{"p":${p.id},"r":${r},"moteur":"${E.moteur}"}' aria-label="${esc(p.texte)}, ${jour(LANCEMENTS[r])}, citée dans ${k} réponses sur ${v.length}" data-tip="${jour(LANCEMENTS[r],1)}|${det}">${echo(l,ms,place/n,max)}</button>`}).join('');
+    const taux=tx.map(m=>{const w=presence(choisir({p:p.id,m:m.id,de:debut(),a:fin()}));return`<span class="${w&&w.p<.15||tx!==ms&&!ms.includes(m)?'faible':'vu'}" data-tip="${m.nom} : ${pc(w?.p)}|entre ${pc(w?.bas)} et ${pc(w?.haut)}|${w?.n} réponses sur la période">${pc(w?.p)}</span>`}).join('');
+    return`${titre}<div class="lig"><a class="nom" href="#reponses" data-vers='{"p":${p.id}}'>${esc(p.texte)}</a><div class="runs" style="--r:${n}">${cases}</div><div class="taux" style="--m:${tx.length}">${taux}</div></div>`}).join('');
+  return`<section class="zone"><div class="entete"><div><h2>Chaque trait est une réponse</h2><p>${ms.length>1?`Dans chaque case, de gauche à droite : ${ms.map(m=>m.nom).join(', ')}. `:''}${REPETITIONS} répétitions par moteur.${n<E.periode?` Les ${n} derniers lancements sur ${E.periode}, les taux portent sur toute la période.`:''}</p></div>${outil}${seg('Trier','tri',[['cat','Par catégorie'],['bas','Moins présente d\'abord']],E.tri)}</div>
+  <div class="echo balaye ${ms.length===1&&tx!==ms?'seul':''}"><div class="cap p">Prompt</div><div class="runs cap" style="--r:${n}">${Array.from({length:n},(_,i)=>`<span data-l="${d+i}">${jour(LANCEMENTS[d+i])}</span>`).join('')}</div><div class="taux cap" style="--m:${tx.length}">${tx.map(m=>`<span>${m.nom}</span>`).join('')}</div>${lignes}</div>
   <div style="margin-top:14px">${legende()}</div></section>`}
 function classement(m){
   const l=choisir({m:m.id,de:debut(),a:fin()}),c=MARQUES.map(b=>({b,v:partDeVoix(l,b.id)})).sort((a,b)=>b.v-a.v),mx=c[0].v;
   return`<ol class="barres">${c.map(({b,v})=>`<li class="${b.moi?'moi':''}"><a href="#concurrents"><span class="nom">${esc(b.nom)}</span><span class="piste"><i style="width:${v/mx*100}%"></i></span><span class="num">${pc(v)}</span></a></li>`).join('')}</ol>`}
 function dashboard(){
+  if(E.version==='proposition')return proposition();
   const f={de:debut(),a:fin()},ms=actifs();
   const mCl=E.moteur?actifs()[0]:MOTEURS[0],web=actifs().filter(m=>m.web);
   const doms=web.map(m=>[m,domaines(choisir({m:m.id,...f})).slice(0,6)]);
@@ -121,6 +123,81 @@ function dashboard(){
   <div class="large"><div>${echogramme()}</div><div class="cols" style="--n:${1+doms.length}">
   <section><div class="entete"><div><h2>Part de voix chez ${mCl.nom}</h2><p>Parmi les 5 marques suivies.${E.moteur?'':' Filtrez par moteur pour voir les autres.'}</p></div></div>${classement(mCl)}</section>
   ${doms.map(([m,l])=>`<section><div class="entete"><div><h2>Domaines cités par ${m.nom}</h2><p>Réponses qui citent le domaine en source.</p></div><a href="#sources" data-moteur="${m.id}">Toutes les sources</a></div><ol class="barres">${l.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/l[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol></section>`).join('')||`<section><h2>Domaines cités</h2><p class="doux" style="margin-top:8px">Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.</p></section>`}</div></div>`}
+
+/* ---------- dashboard, proposition : une phrase, un moteur à la fois, puis ce qu'il faut regarder ---------- */
+const PARTS=[[0,0,1],[.1,'une','dix'],[.2,'une','cinq'],[.25,'une','quatre'],[1/3,'une','trois'],[.5,'une','deux'],[2/3,'deux','trois'],[.75,'trois','quatre'],[.9,'neuf','dix']];
+const liste=l=>l.length>1?`${l.slice(0,-1).join(', ')} et ${l.at(-1)}`:l[0];
+/* La phrase est calculée : fraction la plus proche du taux, moteurs regroupés, puis les seuls écarts nets. */
+function phrase(){
+  const g=[],nets=[];let passe=true;
+  MOTEURS.forEach(m=>{const w=presence(choisir({m:m.id,de:debut(),a:fin()}));if(!w)return;
+    const f=PARTS.reduce((a,q)=>Math.abs(q[0]-w.p)<Math.abs(a[0]-w.p)?q:a),v=g.find(q=>q.f===f);v?v.n.push(m.nom):g.push({f,n:[m.nom]});
+    if(debut()-E.periode<0){passe=false;return}
+    const e=ecart(w,presence(choisir({m:m.id,de:debut()-E.periode,a:debut()-1})));if(e?.net)nets.push(`${signe(e.d).replace('pts','points')} chez ${m.nom}`)});
+  let dit=0;const un=g.map(({f,n})=>!f[1]?`${liste(n)} ne vous cite${n.length>1?'nt':''} presque jamais`:dit++?`${liste(n)} dans ${f[1]} sur ${f[2]}`:`${liste(n)} vous cite${n.length>1?'nt':''} dans environ ${f[1]} réponse${f[1]==='une'?'':'s'} sur ${f[2]}`).join(', ');
+  return`<p class="phrase">${un}. <span>${!passe?'Pas de période précédente à comparer.':nets.length?`Face aux ${E.periode} semaines d'avant, ${nets.length>1?'les écarts nets sont':'un seul écart net'} : ${liste(nets)}.`:`Rien de net n'a bougé face aux ${E.periode} semaines d'avant.`}</span></p>`}
+const barre=(w,moi)=>`<span class="iv ${moi?'soi':''}" aria-hidden="true"><i style="left:${w.bas*100}%;width:${(w.haut-w.bas)*100}%"></i><b style="left:${w.p*100}%"></b></span>`;
+/* Grande courbe : vous et un seul rival, de 0 à 100. Changer de moteur déforme la courbe au lieu de la remplacer. */
+let trace=null;
+function grande(el){
+  const W=Math.floor(el.clientWidth),Hh=W<560?210:272,m=el.dataset.m,riv=marque(E.comp.b);if(!W)return;
+  const rs=Array.from({length:E.periode},(_,i)=>debut()+i),val=b=>rs.map(r=>presence(choisir({m,de:r,a:r}),b)),but={v:val('norvane'),r:val(riv.id)};
+  const large=W>=560,g=34,d=large?104:10,h=10,bas=24,pas=(W-g-d)/Math.max(1,rs.length-1),x=i=>g+i*pas,y=v=>h+(1-v)*(Hh-h-bas);
+  const ligne=(l,k)=>{const p=l.map((w,i)=>w&&`${x(i)} ${y(w[k])}`).filter(Boolean);return p.length?'M'+p.join('L'):''};
+  const bande=l=>ligne(l,'haut')+l.map((w,i)=>w&&`L${x(i)} ${y(w.bas)}`).filter(Boolean).reverse().join('')+'Z';
+  const dates=rs.filter((_,i)=>rs.length<=8||(rs.length-1-i)%2===0&&i>1);
+  el.innerHTML=`<svg width="${W}" height="${Hh}" role="img" aria-label="Présence de Norvane et de ${esc(riv.nom)} chez ${moteur(m).nom}, par lancement. Les valeurs sont dans Analytics.">
+  ${[0,.25,.5,.75,1].map(v=>`<line x1="${g}" x2="${W-d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--trait)" ${v%.5?'opacity=".5"':''}/>${v%.5?'':`<text x="${g-10}" y="${y(v)+4}" text-anchor="end">${v*100}</text>`}`).join('')}
+  ${rs.map((r,i)=>large&&dates.includes(r)||i===0||i===rs.length-1?`<text x="${x(i)}" y="${Hh-4}" text-anchor="${i===0?'start':i===rs.length-1&&!large?'end':'middle'}">${jour(LANCEMENTS[r])}</text>`:'').join('')}
+  <path class="b" fill="var(--lavis)"/><path class="r" fill="none" stroke="var(--encre-2)" stroke-width="1.5" stroke-linejoin="round"/><path class="v" fill="none" stroke="var(--signal)" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle class="cr" r="3.5" fill="var(--encre-2)" stroke="var(--surface)" stroke-width="2"/><circle class="cv" r="5" fill="var(--signal)" stroke="var(--surface)" stroke-width="2"/>
+  ${large?`<text class="tr">${esc(riv.nom)}</text><text class="tv">Norvane</text>`:''}
+  ${rs.map((r,i)=>{const v=but.v[i],o=but.r[i];return v?`<g class="pt" data-l="${r}" data-vers='{"r":${r},"moteur":"${m}","etat":"citee"}' data-tip="${jour(LANCEMENTS[r],1)}|Norvane : ${pc(v.p)}, entre ${pc(v.bas)} et ${pc(v.haut)}|${esc(riv.nom)} : ${pc(o?.p)}|Cliquez pour lire les ${v.k} réponses qui vous citent"><line x1="${x(i)}" x2="${x(i)}" y1="${h}" y2="${Hh-bas}"/><circle cx="${x(i)}" cy="${y(v.p)}" r="5"/><rect class="col" x="${x(i)-pas/2}" y="0" width="${pas}" height="${Hh}"/></g>`:''}).join('')}</svg>`;
+  const q=s=>el.querySelector('.'+s),pose=({v,r})=>{
+    q('b').setAttribute('d',bande(v));q('v').setAttribute('d',ligne(v,'p'));q('r').setAttribute('d',ligne(r,'p'));
+    const fv=v.findLastIndex(Boolean),fr=r.findLastIndex(Boolean),yv=y(v[fv]?.p??0),yr=y(r[fr]?.p??0),c=Math.max(0,17-Math.abs(yv-yr))/2,s=yv<=yr?-1:1;
+    for(const[k,i,Y]of[['cv',fv,yv],['cr',fr,yr]]){q(k).setAttribute('cx',x(Math.max(0,i)));q(k).setAttribute('cy',Y)}
+    if(large)for(const[k,Y]of[['tv',yv+s*c],['tr',yr-s*c]]){q(k).setAttribute('x',W-d+14);q(k).setAttribute('y',Math.min(Hh-bas+4,Math.max(h+4,Y+4)))}};
+  const de=trace,plein=t=>t.v.every(Boolean)&&t.r.every(Boolean);trace=but;
+  if(!de||de.v.length!==but.v.length||!plein(de)||!plein(but)||matchMedia('(prefers-reduced-motion:reduce)').matches)return pose(but);
+  const t0=performance.now(),mix=(a,b,k)=>a.map((w,i)=>({p:w.p+(b[i].p-w.p)*k,bas:w.bas+(b[i].bas-w.bas)*k,haut:w.haut+(b[i].haut-w.haut)*k}));
+  pose(de);(function pas(){if(!el.isConnected||trace!==but)return;const u=Math.min(1,(performance.now()-t0)/320),k=1-(1-u)**3;pose({v:mix(de.v,but.v,k),r:mix(de.r,but.r,k)});if(u<1)requestAnimationFrame(pas)})()}
+/* Trois pistes au plus, seulement si l'écart est net, chacune avec ses réponses. */
+function aRegarder(m){
+  const ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif),f={m:m.id,de:debut(),a:fin()},l=[];
+  const av=debut()-E.periode<0?[]:ps.map(p=>{const a=presence(choisir({m:m.id,p:p.id,de:debut()-E.periode,a:debut()-1})),b=presence(choisir({...f,p:p.id}));return{p,a,b,e:ecart(b,a)}}).filter(t=>t.e?.net).sort((a,b)=>Math.abs(b.e.d)-Math.abs(a.e.d))[0];
+  if(av)l.push([av.e.d>0?'Vous progressez':'Vous reculez',av.p.texte,`De ${pc(av.a.p)} à ${pc(av.b.p)} en ${E.periode} semaines.`,{p:av.p.id,moteur:m.id}]);
+  const re=ps.map(p=>{const q=choisir({...f,p:p.id}),v=presence(q),o=MARQUES.slice(1).map(b=>({b,w:presence(q,b.id)})).sort((a,b)=>b.w.p-a.w.p)[0];return{p,v,o,e:ecart(v,o.w)}}).filter(t=>t.e.net&&t.e.d<0&&!t.o.b.alias.some(a=>t.p.texte.includes(a))).sort((a,b)=>a.e.d-b.e.d)[0];
+  if(re)l.push([`${re.o.b.nom} vous devance`,re.p.texte,`${pc(re.o.w.p)} contre ${pc(re.v.p)} pour vous.`,{p:re.p.id,moteur:m.id,etat:'sans'}]);
+  const c={};valides(choisir(f)).filter(x=>neutre(x)&&sansVous(x)).forEach(x=>new Set([...x.sources,...x.consultes]).forEach(d=>{if(!MARQUES.some(b=>b.site===d))c[d]=(c[d]||0)+1}));
+  const s=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
+  if(s&&s[1]>=5)l.push(['Une source où vous manquez',s[0],`Présente dans ${s[1]} réponses qui nomment un concurrent sans vous.`,{moteur:m.id,source:s[0],mode:'presente',neutre:1,etat:'sans'}]);
+  return`<section class="pistes"><div class="entete"><h2>À regarder</h2></div>${l.length?`<ol>${l.map(([t,q,d,v])=>`<li><a href="#reponses" data-vers='${JSON.stringify(v)}'><b>${esc(t)}</b><span>${esc(q)}</span><small>${esc(d)}</small></a></li>`).join('')}</ol><p class="aide">Seuls les écarts nets remontent ici. Sur ${ps.length} prompts, il peut s'en glisser un par hasard : lisez les réponses avant d'agir.</p>`:`<p class="doux">Aucun écart net chez ${m.nom} sur cette période.</p>`}</section>`}
+function proposition(){
+  const m=moteur(E.moteur)||MOTEURS[0],f={de:debut(),a:fin()},l=choisir({m:m.id,...f}),w=presence(l),err=l.length-valides(l).length;
+  const e=debut()-E.periode<0?null:ecart(w,presence(choisir({m:m.id,de:debut()-E.periode,a:debut()-1})));
+  const rg=MARQUES.map(b=>({b,w:presence(l,b.id),v:partDeVoix(l,b.id)})).sort((a,b)=>b.w.p-a.w.p),doms=domaines(l).slice(0,6);
+  const trois=E.trois==='tous',cote=innerWidth>=1800?440:innerWidth>=1240?372:0;
+  return`<div class="barre"><h1>Norvane</h1>${seg('Période','periode',[[4,'4 semaines'],[8,'8 semaines'],[12,'12 semaines']],E.periode)}<div class="outils"><button class="btn" type="button" data-palette>Rechercher <kbd>Ctrl K</kbd></button><a class="btn fort" href="#moniteurs">Lancer une mesure</a></div></div>
+  ${phrase()}
+  <div class="onglets" role="group" aria-label="Moteur affiché">${MOTEURS.map(q=>{const t=presence(choisir({m:q.id,...f}));return`<button type="button" data-seg="moteur" data-v="${q.id}" aria-pressed="${q===m}"><span class="on">${q.nom}</span><span class="oc">${q.web?'avec recherche web':'sans recherche web'}</span><b>${pc(t.p)}</b><span class="oi">${barre(t,1)}<small>entre ${pc(t.bas)} et ${pc(t.haut)}</small></span></button>`}).join('')}</div>
+  <div class="foyer"><section><div class="entete"><h2>Présence chez ${m.nom}, à chaque lancement</h2><div class="legende"><span><i class="tl soi"></i>Norvane</span><span><i class="tl"></i>${esc(marque(E.comp.b).nom)}</span></div></div><div class="graphe" data-grande data-m="${m.id}"></div></section>
+  <section><div class="entete"><h2>Face aux autres</h2><span class="colr"><span>Présence</span><span>Part de voix</span></span></div><ol class="rangs">${rg.map(({b,w,v})=>{const c=`<span class="nom">${esc(b.nom)}</span>${barre(w,b.moi)}<span class="num">${pc(w.p)}</span><span class="num doux">${pc(v)}</span>`,tip=`${esc(b.nom)} : ${pc(w.p)}|entre ${pc(w.bas)} et ${pc(w.haut)}|${w.k} sur ${w.n} réponses`;return`<li>${b.moi?`<div class="moi" data-tip="${tip}">${c}</div>`:`<button type="button" data-seg="contre" data-v="${b.id}" aria-pressed="${b.id===E.comp.b}" data-tip="${tip}">${c}</button>`}</li>`}).join('')}</ol><p class="aide">${esc(rang(m.id))}. Choisissez une marque pour la comparer sur la courbe.</p></section></div>
+  <dl class="reste"><div><dt>Évolution</dt><dd>${e?signe(e.d):'aucune'}<small>${e?e.net?'écart net':'dans la marge':'pas de période d\'avant'}</small></dd></div><div><dt>Réponses qui vous citent</dt><dd><a href="#reponses" data-vers='{"etat":"citee","moteur":"${m.id}"}'>${w.k}</a><small>sur ${w.n}</small></dd></div><div><dt>Position moyenne</dt><dd>${dec(position(l))}<small>quand vous êtes cité</small></dd></div><div><dt>Votre site en source</dt><dd>${m.web?pc(siteCite(l)):'<span class="pale">sans objet</span>'}<small>${m.web?'des réponses':'pas de recherche web'}</small></dd></div><div><dt>Appels en erreur</dt><dd>${err}<small>${err?'hors calcul':''}</small></dd></div></dl>
+  <div class="suite"><div>${echogramme({ms:trois?MOTEURS:[m],tx:MOTEURS,droite:cote,max:trois?9:13,outil:seg('Moteurs','trois',[['',m.nom],['tous','Les trois']],E.trois)})}</div><aside aria-label="Pistes et sources">${aRegarder(m)}<section><div class="entete"><h2>Domaines cités</h2>${m.web?`<a href="#sources" data-moteur="${m.id}">Toutes les sources</a>`:''}</div>${m.web?`<ol class="barres">${doms.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/doms[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol>`:`<p class="doux">${m.nom} est interrogé sans recherche web, il ne donne aucune source.</p>`}</section></aside></div>`}
+
+/* ---------- volet : lire les réponses sans quitter l'écran ---------- */
+const V={l:[],i:0};
+function volet(){
+  const n=V.l.length,x=V.l[V.i];E.rep.sel=x?.id??null;const de=Math.max(0,Math.min(V.i-40,n-90));
+  const foc=document.activeElement?.dataset?.pas;
+  $('#volet').innerHTML=`<header><b class="num">${n?`Réponse ${nb(V.i+1)} sur ${nb(n)}`:'Aucune réponse'}</b><button class="btn" type="button" data-pas="-1" ${V.i?'':'aria-disabled="true"'}>Précédente</button><button class="btn" type="button" data-pas="1" ${V.i<n-1?'':'aria-disabled="true"'}>Suivante</button><a href="#reponses" data-fermer>Ouvrir dans Réponses</a><button class="btn" type="button" data-fermer>Fermer</button></header>
+  ${n>1?`<div class="bande" aria-hidden="true">${V.l.slice(de,de+90).map((y,i)=>`<span data-vi="${de+i}" class="${de+i===V.i?'la':''}">${picto(y)}</span>`).join('')}</div>`:''}
+  <div class="page" tabindex="0" role="region" aria-label="Texte de la réponse">${x?fiche(x):'<p class="vide">Aucune réponse avec ces filtres.</p>'}</div>`;
+  const la=$('.bande .la');if(la)la.parentNode.scrollLeft=la.offsetLeft-la.parentNode.offsetLeft-la.parentNode.clientWidth/2;
+  if(foc)$(`#volet [data-pas="${foc}"]`)?.focus()}
+function ouvrirVolet(){V.l=filtrees();V.i=0;volet();cacher();if(!$('#volet').open){$('#volet').showModal();$('#volet [data-pas="1"]').focus()}}
+function pas(d){const i=V.i+d;if(i>=0&&i<V.l.length){V.i=i;volet()}}
 
 /* ---------- réponses ---------- */
 /* Source citée, seulement consultée, ou l'une des deux. Hors prompts de marque, comme les chiffres qui y mènent. */
@@ -266,7 +343,7 @@ function rendre(garde){
   $('#contenu').innerHTML=ECRANS[ici][1]();
   $('#nav').innerHTML=MENU.map(([t,l])=>`<div class="bloc"><h3>${t}</h3>${l.map(lien).join('')}</div>`).join('')+`<div class="bas">${['nouveau','reglages'].map(lien).join('')}</div>`;
   document.title=`${ECRANS[ici][0]}, LLM Radar`;
-  $$('[data-courbe]').forEach(courbe);$$('[data-duel]').forEach(duel);detecter();
+  $$('[data-courbe]').forEach(courbe);$$('[data-duel]').forEach(duel);$$('[data-grande]').forEach(grande);detecter();
   if(s)$(s)?.focus();else if(f)document.getElementById(f)?.focus();
   if(garde)$('.balaye')?.classList.remove('balaye')}
 const lien=k=>`<a href="#${k}" ${k===ici?'aria-current="page"':''}>${ECRANS[k][0]}</a>`;
@@ -278,6 +355,7 @@ function vers(v){E.rep={etat:'',p:'',r:'',moteur:'',source:'',url:'',mode:'',neu
 function choisirReponse(id,focus){E.rep.sel=id;$$('.liste button').forEach(b=>{const o=+b.dataset.rep===id;o?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current');if(o){b.scrollIntoView({block:'nearest'});if(focus)b.focus({preventScroll:true})}});$('#fiche').innerHTML=fiche(REPONSES[id])}
 document.addEventListener('click',e=>{
   const c=q=>e.target.closest(q);let b;
+  if(E.version==='proposition'&&ici!=='reponses'&&(b=c('main [data-vers]'))){e.preventDefault();vers(b.dataset.vers);return ouvrirVolet()}
   if(b=c('[data-vers]')){vers(b.dataset.vers);if(b.tagName==='BUTTON')location.hash='reponses'}
   if(b=c('[data-moteur]'))E.moteur=b.dataset.moteur;
   if(c('.saut')){e.preventDefault();$('#contenu').focus()}
@@ -287,6 +365,9 @@ document.addEventListener('click',e=>{
   if(b=c('[data-etape]')){E.etape=+b.dataset.etape;rendre();scrollTo(0,0)}
   if(b=c('[data-alias]')){MOI.alias.splice(+b.dataset.alias,1);rendre();$('#nalias')?.focus()}
   if(b=c('[data-info]')){const r=b.getBoundingClientRect();montrer(b.dataset.info,r.left,r.bottom+8);setTimeout(cacher,3200)}
+  if(b=c('[data-pas]'))pas(+b.dataset.pas);
+  if(b=c('[data-vi]')){V.i=+b.dataset.vi;volet()}
+  if(c('[data-fermer]')||e.target===$('#volet'))$('#volet').close();
   if(c('[data-palette]'))ouvrir();
   if(c('#lancer'))lancer();
   if(c('#menu')){const o=$('#nav').classList.toggle('ouvert');$('#menu').setAttribute('aria-expanded',o)}
@@ -302,12 +383,13 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='rp'){E.rep.p=t.value;rendre(true)}
   if(t.dataset.actif){PROMPTS[t.dataset.actif].actif=t.checked;rendre(true)}
   if(t.dataset.prompt)PROMPTS[t.dataset.prompt].texte=t.value.trim()||PROMPTS[t.dataset.prompt].texte;
-  if(t.name==='signal'){document.documentElement.dataset.signal=t.value;garder('signal',t.value)}});
+  if(t.name==='version'){version(t.value);rendre()}});
 document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='falias'){const v=$('#nalias').value.trim();if(v&&/^[\p{L}\d .'-]+$/u.test(v)&&!MOI.alias.includes(v)){MOI.alias.push(v.replace(/\./g,'\\.'));rendre();$('#nalias').focus()}}
   if(e.target.id==='fsite'){E.etape=1;rendre();scrollTo(0,0)}});
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return ouvrir()}
+  if($('#volet').open&&/^Arrow(Left|Right)$/.test(e.key)){e.preventDefault();return pas(e.key==='ArrowRight'?1:-1)}
   const cel=e.target.dataset?.cel;
   if(cel){const[l,c]=cel.split(',').map(Number),d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key],n=d&&$(`[data-cel="${l+d[0]},${c+d[1]}"]`);if(d)e.preventDefault();if(n){e.target.tabIndex=-1;n.tabIndex=0;n.focus()}return}
   if(ici==='reponses'&&!e.target.closest('input,select,textarea,dialog')&&/^Arrow(Up|Down)$/.test(e.key)){const l=$$('.liste button'),i=l.findIndex(b=>+b.dataset.rep===E.rep.sel),n=l[i+(e.key==='ArrowDown'?1:-1)];if(n){e.preventDefault();choisirReponse(+n.dataset.rep,true)}}
@@ -327,6 +409,9 @@ const cacher=()=>bulle.hidden=true;
 document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const t=e.target.closest?.('[data-tip]');t?montrer(t.dataset.tip,e.clientX+14,e.clientY+18):e.target.closest?.('[data-info]')||cacher()});
 document.addEventListener('focusin',e=>{const t=e.target.closest('[data-tip]');if(t&&t.matches(':focus-visible')){const r=t.getBoundingClientRect();montrer(t.dataset.tip,r.left,r.bottom+6)}else cacher()});
 addEventListener('scroll',cacher,{passive:true});
+/* Un lancement survolé s'allume à la fois sur la courbe et dans l'échogramme. */
+let vise=null;
+document.addEventListener('pointerover',e=>{if(E.version!=='proposition')return;const l=e.target.closest?.('main [data-l]')?.dataset.l??null;if(l===vise)return;vise=l;$$('.allume').forEach(n=>n.classList.remove('allume'));if(l)$$(`main [data-l="${l}"]`).forEach(n=>n.classList.add('allume'))});
 
 /* thème, gardé d'une visite à l'autre si le navigateur l'accepte */
 const garder=(k,v)=>{try{localStorage.setItem('radar-'+k,v)}catch{}},lire=k=>{try{return localStorage.getItem('radar-'+k)}catch{return null}};
@@ -334,7 +419,8 @@ const sombre=()=>{const t=document.documentElement.dataset.theme;return t?t==='d
 function theme(t){if(t){document.documentElement.dataset.theme=t;garder('theme',t)}$('#theme').textContent=sombre()?'Passer en clair':'Passer en sombre'}
 new MutationObserver(()=>theme()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 theme(lire('theme')||document.documentElement.dataset.theme||'dark');
-const sg=lire('signal');if(sg){document.documentElement.dataset.signal=sg;const i=$(`[name=signal][value="${sg}"]`);if(i)i.checked=true}
+function version(v){E.version=document.documentElement.dataset.version=v;garder('version',v);$(`[name=version][value="${v}"]`).checked=true}
+version(lire('version')==='actuel'?'actuel':'proposition');
 let larg=innerWidth;addEventListener('resize',()=>{if(innerWidth===larg)return;larg=innerWidth;if(['dashboard','analytics','concurrents'].includes(ici))rendre(true)});
-aller();document.fonts?.ready.then(()=>{$$('[data-courbe]').forEach(courbe);$$('[data-duel]').forEach(duel)});
+aller();document.fonts?.ready.then(()=>{$$('[data-courbe]').forEach(courbe);$$('[data-duel]').forEach(duel);$$('[data-grande]').forEach(grande)});
 }

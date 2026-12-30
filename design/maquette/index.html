@@ -12,10 +12,9 @@
 <a class="saut" href="#contenu">Aller au contenu</a>
 <div id="demo" role="note">
   <span><b>Maquette.</b> Marques, sites et réponses fictifs.</span>
-  <fieldset><legend>Couleur du signal</legend>
-    <label><input type="radio" name="signal" value="cyan" checked><i style="background:light-dark(#00708C,#3CC8E8)"></i>Cyan</label>
-    <label><input type="radio" name="signal" value="rose"><i style="background:light-dark(#CF0F6A,#FF5AA5)"></i>Rose</label>
-    <label><input type="radio" name="signal" value="citron"><i style="background:light-dark(#5C6B00,#CFE33A)"></i>Citron</label>
+  <fieldset><legend>Version</legend>
+    <label><input type="radio" name="version" value="actuel"><span>Actuelle</span></label>
+    <label><input type="radio" name="version" value="proposition" checked><span>Proposition</span></label>
   </fieldset>
   <button type="button" id="theme">Passer en clair</button>
 </div>
@@ -31,6 +30,7 @@
 </div>
 <div id="bulle" role="status" hidden></div>
 <dialog id="palette" aria-label="Aller à"><input id="cherche" type="search" placeholder="Écran, prompt, concurrent" aria-label="Rechercher un écran, un prompt ou un concurrent" autocomplete="off"><ul id="trouve"></ul></dialog>
+<dialog id="volet" aria-label="Réponses"></dialog>
 <script src="donnees.js"></script>
 <script src="calculs.js"></script>
 <script src="app.js"></script>

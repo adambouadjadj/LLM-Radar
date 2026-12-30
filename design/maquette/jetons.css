@@ -31,6 +31,3 @@
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
-/* Cyan retenu le 2026-12-30. Les deux autres ne servent qu'à comparer dans la maquette, ne pas les reprendre. */
-:root[data-signal=rose]{--signal:light-dark(#CF0F6A,#FF5AA5);--sur-signal:light-dark(#FFFFFF,#22030F)}
-:root[data-signal=citron]{--signal:light-dark(#5C6B00,#CFE33A);--sur-signal:light-dark(#FFFFFF,#161A02)}
