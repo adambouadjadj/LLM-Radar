@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import { enregistrerConcurrentAction, supprimerConcurrentAction } from '@/actions';
 import type { Marque } from '@/base/types';
 import { adresse, lireEntier, lireJours, lireMoteur } from '@/composants/adresse';
-import { Filtres, Lien, Seg, Tete, Zone } from '@/composants/base';
-import { dec, nb, pct, pluriel } from '@/composants/format';
+import { Compte, Evolution, Filtres, Lien, Seg, Tete, Zone } from '@/composants/base';
+import { dec, enListe, nb, pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { FaceAuxAutres, type MesureMarque } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { Intervalle } from '@/composants/signes';
-import { neutres, organiques, presence } from '@/kpi/calcul';
+import { croiser } from '@/kpi/ecarts';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
@@ -27,6 +27,7 @@ const Champs = ({ projet, m }: { projet: number; m?: Marque }) => (
   </>
 );
 
+const MAX_PROMPTS = 25;
 const MESURES: [MesureMarque, string][] = [['presence', 'Présence'], ['part', 'Part de voix'], ['position', 'Position']];
 
 export default async function Concurrents({ params, searchParams }: PropsPage) {
@@ -44,13 +45,9 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
   const ici = (x: Record<string, string | number | undefined>) => adresse(`${projet.chemin}/concurrents`, { jours: v.jours, moteur: m?.moteur, mesure: mesure[0], contre, ...x });
   const temps = m?.parJour;
 
-  // Prompts neutres où un concurrent est plus souvent cité que la marque suivie.
-  const trous = !m ? [] : v.prompts.flatMap(({ prompt, lignes }) => {
-    const l = neutres(organiques(lignes.filter((x) => x.moteur === m.moteur)));
-    const moi = presence(l, v.cible.id);
-    const tete = concurrents.map((c) => ({ c, p: presence(l, c.id) })).filter((x) => x.p).sort((a, b) => b.p!.taux - a.p!.taux)[0];
-    return moi && tete && tete.p!.taux > moi.taux ? [{ prompt, moi, tete: tete.c, sa: tete.p! }] : [];
-  }).sort((a, b) => (b.sa.taux - b.moi.taux) - (a.sa.taux - a.moi.taux)).slice(0, 8);
+  const croise = m && concurrents.length ? croiser(v.prompts, m.moteur, v.marques.map((x) => x.id), v.cible.id) : [];
+  const tout = sp.prompts === 'tous' || croise.length <= MAX_PROMPTS;
+  const noms = new Map(v.marques.map((x) => [x.id, x.nom]));
 
   return (
     <>
@@ -89,15 +86,31 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
               <FaceAuxAutres points={temps.points} prompts={temps.prompts} marques={v.marques.map((x) => ({ id: x.id, nom: x.nom, cible: Boolean(x.cible) }))} mesure={mesure[0]} nom={mesure[1]} contre={contre} />
             </Zone>
           )}
-          {trous.length > 0 && (
-            <Zone titre="Là où un concurrent vous devance" note="Prompts où une marque suivie est plus souvent citée que vous, du plus grand écart au plus petit. Sur peu de réponses, l'écart peut venir du hasard.">
-              <div className="scroll"><table style={{ minWidth: 640 }}>
-                <thead><tr><th>Prompt</th><th>En tête</th><th className="num">Sa présence</th><th className="num">La vôtre</th><th className="num">Réponses sans vous</th></tr></thead>
-                <tbody>{trous.map((t) => (
-                  <tr key={t.prompt.id}><td>{t.prompt.texte}</td><td>{t.tete.nom}</td><td className="num">{pct(t.sa.taux)}</td><td className="num"><b>{pct(t.moi.taux)}</b></td>
-                    <td className="num"><Lien href={adresse(reponses, { ...filtre, prompt: t.prompt.id, etat: 'absente' })}>{t.moi.n - t.moi.oui} sur {t.moi.n}</Lien></td></tr>
-                ))}</tbody>
+          {croise.length > 0 && (
+            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres.</>}>
+              <div className="scroll"><table className="matrice croise" style={{ minWidth: 420 + v.marques.length * 112 }}>
+                <thead><tr><th>Prompt</th>{v.marques.map((x) => <th key={x.id} className="num">{x.nom}{x.cible ? ' (vous)' : ''}</th>)}<th className="num">Écart</th></tr></thead>
+                <tbody>{(tout ? croise : croise.slice(0, MAX_PROMPTS)).map((c) => {
+                  const ici = { jours: v.jours, moteur: m.moteur, prompt: c.prompt.id };
+                  return (
+                    <tr key={c.prompt.id}>
+                      <th scope="row">{c.prompt.texte}{c.nommees.length > 0 && <small>Ce prompt nomme {enListe(c.nommees.map((id) => noms.get(id)!))}</small>}</th>
+                      {c.cases.map((x) => {
+                        const nom = noms.get(x.marque_id)!;
+                        return (
+                          <td key={x.marque_id} data-nom={nom}><div className="case num" style={x.soufflee ? undefined : { background: `color-mix(in oklab, var(--${x.marque_id === v.cible.id ? 'signal' : 'neutre'}) ${Math.round((x.oui / x.n) * 44)}%, var(--surface))` }}>
+                            <b>{pct(x.oui / x.n)}</b>
+                            <small><Compte n={x.oui} href={adresse(reponses, { ...ici, marque: x.marque_id, etat: 'citee' })} quoi={`${nom} nommée, ${c.prompt.texte}`} /> sur <Compte n={x.n} href={adresse(reponses, { ...ici, etat: 'valide' })} quoi={c.prompt.texte} /></small>
+                            {x.soufflee && <small>dans le prompt</small>}
+                          </div></td>
+                        );
+                      })}
+                      <td className="num ecart" data-nom="Écart">{c.ecart ? <><Evolution e={c.ecart} /><small className="sous">{c.ecart.face.length ? `face à ${enListe(c.ecart.face.map((id) => noms.get(id)!))}` : 'aucun concurrent cité'}</small></> : '\u2013'}</td>
+                    </tr>
+                  );
+                })}</tbody>
               </table></div>
+              {!tout && <p style={{ marginTop: 14 }}><Lien className="btn" scroll={false} href={ici({ prompts: 'tous' })}>Afficher les {nb(croise.length)} prompts</Lien></p>}
             </Zone>
           )}
         </>

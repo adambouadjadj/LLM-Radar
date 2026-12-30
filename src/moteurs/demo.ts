@@ -45,7 +45,11 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
   const soufflees = new Set(trouver(prompt, marques).map((x) => x.id));
   const [debut, fin] = PRESENCE[t.moteur];
   const concurrents = marques.filter((m) => !m.cible);
-  const chance = (m: Marque) => soufflees.has(m.id) ? 0.95 : m.cible ? debut + (fin - debut) * avancement : (CONCURRENTS[concurrents.indexOf(m)] ?? 0.25);
+  // Un couple prompt et moteur sur quatre monte ou baisse nettement, pour que la démo montre aussi de vrais écarts.
+  const sort = hasard(`elan|${prompt}|${t.moteur}`)();
+  const elan = sort < 0.125 ? -0.9 : sort < 0.25 ? 0.9 : 0;
+  const suivie = Math.min(0.95, Math.max(0.03, debut + (fin - debut) * avancement + elan * (avancement - 0.5)));
+  const chance = (m: Marque) => soufflees.has(m.id) ? 0.95 : m.cible ? suivie : (CONCURRENTS[concurrents.indexOf(m)] ?? 0.25);
   const citees = marques.filter((m) => alea() < chance(m)).map((m) => ({ m, ordre: alea() - (m.cible ? 0 : 0.25) })).sort((a, b) => a.ordre - b.ordre).map((x) => x.m);
 
   const web = t.moteur !== 'gemini';

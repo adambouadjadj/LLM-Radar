@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
-import { Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
-import { jourLong, pct } from '@/composants/format';
+import { Compte, Evolution, Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
+import { jourLong, nb, pct, pluriel } from '@/composants/format';
 import { Courbe } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
+import { comparerPeriodes } from '@/kpi/ecarts';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
@@ -19,6 +20,10 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
   const reponses = `${projet.chemin}/reponses`;
   const nom = (m: (typeof ms)[number]) => CATALOGUE[m.moteur].nom;
   const jours = [...new Set(ms.flatMap((m) => m.serie.map((s) => s.jour)))].sort().reverse();
+  const garde = (l: typeof v.lignes) => l.filter((x) => ms.some((m) => m.moteur === x.moteur));
+  const bouge = comparerPeriodes(garde(v.avant), garde(v.lignes), v.cible.id);
+  const textes = new Map(v.prompts.map((p) => [p.prompt.id, p.prompt.texte]));
+  const hasard = Math.ceil(bouge.comparaisons * 0.05);
   const tete = <Tete titre="Analytics">La présence se lit moteur par moteur. Ils ne travaillent pas dans les mêmes conditions, les additionner n&apos;aurait pas de sens.</Tete>;
   if (v.vide) return <>{tete}<Vide titre="Rien à analyser pour l'instant"><p>Il faut au moins une mesure pour tracer une courbe, et deux pour voir une évolution.</p><Lien className="btn" href={`${projet.chemin}/moniteurs`}>Lancer une mesure</Lien></Vide></>;
   return (
@@ -31,6 +36,31 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
             <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={220} titre={`Présence de ${v.cible.nom} chez ${nom(m)}`} vers={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique' })} /></section>
         ))}
       </div>
+      <Zone titre="Ce qui a bougé" note={!bouge.comparaisons ? `Rien à comparer : aucun prompt n'a de réponse du même modèle sur ces ${v.jours} jours et sur les ${v.jours} d'avant.`
+        : !bouge.possibles ? `Trop peu de réponses pour conclure sur ces ${v.jours} jours, comparés aux ${v.jours} d'avant. Il en faut au moins 4 par prompt, par modèle et par période.`
+        : !bouge.nets.length ? `Aucun écart net sur ${pluriel(bouge.comparaisons, 'comparaison')} avec les ${v.jours} jours d'avant : tout tient dans la marge.`
+        : `Votre présence sur ${v.jours} jours, contre les ${v.jours} d'avant. ${pluriel(bouge.nets.length, 'écart net')} sur ${pluriel(bouge.comparaisons, 'comparaison')} d'un même prompt sur un même modèle, le reste tient dans la marge. Sur autant de comparaisons, le hasard seul peut en faire apparaître jusqu'à ${hasard} en moyenne.`}>
+        {bouge.nets.length > 0 && <div className="scroll"><table className="sources">
+          <thead><tr><th>Prompt</th><th className="num">Avant</th><th>De 0 à 100 %</th><th className="num">Maintenant</th><th className="num">Écart</th></tr></thead>
+          <tbody>{bouge.nets.map((b) => {
+            const ici = { jours: v.jours, moteur: b.moteur, modele: b.modele, prompt: b.prompt_id };
+            const texte = textes.get(b.prompt_id)!;
+            const x = (t: number) => `${t * 100}%`;
+            return (
+              <tr key={`${b.prompt_id}|${b.moteur}|${b.modele}`}>
+                <td className="source">{texte}<small>{CATALOGUE[b.moteur].nom}, <span className="code">{b.modele}</span></small></td>
+                <td className="num" data-nom="Avant">{pct(b.avant.taux)}<small className="sous">{nb(b.avant.oui)} sur {nb(b.avant.n)}</small></td>
+                <td className="barre"><svg className="trajet" width="100%" height="16" aria-hidden="true">
+                  <line x1="0" x2="100%" y1="8" y2="8" stroke="var(--trait)" /><line x1={x(b.avant.taux)} x2={x(b.apres.taux)} y1="8" y2="8" stroke="var(--signal)" strokeWidth="3" />
+                  <circle cx={x(b.avant.taux)} cy="8" r="4" fill="var(--surface)" stroke="var(--encre-3)" strokeWidth="1.5" /><circle cx={x(b.apres.taux)} cy="8" r="5" fill="var(--signal)" stroke="var(--surface)" strokeWidth="2" />
+                </svg></td>
+                <td className="num" data-nom="Maintenant"><b>{pct(b.apres.taux)}</b><small className="sous"><Compte n={b.apres.oui} href={adresse(reponses, { ...ici, etat: 'citee' })} quoi={`vous nommé, ${texte}`} /> sur <Compte n={b.apres.n} href={adresse(reponses, { ...ici, etat: 'valide' })} quoi={texte} /></small></td>
+                <td className="num" data-nom="Écart"><Evolution e={b.ecart} /></td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>}
+      </Zone>
       <Zone titre="Par type de prompt" note="Plus la case est soutenue, plus la marque est présente.">
         <div className="scroll"><table className="matrice" style={{ minWidth: 180 + ms.length * 170 }}>
           <thead><tr><th><span className="vh">Type</span></th>{ms.map((m) => <th key={m.moteur} scope="col">{nom(m)}</th>)}</tr></thead>

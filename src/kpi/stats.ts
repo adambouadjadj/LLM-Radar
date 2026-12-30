@@ -43,3 +43,17 @@ export function partageNet(a: number, b: number): boolean {
   }
   return a !== b && 2 * queue < 0.05;
 }
+
+// Test exact de Fisher, bilatéral, à 5 % : ces deux taux diffèrent-ils plus que le hasard ne le ferait ?
+// Il faut au moins 4 réponses de chaque côté, et un passage de 0 à 100 %, pour qu'il réponde oui.
+export function tauxDifferents(a: { oui: number; n: number }, b: { oui: number; n: number }): boolean {
+  const total = a.oui + b.oui;
+  const log = [0];
+  for (let i = 1; i <= a.n + b.n; i++) log.push(log[i - 1]! + Math.log(i));
+  const choix = (n: number, k: number) => log[n]! - log[k]! - log[n - k]!;
+  const proba = (k: number) => Math.exp(choix(a.n, k) + choix(b.n, total - k) - choix(a.n + b.n, total));
+  const vue = proba(a.oui) * (1 + 1e-9); // Tolérance d'arrondi entre deux cas aussi probables.
+  let somme = 0;
+  for (let k = Math.max(0, total - b.n); k <= Math.min(a.n, total); k++) if (proba(k) <= vue) somme += proba(k);
+  return somme < 0.05;
+}

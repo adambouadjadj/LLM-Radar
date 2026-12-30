@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { adresse, lireJours, lireMoteur, lirePage } from '@/composants/adresse';
-import { Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
+import { Compte, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
 import { intervalle, nb, pct, pluriel } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { baseSources, chargerDetails, classerRequetes, classerSources, manques, presenceNeutre, type LigneSource } from '@/kpi/sources';
@@ -54,7 +54,7 @@ export default async function Sources({ params, searchParams }: PropsPage) {
   const etat = { jours: v.jours, moteur, vue: choix, voir: manque ? 'manques' : undefined };
   // Chaque lien reprend la base exacte du nombre : le compte ouvert est donc le même.
   const vers = (x: Record<string, string | number | undefined>) => adresse(reponses, { jours: v.jours, moteur, base: 'organique', web: 'oui', ...x });
-  const nombre = (n: number, href: string, quoi: string) => (n ? <Lien href={href} aria-label={`${pluriel(n, 'réponse')} : ${quoi}`}>{nb(n)}</Lien> : '0');
+  const nombre = (n: number, href: string, quoi: string) => <Compte n={n} href={href} quoi={quoi} />;
 
   const sources = choix === 'recherches' ? [] : classerSources(base, details, v.marques, v.cible.id, choix === 'pages' ? 'pages' : 'domaines');
   const requetes = choix === 'recherches' ? classerRequetes(base, details) : [];

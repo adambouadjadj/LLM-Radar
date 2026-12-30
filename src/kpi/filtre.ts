@@ -6,7 +6,7 @@ import type { Details } from './sources';
 
 export type Filtre = {
   etat?: 'citee' | 'absente' | 'erreur' | 'valide' | 'sans-vous'; // valide : toutes sauf les erreurs. sans-vous : un concurrent nommé, pas la marque
-  moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; 
+  moteur?: Moteur; modele?: string; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; 
   // Site ou page web, cité ou seulement consulté. Sans usage : l'un ou l'autre.
   site?: string; url?: string; usage?: 'citee' | 'consultee'; requete?: string; web?: 'oui';
  
@@ -21,6 +21,7 @@ export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Fi
     && (!f.lancement || x.lancement_id === f.lancement) && (!f.type || x.type === f.type) && (!f.jour || x.jour === f.jour);
 
   let l = f.etat === 'erreur' ? [] : lignes.filter(commun);
+  if (f.modele) l = l.filter((x) => x.modele === f.modele);
   if (f.base === 'organique') l = nonSoufflee(organiques(l), marque);
   if (f.base === 'neutre') l = neutres(organiques(l));
   if (f.etat === 'citee') l = l.filter((x) => nomme(x, marque));
@@ -33,7 +34,7 @@ export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Fi
   if (f.rang) l = l.filter((x) => { const r = rangDe(x, marque); return r !== null && (f.rang === 4 ? r >= 4 : r === f.rang); });
 
   // Une erreur n'a ni marque, ni source, ni rang : elle ne sort que sans ces filtres.
-  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.site && !f.url && !f.requete && !f.web && !f.rang && !f.marque);
+  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.site && !f.url && !f.requete && !f.web && !f.modele && !f.rang && !f.marque);
   const e = avecErreurs ? erreurs.filter(commun) : [];
   const ligne = (x: Erreur) => ({ id: x.id, prompt_id: x.prompt_id, lancement_id: x.lancement_id, repetition: x.repetition, moteur: x.moteur, jour: x.jour });
   return [

@@ -4,9 +4,13 @@ import type { Moteur } from '@/base/types';
 import type { Ecart } from '@/kpi/stats';
 import { CATALOGUE } from '@/moteurs/catalogue';
 import { adresse, PERIODES } from './adresse';
+import { nb, pluriel } from './format';
 
 // Sans préchargement : une page peut porter des centaines de liens vers des vues calculées.
 export const Lien = (p: ComponentProps<typeof Link>) => <Link prefetch={false} {...p} />;
+
+// Un nombre qui ouvre les réponses comptées. Zéro n'ouvre rien.
+export const Compte = ({ n, href, quoi }: { n: number; href: string; quoi: string }) => (n ? <Lien href={href} aria-label={`${pluriel(n, 'réponse')} : ${quoi}`}>{nb(n)}</Lien> : <>0</>);
 
 export const Tete = ({ titre, children, outils }: { titre: ReactNode; children?: ReactNode; outils?: ReactNode }) => (
   <div className="tete">
@@ -47,7 +51,7 @@ export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = 
 }
 
 // Un écart n'est dit net que si son intervalle à 95 % ne contient pas zéro. Ni vert ni rouge.
-export function Evolution({ e }: { e: Ecart | null }) {
+export function Evolution({ e }: { e: Pick<Ecart, 'points' | 'net'> | null }) {
   if (!e) return <>{'\u2013'} <small className="sous">sans période d&apos;avant</small></>;
   const p = Math.round(e.points * 100);
   return <>{p > 0 ? '+' : p < 0 ? '\u2212' : ''}{Math.abs(p)}&nbsp;pts <small className="sous">{e.net ? 'écart net' : 'dans la marge'}</small></>;

@@ -63,7 +63,7 @@ export function vue(projet: number, jours: number, maintenant = new Date()) {
   const parPrompt = grouper(lignes, (l) => l.prompt_id);
 
   return {
-    bornes: b, jours, cible, marques, lignes, erreurs,
+    bornes: b, jours, cible, marques, lignes, avant, erreurs,
     vide: toutes.length + echecs.length === 0,
     // Seuls les moteurs déjà interrogés prennent de la place à l'écran.
     moteurs: MOTEURS.filter((m) => toutes.some((l) => l.moteur === m) || echecs.some((l) => l.moteur === m))

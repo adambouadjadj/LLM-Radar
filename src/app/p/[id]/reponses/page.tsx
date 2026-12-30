@@ -42,7 +42,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const plus = [
     f.etat === 'valide' && 'Hors appels en erreur',
     f.base === 'organique' && 'Hors prompts qui nomment votre marque', f.base === 'neutre' && 'Prompts qui ne nomment aucune marque suivie',
-    autre && `Marque : ${autre}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
+    autre && `Marque : ${autre}`, f.modele && `Modèle : ${court(f.modele)}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
     f.etat === 'sans-vous' && 'Un concurrent nommé, pas vous', f.web && 'Avec recherche web',
     f.site && `Source ${USAGE[f.usage ?? '']} : ${f.site}`, f.url && `Page ${USAGE[f.usage ?? '']} : ${court(f.url)}`, f.requete && `Recherche : ${court(f.requete)}`,
     f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,

@@ -40,6 +40,8 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Recherches | requêtes du moteur, regroupées si elles sont identiques une fois en minuscules et les espaces réduits |
 | Site cité | part des réponses avec recherche web qui citent le domaine de la marque, hors prompts qui contiennent déjà son nom |
 | Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |
+| Ce qui a bougé | même écart, pour un seul prompt sur un seul modèle. Listé seulement s'il est net selon la règle de l'évolution et selon un test exact de Fisher à 5 %. Il faut au moins 4 réponses par période. L'écran annonce combien d'écarts le hasard seul peut produire |
+| Qui est cité, prompt par prompt | pour chaque marque, réponses du moteur choisi qui la nomment, sur toutes ses réponses au prompt. Écart face au concurrent le plus cité, net selon la règle du rang. Un prompt qui nomme une marque est signalé et n'a pas d'écart. Les prompts « Marque » n'y sont pas |
 
 Le taux de présence se lit **par moteur**. Gemini répond sans recherche web : il n'est jamais fondu avec OpenAI et Perplexity. Tous les autres KPI se lisent aussi moteur par moteur.
 

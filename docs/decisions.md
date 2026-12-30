@@ -4,6 +4,9 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | « Ce qui a bougé » : un test exact de Fisher à 5 % s'ajoute à la règle de l'évolution | Sur un seul prompt et peu de réponses, l'intervalle seul donne jusqu'à 12 % de faux écarts | Agent, à valider |
+| 2026-12-30 | « Qui est cité » remplace « Là où un concurrent vous devance » | Même question, avec toutes les marques. Prévu dans la maquette validée | Agent, à valider |
+| 2026-12-30 | Démo : un couple prompt et moteur sur quatre monte ou baisse nettement | Sans cela, certains jours aucun écart net n'apparaissait | Agent, à valider |
 | 2026-12-30 | Ajouter « Ce qui a bougé » dans Analytics et « Qui est cité, prompt par prompt » dans Concurrents | Proposés dans la maquette | Adam |
 | 2026-12-30 | Garder la densité du dashboard | Un outil de suivi montre beaucoup de données | Adam |
 | 2026-12-30 | Les emprunts à Peec AI sont dits « observés sur leurs pages publiques » | C'est ce qui a été fait, aucun compte n'a été utilisé | Adam |

@@ -38,8 +38,8 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 ## Écrans ajoutés le 2026-12-30
 
 - **Sources** : premier ajout choisi. Trois vues, un moteur à la fois. La barre montre qui est nommé quand la source est là, le repère vertical reporte le taux moyen de la marque. Moins de 10 réponses : pas de barre, seulement « x sur n ».
-- **Ce qui a bougé** (Analytics) : validé le 2026-12-30, pas encore codé. Seuls les écarts nets sont listés, avec le nombre de faux écarts attendus par hasard.
-- **Qui est cité, prompt par prompt** (Concurrents) : validé le 2026-12-30, pas encore codé, à la place du tableau « Là où un concurrent vous devance ».
+- **Ce qui a bougé** (Analytics) : validé le 2026-12-30. Seuls les écarts nets sont listés, avec le nombre de faux écarts attendus par hasard.
+- **Qui est cité, prompt par prompt** (Concurrents) : validé le 2026-12-30, à la place du tableau « Là où un concurrent vous devance ».
 
 ## Interdits
 

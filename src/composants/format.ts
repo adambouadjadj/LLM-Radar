@@ -18,13 +18,14 @@ export const rang = (n: number) => (n === 1 ? '1re' : `${n}e`);
 export const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
 // Résume la présence, moteurs triés du plus au moins cité. À égalité une fois arrondi, on ne désigne pas de gagnant.
-const enListe = new Intl.ListFormat('fr', { type: 'conjunction' });
+const liste = new Intl.ListFormat('fr', { type: 'conjunction' });
+export const enListe = (l: string[]) => liste.format(l);
 export function comparer(l: { nom: string; presence: Taux }[]): string {
   const [haut, bas] = [l[0], l.at(-1)];
   if (!haut || !bas) return 'Aucune réponse valide sur cette période.';
   if (l.length === 1) return `${pluriel(haut.presence.n, 'réponse')} chez ${haut.nom}, dont ${nb(haut.presence.oui)} où vous êtes cité.`;
   const a = (t: Taux) => pct(t.taux);
-  const noms = (t: Taux) => enListe.format(l.filter((x) => a(x.presence) === a(t)).map((x) => x.nom));
+  const noms = (t: Taux) => enListe(l.filter((x) => a(x.presence) === a(t)).map((x) => x.nom));
   if (haut.presence.oui === 0) return `Jamais cité chez ${noms(haut.presence)}.`;
   if (a(haut.presence) === a(bas.presence)) return `Cité aussi souvent chez ${noms(haut.presence)} (${a(haut.presence)}).`;
   return `Le plus souvent cité chez ${noms(haut.presence)} (${a(haut.presence)}), le moins chez ${noms(bas.presence)} (${a(bas.presence)}).`;
@@ -33,5 +34,5 @@ export function comparer(l: { nom: string; presence: Taux }[]): string {
 // Le rang ne dit « derrière » ou « devant » que si l'écart est net, sinon « proche de ».
 export function phraseRang(c: Classement, nom: (id: number) => string): string {
   const mots = { egalite: 'à égalité avec', derriere: 'derrière', devant: 'devant', proche: 'proche de' };
-  return `${rang(c.rang)} sur ${c.total} hors prompts avec marque, ${mots[c.lien]} ${enListe.format(c.voisins.map(nom))}`;
+  return `${rang(c.rang)} sur ${c.total} hors prompts avec marque, ${mots[c.lien]} ${enListe(c.voisins.map(nom))}`;
 }

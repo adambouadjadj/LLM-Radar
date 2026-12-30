@@ -15,4 +15,4 @@ Mis à jour le 2026-12-30.
 | Essai avec une vraie clé OpenAI, puis Gemini | Adam |
 | Essayer l'écran Sources | Adam |
 | Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |
-| Coder « Ce qui a bougé » et « Qui est cité, prompt par prompt », validés le 2026-12-30 | Agent |
+| Essayer « Ce qui a bougé » (Analytics) et « Qui est cité, prompt par prompt » (Concurrents) | Adam |

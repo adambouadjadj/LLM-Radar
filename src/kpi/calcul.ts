@@ -114,7 +114,7 @@ export function classer(l: Ligne[], marques: number[], cible: number): Classemen
 }
 
 // Les deux marques sont lues dans les mêmes réponses : seules comptent celles qui citent l'une sans l'autre.
-function ecartNet(l: Ligne[], a: number, b: number): boolean {
+export function ecartNet(l: Ligne[], a: number, b: number): boolean {
   const seuls = l.filter((x) => nomme(x, a) !== nomme(x, b));
   const n = seuls.filter((x) => nomme(x, a)).length;
   return partageNet(n, seuls.length - n);
