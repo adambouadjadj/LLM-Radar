@@ -62,8 +62,8 @@ export function Courbe({ points, du, au, titre, h: H = 96, vers }: { points: Poi
 export type MesureMarque = 'presence' | 'part' | 'position';
 
 // Toutes les marques sur une mesure : la vôtre en couleur, une autre en encre, le reste en retrait.
-export function FaceAuxAutres({ points, marques, mesure, nom, contre }: {
-  points: JourMarques[]; marques: { id: number; nom: string; cible: boolean }[]; mesure: MesureMarque; nom: string; contre?: number;
+export function FaceAuxAutres({ points, prompts, marques, mesure, nom, contre }: {
+  points: JourMarques[]; prompts: number; marques: { id: number; nom: string; cible: boolean }[]; mesure: MesureMarque; nom: string; contre?: number;
 }) {
   const [ref, W] = useLargeur(900);
   const H = 260;
@@ -110,7 +110,7 @@ export function FaceAuxAutres({ points, marques, mesure, nom, contre }: {
             const a = i ? (x(points[i - 1]!.jour) + c) / 2 : g - 6;
             const b = i < points.length - 1 ? (x(points[i + 1]!.jour) + c) / 2 : c + 10;
             return (
-              <g key={p.jour} className="pt" data-tip={[jourLong(p.jour), ...trie(p).map(({ m, v }) => `${m.nom} : ${dire(v)}`)].join('|')}>
+              <g key={p.jour} className="pt" data-tip={[jourLong(p.jour), ...trie(p).map(({ m, v }) => `${m.nom} : ${dire(v)}`), ...(p.prompts < prompts ? [`${p.prompts} prompts sur ${prompts}`] : [])].join('|')}>
                 <line x1={c} x2={c} y1={haut} y2={H - bas} /><rect className="col" x={a} y="0" width={Math.max(1, b - a)} height={H} />
               </g>
             );
@@ -118,9 +118,9 @@ export function FaceAuxAutres({ points, marques, mesure, nom, contre }: {
         </svg>
       </div>
       <details style={{ marginTop: 12 }}><summary>Voir les valeurs</summary>
-        <div className="scroll"><table style={{ minWidth: 160 + marques.length * 110 }}>
-          <thead><tr><th>Jour</th>{marques.map((m) => <th key={m.id} className="num">{m.nom}</th>)}</tr></thead>
-          <tbody>{points.map((p) => <tr key={p.jour}><td>{jourLong(p.jour)}</td>{marques.map((m) => <td key={m.id} className="num">{dire(val(p, m.id))}</td>)}</tr>)}</tbody>
+        <div className="scroll"><table style={{ minWidth: 260 + marques.length * 110 }}>
+          <thead><tr><th>Jour</th>{marques.map((m) => <th key={m.id} className="num">{m.nom}</th>)}<th className="num">Prompts</th></tr></thead>
+          <tbody>{points.map((p) => <tr key={p.jour}><td>{jourLong(p.jour)}</td>{marques.map((m) => <td key={m.id} className="num">{dire(val(p, m.id))}</td>)}<td className="num">{p.prompts} sur {prompts}</td></tr>)}</tbody>
         </table></div>
       </details>
     </>

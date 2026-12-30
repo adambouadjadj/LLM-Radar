@@ -26,7 +26,7 @@ function Releve({ m, v, chemin, seul }: { m: Mesure; v: Vue; chemin: string; seu
           <div className="lecture">
             <Lien className="grand" href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} aria-label={`${pct(p.taux)} de présence chez ${nom}, voir les réponses`}>{pct(p.taux)}</Lien>
             <div>{intervalle(p)}<br /><Lien href={adresse(reponses, { ...base, base: 'organique' })}>{p.oui} sur {pluriel(p.n, 'réponse')}</Lien>
-              {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)} data-tip="Rang parmi les marques suivies|sur les prompts qui n'en nomment aucune">{phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
+              {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)}>{phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
           </div>
           <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={seul ? 180 : 96} titre={`Présence de ${v.cible.nom} chez ${nom}`} vers={adresse(reponses, { ...base, base: 'organique' })} />
           <dl className="mesures">

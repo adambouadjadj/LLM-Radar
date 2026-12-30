@@ -76,12 +76,17 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
             </table></div>
           </Zone>
           {temps && temps.points.length > 0 && concurrents.length > 0 && (
-            <Zone titre="Évolution face aux autres" note={`Chaque point porte sur un seul jour : regardez la tendance, pas un saut isolé. Calculé sur ${pluriel(temps.prompts, 'prompt')} ${temps.prompts > 1 ? 'communs' : 'commun'} à tous les jours affichés, à poids égal.${temps.ecartes ? ` ${pluriel(temps.ecartes, 'jour')} sans assez de prompts en commun ${temps.ecartes > 1 ? 'sont écartés' : 'est écarté'}.` : ''}`}>
+            <Zone titre="Évolution face aux autres" note={[
+              'Chaque point porte sur un seul jour : regardez la tendance, pas un saut isolé.',
+              `Calculé sur ${pluriel(temps.prompts, 'prompt')}, à poids égal.`,
+              temps.points.some((p) => p.prompts < temps.prompts) && 'Certains jours en ont quelques-uns de moins, le détail est dans les valeurs.',
+              temps.ecartes > 0 && `${pluriel(temps.ecartes, 'jour')} ${temps.ecartes > 1 ? 'écartés' : 'écarté'} : trop peu de ces prompts, ou un autre modèle.`,
+            ].filter(Boolean).join(' ')}>
               <div className="outils" style={{ marginBottom: 14 }}>
                 <Seg nom="Mesure" valeur={mesure[0]} options={MESURES} vers={(x) => ici({ mesure: x })} />
                 <Seg nom="Comparer à" valeur={String(contre)} options={concurrents.map((c) => [String(c.id), c.nom])} vers={(x) => ici({ contre: x })} />
               </div>
-              <FaceAuxAutres points={temps.points} marques={v.marques.map((x) => ({ id: x.id, nom: x.nom, cible: Boolean(x.cible) }))} mesure={mesure[0]} nom={mesure[1]} contre={contre} />
+              <FaceAuxAutres points={temps.points} prompts={temps.prompts} marques={v.marques.map((x) => ({ id: x.id, nom: x.nom, cible: Boolean(x.cible) }))} mesure={mesure[0]} nom={mesure[1]} contre={contre} />
             </Zone>
           )}
           {trous.length > 0 && (

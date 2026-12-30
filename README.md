@@ -27,7 +27,7 @@ Pour regarder sans clé, choisir « Ouvrir la démo » : marques, sites et répo
 3. **Prompts** : garder, modifier ou ajouter des questions, réparties en quatre catégories.
 4. **Moniteurs** : choisir les moteurs et le nombre de répétitions. La marge attendue et le coût estimé s'affichent avant le lancement.
 
-Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affiché est une estimation. Chez OpenAI, chaque appel est limité à 25 000 tokens écrits, mais le texte lu pendant la recherche ne l'est pas : fixez aussi une limite de dépense chez eux.
+Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affiché est une estimation. Chez OpenAI et Perplexity, chaque appel est limité à 25 000 tokens écrits, mais le texte lu pendant la recherche ne l'est pas. Le « Coût connu » de l'historique compte les réponses tronquées, pas les appels sans réponse ni l'assistant de création : fixez aussi une limite de dépense chez chaque fournisseur.
 
 ## Écrans
 

@@ -7,12 +7,17 @@ export type Resultat = {
   rechercheWeb: boolean;
   cout: number | null;
 };
+// Plafond de tokens écrits par appel, raisonnement compris. OpenAI conseille de ne pas descendre sous 25 000 :
+// une réponse coupée avant d'être écrite serait payée pour rien.
+export const MAX_SORTIE = 25_000;
+export const PLAFOND_ATTEINT = `Réponse incomplète : plafond de ${MAX_SORTIE.toLocaleString('fr-FR')} tokens atteint. L'appel peut être facturé.`;
+
 export type Demande = { prompt: string; modele: string; pays: string; cle: string; signal?: AbortSignal };
 
 // fatale : inutile d'insister sur ce moteur (clé refusée, crédit épuisé, modèle inconnu).
-// brut : ce que l'API a renvoyé, gardé même quand la réponse est inutilisable.
+// brut et cout : ce que l'API a renvoyé et facturé, gardés même quand la réponse est inutilisable.
 export class ErreurMoteur extends Error {
-  constructor(message: string, readonly fatale = false, readonly brut: string | null = null) {
+  constructor(message: string, readonly fatale = false, readonly brut: string | null = null, readonly cout: number | null = null) {
     super(message);
     this.name = 'ErreurMoteur';
   }

@@ -20,13 +20,13 @@ export function lireReponseGemini(brut: string, modele: string): Resultat {
   const lu = Reponse.safeParse(lireJson(brut));
   if (!lu.success) throw new ErreurMoteur('Format de réponse Gemini inattendu.', false, brut);
   const r = lu.data;
-  if (r.promptFeedback?.blockReason) throw new ErreurMoteur(`Prompt bloqué par Gemini (${r.promptFeedback.blockReason}).`, false, brut);
-  const c = r.candidates?.[0];
-  if (c?.finishReason && c.finishReason !== 'STOP') throw new ErreurMoteur(`Réponse incomplète (${c.finishReason}).`, false, brut);
-  const texte = (c?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
-  if (!texte) throw new ErreurMoteur('Réponse vide.', false, brut);
   const u = r.usageMetadata;
   const cout = u ? coutTokens(trouverModele('gemini', modele), u.promptTokenCount ?? 0, (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0)) : null;
+  if (r.promptFeedback?.blockReason) throw new ErreurMoteur(`Prompt bloqué par Gemini (${r.promptFeedback.blockReason}).`, false, brut, cout);
+  const c = r.candidates?.[0];
+  if (c?.finishReason && c.finishReason !== 'STOP') throw new ErreurMoteur(`Réponse incomplète (${c.finishReason}).`, false, brut, cout);
+  const texte = (c?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
+  if (!texte) throw new ErreurMoteur('Réponse vide.', false, brut, cout);
   return { texte, brut, requetes: [], sources: [], rechercheWeb: false, cout };
 }
 

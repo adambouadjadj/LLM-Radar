@@ -79,8 +79,8 @@ async function traiter(t: Tache, projet: Projet, texte: string, signal: AbortSig
   } catch (err) {
     const e = err instanceof ErreurMoteur ? err : new ErreurMoteur('Erreur interne pendant la lecture de la réponse.');
     if (!(err instanceof ErreurMoteur)) console.error('Erreur inattendue du connecteur', t.moteur, err instanceof Error ? err.name : '');
-    executer("UPDATE reponses SET statut=?, erreur=?, brut=?, duree_ms=?, recu_le=? WHERE id=?",
-      signal.aborted ? 'annule' : 'erreur', e.message, e.brut, Date.now() - debut, new Date().toISOString(), t.id);
+    executer("UPDATE reponses SET statut=?, erreur=?, brut=?, cout=?, duree_ms=?, recu_le=? WHERE id=?",
+      signal.aborted ? 'annule' : 'erreur', e.message, e.brut, e.cout, Date.now() - debut, new Date().toISOString(), t.id);
     return e;
   }
   // La réponse brute est écrite d'abord, seule. Elle ne devient valide qu'une fois analysée :

@@ -1,6 +1,6 @@
 // Calculs purs des KPI, définis dans docs/brief.md. Aucune lecture de base ici.
 import type { Moteur, TypePrompt } from '@/base/types';
-import { ecartMoyen, wilson, type Ecart, type Taux } from './stats';
+import { ecartMoyen, wilson, type Ecart, type Taux, partageNet } from './stats';
 
 export type Ligne = {
   id: number; prompt_id: number; lancement_id: number; repetition: number; type: TypePrompt; moteur: Moteur; modele: string; jour: string; recherche_web: boolean;
@@ -105,36 +105,45 @@ export function classer(l: Ligne[], marques: number[], cible: number): Classemen
 }
 
 // Les deux marques sont lues dans les mêmes réponses : seules comptent celles qui citent l'une sans l'autre.
-// L'écart est net si l'intervalle à 95 % de leur partage ne contient pas la moitié.
 function ecartNet(l: Ligne[], a: number, b: number): boolean {
   const seuls = l.filter((x) => nomme(x, a) !== nomme(x, b));
-  const t = wilson(seuls.filter((x) => nomme(x, a)).length, seuls.length);
-  return t !== null && (t.bas > 0.5 || t.haut < 0.5);
+  const n = seuls.filter((x) => nomme(x, a)).length;
+  return partageNet(n, seuls.length - n);
 }
 
-// Toutes les marques, jour par jour, à périmètre constant : seuls comptent les couples prompt et modèle présents
-// à chaque jour gardé, avec le même poids. Un jour qui partage moins de la moitié des couples gardés est écarté.
-export type JourMarques = { jour: string; marques: Record<number, { presence: number; part: number | null; position: number | null }> };
+// Toutes les marques, jour par jour, sur un même ensemble de prompts qui pèsent autant.
+// Une erreur isolée ne retire son prompt que ce jour-là. Un jour trop incomplet est écarté, sans réduire les autres.
+export type JourMarques = { jour: string; prompts: number; marques: Record<number, { presence: number; part: number | null; position: number | null }> };
+const COUVERTURE = 2 / 3; // part minimale des prompts de référence pour garder un jour
 export function parJour(l: Ligne[], marques: number[]): { points: JourMarques[]; prompts: number; ecartes: number } {
-  const jours = [...grouper(neutres(l), (x) => x.jour)].sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([jour, x]) => ({ jour, couples: grouper(x, (y) => `${y.prompt_id}|${y.modele}`) }));
-  let communs = [...(jours[0]?.couples.keys() ?? [])];
-  const gardes = jours.filter(({ couples }) => {
-    const partages = communs.filter((c) => couples.has(c));
-    if (partages.length * 2 < communs.length) return false;
-    communs = partages;
-    return true;
-  });
+  const base = neutres(l);
+  const total = new Set(base.map((x) => x.jour)).size;
+  // Un autre modèle n'est pas comparable : on suit celui de la réponse la plus récente.
+  const modele = base.reduce<Ligne | null>((a, x) => (!a || x.jour > a.jour || (x.jour === a.jour && x.id > a.id) ? x : a), null)?.modele;
+  let jours = [...grouper(base.filter((x) => x.modele === modele), (x) => x.jour)].sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([jour, x]) => ({ jour, prompts: grouper(x, (y) => y.prompt_id) }));
+  let reference = new Set<number>();
+  let gardes = jours;
+  while (jours.length) {
+    // Référence : les prompts mesurés au moins un jour sur deux.
+    const presents = new Map<number, number>();
+    for (const j of jours) for (const p of j.prompts.keys()) presents.set(p, (presents.get(p) ?? 0) + 1);
+    reference = new Set([...presents].filter(([, n]) => n * 2 >= jours.length).map(([p]) => p));
+    gardes = jours.filter((j) => reference.size > 0 && [...j.prompts.keys()].filter((p) => reference.has(p)).length >= reference.size * COUVERTURE);
+    if (gardes.length * 2 >= jours.length) break;
+    // Liste de prompts remplacée en cours de période : on repart des jours les plus récents.
+    jours = jours.slice(1);
+  }
   const moyenne = (v: number[]) => v.reduce((a, x) => a + x, 0) / v.length;
-  const points = gardes.toReversed().map(({ jour, couples }) => {
-    const groupes = communs.map((c) => couples.get(c)!);
+  const points = gardes.map(({ jour, prompts }) => {
+    const groupes = [...prompts].filter(([p]) => reference.has(p)).map(([, g]) => g);
     const mesures = marques.map((id) => {
       const presence = moyenne(groupes.map((g) => g.filter((x) => nomme(x, id)).length / g.length));
       const rangs = moyenne(groupes.map((g) => g.reduce((a, x) => a + (rangDe(x, id) ?? 0), 0) / g.length));
       return { id, presence, position: presence ? rangs / presence : null };
     });
-    const total = mesures.reduce((a, m) => a + m.presence, 0);
-    return { jour, marques: Object.fromEntries(mesures.map((m) => [m.id, { presence: m.presence, part: total ? m.presence / total : null, position: m.position }])) };
+    const somme = mesures.reduce((a, m) => a + m.presence, 0);
+    return { jour, prompts: groupes.length, marques: Object.fromEntries(mesures.map((m) => [m.id, { presence: m.presence, part: somme ? m.presence / somme : null, position: m.position }])) };
   });
-  return { points, prompts: new Set(communs.map((c) => c.split('|')[0])).size, ecartes: jours.length - gardes.length };
+  return { points, prompts: reference.size, ecartes: total - gardes.length };
 }

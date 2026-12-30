@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { phraseRang } from '@/composants/format';
 import { classer, parJour, type Ligne } from '@/kpi/calcul';
+import { partageNet } from '@/kpi/stats';
 
 let n = 0;
 // Une réponse qui nomme ces marques, dans cet ordre. La marque suivie est la 1.
@@ -10,9 +11,20 @@ const r = (rangs: number[], x: Partial<Ligne> = {}): Ligne => ({
   mentions: rangs.map((marque_id, i) => ({ marque_id, rang: i + 1 })), ...x,
 });
 const fois = (k: number, rangs: number[], x?: Partial<Ligne>) => Array.from({ length: k }, () => r(rangs, x));
-const dit = (l: Ligne[], marques = [1, 2, 3]) => { const c = classer(l, marques, 1); return c && phraseRang(c, (id) => 'ABC'[id - 1]!); };
+const dit = (l: Ligne[], marques = [1, 2, 3]) => { const c = classer(l, marques, 1); return c && phraseRang(c, (id) => 'ABC'[id - 1]!).replace(' hors prompts avec marque', ''); };
 
 describe('rang', () => {
+  it('écrit sa base en clair', () => {
+    expect(phraseRang(classer(fois(6, [1]), [1, 2], 1)!, () => 'B')).toBe('1re sur 2 hors prompts avec marque, devant B');
+  });
+  it('demande six citations contre zéro pour un écart net', () => {
+    expect([[4, 0], [5, 0], [6, 0], [0, 6], [7, 1], [8, 1], [3, 3]].map(([a, b]) => partageNet(a!, b!))).toEqual([false, false, true, true, false, true, false]);
+    // Grands nombres : 0,5 puissance 4 000 vaut zéro pour l'ordinateur, le calcul doit tenir quand même.
+    expect(partageNet(2100, 1900)).toBe(true);
+    expect(partageNet(2030, 1970)).toBe(false);
+    expect(dit(fois(4, [1]))).toBe('1re sur 3, proche de B et C');
+    expect(dit(fois(6, [1]))).toBe('1re sur 3, devant B et C');
+  });
   it('dit derrière ou devant quand l\'écart est net', () => {
     expect(dit([...fois(20, [2]), ...fois(5, [1])])).toBe('2e sur 3, derrière B');
     expect(dit([...fois(20, [1]), ...fois(5, [2])])).toBe('1re sur 3, devant B');
@@ -41,22 +53,38 @@ describe('rang', () => {
 
 describe('évolution face aux autres', () => {
   const j = (jour: string, prompt_id: number, modele = 'm') => ({ jour, prompt_id, modele });
-  it('garde les prompts communs, à poids égal', () => {
-    const { points, prompts } = parJour([
-      r([1], j('2026-12-01', 1)), r([2], j('2026-12-01', 2)), r([2], j('2026-12-01', 3)),
-      ...fois(3, [1, 2], j('2026-12-02', 1)), r([2], j('2026-12-02', 2)),
-    ], [1, 2]);
-    expect(prompts).toBe(2);
-    expect(points.map((p) => p.jour)).toEqual(['2026-12-01', '2026-12-02']);
-    expect(points[0]!.marques[1]).toEqual({ presence: 0.5, part: 0.5, position: 1 });
-    // Le premier prompt a trois réponses, le second une : ils pèsent pourtant autant.
-    expect(points[1]!.marques[1]!.presence).toBe(0.5);
-    expect(points[1]!.marques[2]).toMatchObject({ presence: 1, position: 1.5 });
+  const jour = (i: number) => `2026-12-${String(i).padStart(2, '0')}`;
+  // Une mesure complète d'une répétition, sauf les prompts en erreur ce jour-là.
+  const mesure = (i: number, prompts: number[], erreurs: number[] = [], modele = 'm') => prompts.filter((p) => !erreurs.includes(p)).map((p) => r([p % 2 ? 1 : 2], j(jour(i), p, modele)));
+  const huit = [1, 2, 3, 4, 5, 6, 7, 8];
+  it('pèse chaque prompt autant, quel que soit son nombre de réponses', () => {
+    const { points } = parJour([...fois(3, [1, 2], j(jour(1), 1)), r([2], j(jour(1), 2))], [1, 2]);
+    expect(points[0]!.marques[1]).toEqual({ presence: 0.5, part: 1 / 3, position: 1 });
+    expect(points[0]!.marques[2]).toMatchObject({ presence: 1, position: 1.5 });
   });
-  it('écarte un jour sans assez de couples communs, dont un changement de modèle', () => {
-    const t = parJour([r([1], j('2026-12-01', 1, 'ancien')), r([1], j('2026-12-02', 1)), r([], j('2026-12-03', 1))], [1, 2]);
-    expect(t).toMatchObject({ ecartes: 1, prompts: 1 });
-    expect(t.points.at(-1)!.marques[1]).toEqual({ presence: 0, part: null, position: null });
+  it('ne fond pas avec une répétition et une erreur par jour', () => {
+    const t = parJour(huit.flatMap((i) => mesure(i, huit, [i])), [1, 2]);
+    expect(t).toMatchObject({ prompts: 8, ecartes: 0 });
+    expect(t.points.map((p) => p.prompts)).toEqual(Array(8).fill(7));
+    expect(t.points[0]!.marques[1]!.presence).toBeCloseTo(3 / 7);
+    // Trois prompts seulement : une erreur en laisse deux, le jour reste.
+    expect(parJour([1, 2, 3].flatMap((i) => mesure(i, [1, 2, 3], [i])), [1, 2])).toMatchObject({ prompts: 3, ecartes: 0 });
+  });
+  it('écarte un dernier jour partiel sans toucher aux autres', () => {
+    const complets = [1, 2, 3].flatMap((i) => mesure(i, huit));
+    const t = parJour([...complets, ...mesure(4, [1])], [1, 2]);
+    expect(t).toMatchObject({ prompts: 8, ecartes: 1 });
+    expect(t.points).toEqual(parJour(complets, [1, 2]).points);
+  });
+  it('ne compte pas un prompt ajouté récemment', () => {
+    const t = parJour([1, 2, 3].flatMap((i) => mesure(i, i === 3 ? [1, 2, 9] : [1, 2])), [1, 2]);
+    expect(t.points.map((p) => p.prompts)).toEqual([2, 2, 2]);
+    expect(t.points[2]!.marques[1]!.presence).toBe(0.5);
+  });
+  it('repart des jours récents si les prompts ou le modèle ont changé', () => {
+    const avant = [1, 2, 3].flatMap((i) => mesure(i, [1, 2]));
+    expect(parJour([...avant, ...[4, 5, 6].flatMap((i) => mesure(i, [3, 4]))], [1, 2])).toMatchObject({ prompts: 2, ecartes: 3, points: [{ jour: jour(4) }, { jour: jour(5) }, { jour: jour(6) }] });
+    expect(parJour([...avant, ...mesure(4, [1, 2], [], 'neuf')], [1, 2])).toMatchObject({ prompts: 2, ecartes: 3, points: [{ jour: jour(4) }] });
   });
   it('reste vide sans prompt neutre', () => expect(parJour([r([1], { nommees: [1] })], [1, 2]).points).toEqual([]));
 });

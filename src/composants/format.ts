@@ -33,5 +33,5 @@ export function comparer(l: { nom: string; presence: Taux }[]): string {
 // Le rang ne dit « derrière » ou « devant » que si l'écart est net, sinon « proche de ».
 export function phraseRang(c: Classement, nom: (id: number) => string): string {
   const mots = { egalite: 'à égalité avec', derriere: 'derrière', devant: 'devant', proche: 'proche de' };
-  return `${rang(c.rang)} sur ${c.total}, ${mots[c.lien]} ${enListe.format(c.voisins.map(nom))}`;
+  return `${rang(c.rang)} sur ${c.total} hors prompts avec marque, ${mots[c.lien]} ${enListe.format(c.voisins.map(nom))}`;
 }

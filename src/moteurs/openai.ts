@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { coutTokens, CATALOGUE, trouverModele } from './catalogue';
 import { appeler, lireJson } from './http';
-import { ErreurMoteur, type Demande, type Resultat, type Source } from './types';
+import { ErreurMoteur, MAX_SORTIE, PLAFOND_ATTEINT, type Demande, type Resultat, type Source } from './types';
 
 const Annotation = z.looseObject({ type: z.string(), url: z.string().optional(), title: z.string().nullish() });
 const Reponse = z.looseObject({
@@ -23,24 +23,23 @@ const Reponse = z.looseObject({
   usage: z.looseObject({ input_tokens: z.number(), output_tokens: z.number() }).nullish(),
 });
 
-// Plafond de tokens écrits par appel, raisonnement compris. OpenAI conseille de ne pas descendre sous 25 000 :
-// une réponse coupée avant d'être écrite serait payée pour rien.
-export const MAX_SORTIE = 25_000;
-
 export function lireReponseOpenAI(brut: string, modele: string): Resultat {
   const lu = Reponse.safeParse(lireJson(brut));
   if (!lu.success) throw new ErreurMoteur("Format de réponse OpenAI inattendu.", false, brut);
   const r = lu.data;
-  if (r.incomplete_details?.reason === 'max_output_tokens') throw new ErreurMoteur(`Réponse incomplète : plafond de ${MAX_SORTIE.toLocaleString('fr-FR')} tokens atteint. L'appel est facturé par OpenAI.`, false, brut);
-  if (r.status && r.status !== 'completed') throw new ErreurMoteur(`Réponse incomplète (${r.status}).`, false, brut);
+  // Le coût est calculé avant tout refus : une réponse tronquée est facturée comme une autre.
+  const recherches = r.output.filter((e) => e.type === 'web_search_call' && e.action?.type === 'search').length;
+  const cout = r.usage
+    ? coutTokens(trouverModele('openai', modele), r.usage.input_tokens, r.usage.output_tokens) + recherches * CATALOGUE.openai.prixRecherche
+    : null;
+  if (r.incomplete_details?.reason === 'max_output_tokens') throw new ErreurMoteur(PLAFOND_ATTEINT, false, brut, cout);
+  if (r.status && r.status !== 'completed') throw new ErreurMoteur(`Réponse incomplète (${r.status}).`, false, brut, cout);
 
   const textes: string[] = [];
   const requetes: string[] = [];
   const sources = new Map<string, Source>();
-  let recherches = 0;
   for (const e of r.output) {
     if (e.type === 'web_search_call') {
-      if (e.action?.type === 'search') recherches++;
       const q = e.action?.queries?.length ? e.action.queries : e.action?.query ? [e.action.query] : [];
       requetes.push(...q);
       for (const s of e.action?.sources ?? []) if (s.url && !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: '', citee: false });
@@ -53,10 +52,7 @@ export function lireReponseOpenAI(brut: string, modele: string): Resultat {
     }
   }
   const texte = textes.join('\n\n').trim();
-  if (!texte) throw new ErreurMoteur('Réponse vide.', false, brut);
-  const cout = r.usage
-    ? coutTokens(trouverModele('openai', modele), r.usage.input_tokens, r.usage.output_tokens) + recherches * CATALOGUE.openai.prixRecherche
-    : null;
+  if (!texte) throw new ErreurMoteur('Réponse vide.', false, brut, cout);
   return { texte, brut, requetes: [...new Set(requetes)], sources: [...sources.values()], rechercheWeb: recherches > 0, cout };
 }
 

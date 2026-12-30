@@ -81,7 +81,7 @@ export default async function Moniteurs({ params }: PropsPage) {
       {lancements.length > 0 && (
         <Zone titre="Historique" note={lancements.length === 30 ? 'Les 30 dernières mesures.' : undefined}>
           <div className="scroll"><table style={{ minWidth: 760 }}>
-            <thead><tr><th>Mesure</th><th>État</th><th>Moteurs</th><th className="num">Prompts</th><th className="num">Répétitions</th><th className="num">Réponses</th><th className="num">Erreurs</th><th className="num">Coût réel</th></tr></thead>
+            <thead><tr><th>Mesure</th><th>État</th><th>Moteurs</th><th className="num">Prompts</th><th className="num">Répétitions</th><th className="num">Réponses</th><th className="num">Erreurs</th><th className="num">Coût connu</th></tr></thead>
             <tbody>{lancements.map((l) => (
               <tr key={l.id}><td>{dateHeure(l.cree_le)}, {ORIGINES[l.origine]}</td><td>{STATUTS[l.statut]}</td><td>{l.moteurs.map((m) => CATALOGUE[m].nom).join(', ')}</td>
                 <td className="num">{l.prompts}</td><td className="num">{l.repetitions}</td>

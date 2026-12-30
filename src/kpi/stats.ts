@@ -30,3 +30,16 @@ export function ecartMoyen(paires: Paire[]): Ecart | null {
   const haut = Math.min(1, points + demi);
   return { points, bas, haut, net: bas > 0 || haut < 0 };
 }
+
+// Test binomial exact, bilatéral : partage a contre b aussi inégal que celui-ci par pur hasard moins d'une fois sur vingt ?
+// Avec peu de réponses il faut au moins 6 contre 0. Passage par les logarithmes : 0,5^n disparaît quand n est grand.
+export function partageNet(a: number, b: number): boolean {
+  const n = a + b;
+  let log = -n * Math.LN2;
+  let queue = Math.exp(log);
+  for (let k = 1; k <= Math.min(a, b); k++) {
+    log += Math.log((n - k + 1) / k);
+    queue += Math.exp(log);
+  }
+  return a !== b && 2 * queue < 0.05;
+}

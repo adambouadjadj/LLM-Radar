@@ -35,6 +35,16 @@ describe('OpenAI', () => {
   });
 });
 
+const erreurDe = (f: () => unknown) => { try { f(); } catch (err) { return err; } return null; };
+it('garde le coût d une réponse tronquée', () => {
+  const limite = { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } };
+  expect(erreurDe(() => lireReponseOpenAI(openai(limite), 'gpt-6.2-sol'))).toMatchObject({ cout: 3.01, message: expect.stringMatching(/plafond/) });
+  expect(erreurDe(() => lireReponsePerplexity(JSON.stringify({ ...limite, output: [], usage: { cost: { total_cost: 0.07 } } })))).toMatchObject({ cout: 0.07, message: expect.stringMatching(/plafond/) });
+  expect(erreurDe(() => lireReponseGemini('{"candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"candidatesTokenCount":1000000}}', 'gemini-3.5-flash-lite'))).toMatchObject({ cout: 2.5 });
+  // Coût inconnu : on ne l'invente pas.
+  expect(erreurDe(() => lireReponsePerplexity(JSON.stringify({ ...limite, output: [] })))).toMatchObject({ cout: null });
+});
+
 describe('Perplexity', () => {
   it('reconnaît les marqueurs de citation', () => {
     expect([...numerosCites('a [1][web:3] b [4, 5] c [2024 fut] [6](x)')]).toEqual([1, 3, 4, 5, 6]);

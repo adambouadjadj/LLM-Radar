@@ -81,7 +81,7 @@ describe('lancement', () => {
     const g = recus.find((r) => r.chemin.includes('generativelanguage'))!;
     expect(g.entetes['x-goog-api-key']).toBe('cle-essai-gemini');
     expect(JSON.stringify(g.corps)).not.toContain('google_search');
-    expect(recus.some((r) => r.chemin === '/api.perplexity.ai/v1/agent')).toBe(true);
+    expect(recus.find((r) => r.chemin === '/api.perplexity.ai/v1/agent')!.corps).toMatchObject({ max_output_tokens: 25_000, tool_choice: 'required' });
 
     const v = vue(projet, 7);
     expect(v.lignes).toHaveLength(12);
@@ -110,6 +110,13 @@ describe('lancement', () => {
     // Le taux d'un prompt n'ouvre que les réponses qu'il compte.
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, {})).toHaveLength(2);
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'valide' })).toHaveLength(1);
+  });
+
+  it('compte le coût d une réponse tronquée', async () => {
+    repondre = () => ({ statut: 200, corps: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [], usage: { cost: { total_cost: 0.07 } } } });
+    const id = creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' });
+    await executerLancement(id);
+    expect(un('SELECT statut, sum(cout) cout FROM reponses WHERE lancement_id=?', id)).toEqual({ statut: 'erreur', cout: 0.14 });
   });
 
   it('réessaie après une limite de débit', async () => {
