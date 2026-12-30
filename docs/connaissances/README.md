@@ -6,6 +6,7 @@ Ce qu'on a appris et qui resservira. Une note par sujet, source et date comprise
 
 | Note | Type | En une ligne |
 | --- | --- | --- |
+| [Tenue sur un an de mesures](charge.md) | fait | Temps d'ouverture, poids et mémoire sur des données simulées |
 | [API des moteurs](api-moteurs.md) | fait | Endpoints, modèles, prix et champs de réponse vérifiés dans les docs officielles |
 | [Conditions d'usage de Gemini avec recherche](gemini-recherche-interdite.md) | fait | Analyser des réponses Gemini ancrées sur Google Search est interdit par les conditions de l'API |
 | [Ancienne version](ancienne-version.md) | fait | Ce que faisait le code d'origine, ce qu'on garde, ce qui était cassé |

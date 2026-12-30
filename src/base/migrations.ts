@@ -113,4 +113,12 @@ export const MIGRATIONS: string[] = [
   -- Expressions où le nom de la marque désigne autre chose, en JSON.
   ALTER TABLE marques ADD COLUMN exclusions TEXT NOT NULL DEFAULT '[]';
   `,
+  `
+  -- Suivi quotidien pendant des mois : trouver un moteur ou un modèle sans relire tout l'historique.
+  CREATE INDEX reponses_moteur ON reponses(projet_id, moteur, statut);
+  CREATE INDEX reponses_modele ON reponses(moteur, modele);
+  -- Ce que les écrans lisent des sources tient dans l'index : la table entière n'est plus parcourue.
+  DROP INDEX sources_reponse;
+  CREATE INDEX sources_reponse ON sources(reponse_id, domaine, citee);
+  `,
 ];

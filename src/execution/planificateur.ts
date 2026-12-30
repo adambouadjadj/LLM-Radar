@@ -1,5 +1,7 @@
 // Relances planifiées. Actives seulement tant que l'application tourne.
-import { executer, tous } from '@/base/connexion';
+import { join } from 'node:path';
+import { base, dossierDonnees, executer, tous, un } from '@/base/connexion';
+import { copierSiBesoin } from '@/base/sauvegarde';
 import { lireMoniteur } from '@/base/donnees';
 import type { Frequence } from '@/base/types';
 import { demarrer, nettoyerOrphelins } from './lancements';
@@ -22,6 +24,8 @@ export function verifierMoniteurs(maintenant = new Date()) {
   const dus = tous<{ id: number; prochain_le: string }>('SELECT id, prochain_le FROM moniteurs WHERE actif=1 AND prochain_le <= ?', maintenant.toISOString());
   for (const { id, prochain_le } of dus) {
     const m = lireMoniteur(id)!;
+    // Une mesure tourne déjà sur ce projet : ce passage reste dû et partira juste après, au lieu d'être perdu.
+    if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", m.projet_id)) continue;
     // Prise atomique : deux processus ne lancent pas le même passage. Plusieurs passages manqués
     // pendant que l'app était fermée ne donnent qu'un seul lancement.
     const suivant = prochainPassage(m.frequence, m.jour, m.heure, maintenant).toISOString();
@@ -36,6 +40,21 @@ export function verifierMoniteurs(maintenant = new Date()) {
   }
 }
 
+// Une copie impossible (disque plein) ne doit pas arrêter les mesures : elle est dite dans les réglages, puis retentée.
+export const dossierCopies = () => join(dossierDonnees(), 'sauvegardes');
+let reessai = 0;
+function sauvegarder() {
+  if (Date.now() < reessai) return;
+  void copierSiBesoin(base(), dossierCopies()).then(
+    (faite) => { if (faite) executer("DELETE FROM reglages WHERE cle='sauvegarde.erreur'"); },
+    (err: unknown) => {
+      reessai = Date.now() + 3_600_000;
+      const message = err instanceof Error ? err.message : 'Erreur inconnue.';
+      console.error('Sauvegarde', message);
+      executer("INSERT INTO reglages (cle, valeur) VALUES ('sauvegarde.erreur',?) ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur", message);
+    });
+}
+
 const partage = globalThis as unknown as { __radarPlanificateur?: NodeJS.Timeout };
 export function demarrerPlanificateur() {
   if (partage.__radarPlanificateur) return;
@@ -46,6 +65,7 @@ export function demarrerPlanificateur() {
     } catch (err) {
       console.error('Planificateur', err instanceof Error ? err.message : '');
     }
+    sauvegarder();
   };
   partage.__radarPlanificateur = setInterval(passe, 30_000);
   partage.__radarPlanificateur.unref();

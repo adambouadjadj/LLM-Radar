@@ -129,6 +129,7 @@ it('distingue limite par minute, limite du jour et crédit', () => {
   expect(lireLimite(google('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '31.5s'))).toEqual({ genre: 'minute', pause: 31_500 });
   expect(lireLimite(google('x')).genre).toBe('inconnu');
   expect(lireLimite('{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}').genre).toBe('credit');
+  expect(lireLimite('{"error":{"type":"insufficient_quota","code":"organization_spend_limit_exceeded"}}').genre).toBe('plafond');
   expect(lireLimite('Rate limit reached on tokens per min (TPM)').genre).toBe('minute');
   expect(lireLimite('')).toEqual({ genre: 'minute', pause: null });
 });

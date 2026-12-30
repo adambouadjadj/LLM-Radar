@@ -1,4 +1,5 @@
 // Recalcule le texte, les marques, les sources et le coût OpenAI déjà enregistrés depuis les réponses brutes, sans appel aux moteurs.
+import { deplier } from '@/base/brut';
 import { executer, tous, transaction, un } from '@/base/connexion';
 import { ecrireReglage, lireReglage } from '@/base/donnees';
 import type { Moteur } from '@/base/types';
@@ -7,7 +8,7 @@ import { RefusMoteur } from '@/moteurs/types';
 import { enregistrerSources, reanalyser } from './analyser';
 
 // À augmenter quand la lecture des marques, des sources ou du coût change : chaque base est alors relue une fois, au démarrage suivant.
-const LECTURE = '6';
+const LECTURE = '7';
 
 export function relireSources(): number {
   if (lireReglage('lecture.sources') === LECTURE) return 0;
@@ -15,10 +16,10 @@ export function relireSources(): number {
     let n = 0;
     // Une réponse brute à la fois : elles sont lourdes, la liste n'en garde que les numéros.
     for (const { id } of tous<{ id: number }>("SELECT id FROM reponses WHERE statut='ok' AND brut IS NOT NULL")) {
-      const r = un<{ moteur: Moteur; modele: string; brut: string }>('SELECT moteur, modele, brut FROM reponses WHERE id=?', id)!;
+      const r = un<{ moteur: Moteur; modele: string; brut: string | Uint8Array }>('SELECT moteur, modele, brut FROM reponses WHERE id=?', id)!;
       let lu;
       try {
-        lu = RELIRE[r.moteur](r.brut, r.modele);
+        lu = RELIRE[r.moteur](deplier(r.brut), r.modele);
       } catch (err) {
         // Un refus passait pour une réponse sans la marque : il devient une erreur, hors calcul.
         if (err instanceof RefusMoteur) {

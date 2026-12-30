@@ -32,7 +32,16 @@ export function reanalyser(projet: number): number {
   const marques = listerMarques(projet);
   return transaction(() => {
     const lignes = tous<{ id: number; texte: string }>("SELECT id, texte FROM reponses WHERE projet_id=? AND statut='ok'", projet);
-    for (const l of lignes) enregistrerMentions(l.id, l.texte, marques);
+    // La plupart des réponses ne changent pas : on n'écrit que celles qui changent.
+    const deja = new Map<number, string>();
+    const resume = (m: { id: number; occurrences: number; rang: number; position: number }) => `${m.id},${m.occurrences},${m.rang},${m.position};`;
+    for (const m of tous<{ reponse_id: number; id: number; occurrences: number; rang: number; position: number }>(
+      'SELECT m.reponse_id, m.marque_id id, m.occurrences, m.rang, m.position FROM mentions m JOIN reponses r ON r.id = m.reponse_id WHERE r.projet_id=? ORDER BY m.reponse_id, m.rang', projet)) {
+      deja.set(m.reponse_id, (deja.get(m.reponse_id) ?? '') + resume(m));
+    }
+    for (const l of lignes) {
+      if (mentions(l.texte, marques).map(resume).join('') !== (deja.get(l.id) ?? '')) enregistrerMentions(l.id, l.texte, marques);
+    }
     return lignes.length;
   });
 }

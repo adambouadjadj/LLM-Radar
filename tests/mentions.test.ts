@@ -47,6 +47,18 @@ describe('détection des marques', () => {
     const source = [`Bon plan (${L}).`, `Bon plan. (${M}, ${L})`, `Bon plan (source : ${L} et ${M})`, `Bon plan. ${L}`, `- Bon plan. ${M} ${L}.`, `Sources : ${M}, ${L}`, `Bon plan.\n\n## Sources\n\n- ${M}\n- ${L}`];
     for (const t of source) expect([t, nb(t, eb)]).toEqual([t, 0]);
   });
+  it('ne compte pas un domaine collé à la fin d une phrase', () => {
+    const N = '[escale-bleue.example](https://www.escale-bleue.example/a)';
+    const M = '[media.example](https://media.example/b)';
+    for (const t of [`Les prix varient beaucoup selon la saison ${N}.`, `Comptez environ 900 € par personne ${N}`, `Les cabines partent vite en été ${M}, ${N}.`, `Les prix varient selon la saison ${N}. Ensuite, comparez.`]) expect([t, nb(t, eb)]).toEqual([t, 0]);
+    for (const t of [`Pour les départs de Nice, réservez sur ${N}.`, `Vous pouvez aussi comparer les prix avec ${N}.`, `Parmi les plus connus on trouve ${N}.`, `Je vous conseille l'agence ${N}.`, `- ${N}`, `1. Bon rapport qualité prix : ${N}`, `Je regarderais ${N}.`]) expect([t, nb(t, eb)]).toEqual([t, 1]);
+  });
+  it('lit un nom à une lettre avec ou sans espaces autour du signe', () => {
+    for (const t of ['chez H&M', 'chez H & M', 'chez H &M.']) expect([t, nb(t, e(1, 'H&M'))]).toEqual([t, 1]);
+    expect(nb('chez H & M', e(1, 'H & M')) + nb('chez H&M', e(1, 'H & M'))).toBe(2);
+    for (const t of ['chez E.Leclerc', 'chez E. Leclerc', 'chez E Leclerc']) for (const n of ['E.Leclerc', 'E. Leclerc']) expect([t, n, nb(t, e(1, n))]).toEqual([t, n, 1]);
+    for (const t of ['hm', 'H M', 'H et M', 'Leclerc', 'eleclerc']) expect(nb(t, e(1, 'H&M')) + nb(t, e(2, 'E.Leclerc'))).toBe(0);
+  });
   it('ne compte pas un lien seul entre parenthèses, même au nom de la marque', () => {
     const N = '[Escale Bleue](https://www.escale-bleue.example/a)';
     for (const t of [`Bon plan. (${N})`, `Bon plan (${N}, [Média](https://media.example/b)).`, 'Bon plan ([fiche Escale Bleue, été](https://www.escale-bleue.example/a))']) expect([t, nb(t, eb)]).toEqual([t, 0]);

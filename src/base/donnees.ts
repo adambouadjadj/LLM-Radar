@@ -71,6 +71,7 @@ export const creerPrompt = (projet: number, type: TypePrompt, texte: string, per
 
 // Un prompt déjà interrogé n'est jamais réécrit : l'ancien est archivé, le nouveau repart de zéro.
 // Ses anciennes réponses restent ainsi rattachées à la question vraiment posée.
+export const lirePrompt = (projet: number, id: number) => un<Prompt>("SELECT * FROM prompts WHERE id=? AND projet_id=? AND statut <> 'archive'", id, projet);
 export function modifierPrompt(projet: number, id: number, type: TypePrompt, texte: string) {
   transaction(() => {
     const p = un<Prompt>('SELECT * FROM prompts WHERE id=? AND projet_id=?', id, projet);

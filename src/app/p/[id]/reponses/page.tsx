@@ -27,7 +27,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const f = lireFiltre(sp);
   const v = vue(projet.id, lireJours(sp));
   const chemin = `${projet.chemin}/reponses`;
-  const trouvees = filtrer(v.lignes, v.erreurs, v.cible.id, f, f.url || f.requete ? chargerDetails(projet.id) : undefined);
+  const trouvees = filtrer(v.lignes, v.erreurs, v.cible.id, f, f.url || f.requete ? chargerDetails(v.lignes.filter((x) => !f.moteur || x.moteur === f.moteur), { pages: Boolean(f.url), requetes: Boolean(f.requete) }) : undefined);
   const choisie = trouvees.findIndex((x) => x.id === lireEntier(sp, 'r'));
   const pages = Math.max(1, Math.ceil(trouvees.length / PAR_PAGE));
   const page = Math.min(pages, sp.page ? lirePage(sp) : Math.floor(Math.max(0, choisie) / PAR_PAGE) + 1);

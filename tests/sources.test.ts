@@ -33,7 +33,7 @@ function repondre(prompt: string, texte: string, sources: Src[], x: { statut?: s
 function lire(niveau: 'domaines' | 'pages' = 'domaines', moteur = 'perplexity') {
   const v = vue(projet, 30);
   const base = baseSources(v.lignes.filter((l) => l.moteur === moteur), v.cible.id);
-  const details = chargerDetails(projet);
+  const details = chargerDetails(v.lignes, { pages: true, requetes: true });
   const compte = (f: Filtre) => filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: moteur as 'perplexity', base: 'organique', web: 'oui', ...f }, details).length;
   return { v, base, details, compte, lignes: classerSources(base, details, v.marques, v.cible.id, niveau) };
 }

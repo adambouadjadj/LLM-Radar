@@ -54,9 +54,9 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 
 - L'outil interroge les API, pas les applications grand public. Les réponses peuvent différer de celles de ChatGPT, de Perplexity ou de Gemini à l'écran.
 - Gemini est interrogé sans recherche web, car les conditions de Google interdisent d'analyser ses réponses appuyées sur Search. Il n'a donc pas de sources.
-- Les relances programmées partent seulement si l'application est ouverte. Un passage manqué est rattrapé une fois à la réouverture.
+- Les relances programmées partent seulement si l'application est ouverte. Plusieurs passages manqués sont rattrapés par une seule mesure à la réouverture, datée de ce moment. Une mesure coupée en cours se reprend à la main.
 - La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
-- Seul Perplexity a été essayé avec une vraie clé, sur 3 appels. OpenAI et Gemini n'ont pas encore été essayés avec une vraie clé, seulement avec des réponses simulées.
+- OpenAI, Perplexity et Gemini ont été essayés avec de vraies clés, sur peu de mesures. Une partie des refus et des limites n'a été essayée qu'avec des réponses simulées.
 - Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les sites consultés sont comptés à part, sur le dashboard et dans Sources.
 - Une source présente quand un concurrent est nommé n'est pas forcément la page qui parle de lui. Les sources de l'API peuvent aussi être très différentes de celles de l'application du moteur.
 
@@ -66,7 +66,9 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 - L'application n'écoute que sur votre machine et refuse les requêtes adressées à un autre nom d'hôte.
 - Une clé enregistrée n'est jamais renvoyée au navigateur.
 - Next.js collecte des statistiques techniques anonymes. Pour les couper : `npx next telemetry disable`.
-- Pour sauvegarder, fermer l'application et copier `data/`. Pour tout effacer, supprimer ce dossier.
+- La base est copiée chaque semaine et avant chaque mise à jour qui la modifie, dans `data/sauvegardes/`, sans les clés. Les 4 dernières copies de la semaine et les 2 dernières d'avant mise à jour sont gardées. Elles sont sur le même disque : copiez-les ailleurs pour vous protéger d'une panne.
+- Pour restaurer, fermer l'application, supprimer `radar.sqlite`, `radar.sqlite-wal` et `radar.sqlite-shm` dans `data/`, puis y copier une sauvegarde sous le nom `radar.sqlite`.
+- Pour tout effacer, supprimer `data/`.
 
 ## Développer
 

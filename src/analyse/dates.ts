@@ -21,4 +21,21 @@ export function datePassee(texte: string, maintenant = new Date()): string | nul
   return null;
 }
 
+// Même question, à venir : toutes ses périodes avancent d'autant d'années, pour garder un écart comme « 2026-2027 ».
+export function avancerDates(texte: string, maintenant = new Date()): string | null {
+  let t = texte.normalize('NFC');
+  if (!datePassee(t, maintenant)) return null;
+  for (let ans = 0; ans < 30 && datePassee(t, maintenant); ans++) {
+    const lettres = [...t];
+    const plie = lettres.map((c) => sansAccent(c)[0] ?? ' ').join('');
+    for (const m of plie.matchAll(PERIODE)) {
+      if (m[1]) continue;
+      const debut = m.index + m[0].length - 4;
+      lettres.splice(debut, 4, ...String(Number(m[3]) + 1));
+    }
+    t = lettres.join('');
+  }
+  return datePassee(t, maintenant) ? null : t;
+}
+
 export const dateEnClair = (d = new Date()) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);

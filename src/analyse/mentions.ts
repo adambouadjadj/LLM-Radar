@@ -9,15 +9,23 @@ export type Mention = { id: number; occurrences: number; rang: number; position:
 // Trait d'union conditionnel, espaces de largeur nulle : invisibles à l'écran, ils ne doivent pas couper un nom.
 const INVISIBLES = /[\u00ad\u200b-\u200d\u2060\ufeff]/;
 
+const replier = (c: string) => (c === 'œ' ? 'oe' : c === 'Œ' ? 'OE' : c === 'æ' ? 'ae' : c === 'ß' ? 'ss' : c === '\u2019' ? "'"
+  : c === '\u2010' || c === '\u2011' ? '-' : INVISIBLES.test(c) ? ''
+  : c.normalize('NFD').replace(/\p{M}/gu, ''));
+// Chaque caractère n'est replié qu'une fois : un an de réponses se relit à chaque concurrent ajouté.
+const replis = new Map<string, string>();
+
 // Replie accents et ligatures en gardant, pour chaque caractère, sa place dans le texte d'origine.
 export function plier(texte: string): { plie: string; places: number[] } {
   let plie = '';
   const places: number[] = [];
   let i = 0;
   for (const c of texte) {
-    const r = c === 'œ' ? 'oe' : c === 'Œ' ? 'OE' : c === 'æ' ? 'ae' : c === 'ß' ? 'ss' : c === '\u2019' ? "'"
-      : c === '\u2010' || c === '\u2011' ? '-' : INVISIBLES.test(c) ? ''
-      : c.normalize('NFD').replace(/\p{M}/gu, '');
+    let r = c < '\u0080' ? c : replis.get(c);
+    if (r === undefined) {
+      if (replis.size > 5000) replis.clear();
+      replis.set(c, r = replier(c));
+    }
     plie += r;
     for (let k = 0; k < r.length; k++) places.push(i);
     i += c.length;
@@ -36,13 +44,17 @@ const PUCE = /^\s*(?:[-*+\u2022]|\d{1,3}[.)])\s+/;
 const TETE = /^[\s#>*_]*(?:[-+\u2022]\s+|\d{1,3}[.)]\s+)?[\s*_]*/;
 const COUVRE = '\u0001'; // tient la place d'un lien pendant l'examen de sa ligne
 
-// Un lien dont le libellé est un domaine nomme le site au lecteur (« 1. [Booking.com](...) ») ou cite une source.
-// Source : entre parenthèses avec d'autres liens seulement (là, même si le libellé est le nom d'une marque), après la fin d'une phrase en bout de ligne, ou dans une liste « Sources ».
-function citations(ligne: string, liens: { debut: number; fin: number }[], dansSources: boolean): ('parenthese' | 'liste' | null)[] {
-  if (dansSources) return liens.map(() => 'liste');
+type Lieu = { debut: number; fin: number };
+function couvrir(ligne: string, liens: Lieu[]): string {
   let nu = '';
   for (const l of liens) nu += ligne.slice(nu.length, l.debut) + COUVRE.repeat(l.fin - l.debut);
-  nu += ligne.slice(nu.length);
+  return nu + ligne.slice(nu.length);
+}
+
+// Un lien dont le libellé est un domaine nomme le site au lecteur (« 1. [Booking.com](...) ») ou cite une source.
+// Source : entre parenthèses avec d'autres liens seulement (là, même si le libellé est le nom d'une marque), après la fin d'une phrase en bout de ligne, collé à la fin d'une phrase que rien ne relie au site, ou dans une liste « Sources ».
+function citations(ligne: string, nu: string, liens: Lieu[], dansSources: boolean): ('parenthese' | 'liste' | null)[] {
+  if (dansSources) return liens.map(() => 'liste');
   const vide = (t: string) => /^[\s,;:.&+|*_\u0001-]*$/.test(t.replace(MOTS_SOURCE, ''));
   // « Une phrase finie. [site.fr](...) » : plus aucun mot après le point, seulement des liens.
   const tete = TETE.exec(ligne)![0].length;
@@ -63,6 +75,16 @@ function citations(ligne: string, liens: { debut: number; fin: number }[], dansS
   });
 }
 
+// « Les prix varient selon la saison [site.fr](...). » cite une source. « Réservez sur [site.fr](...). » nomme le site :
+// un mot de liaison, un verbe de conseil ou un nom comme « agence » amène le domaine dans la phrase.
+const AMENE = /(?:^|[^\p{L}])(?:a|à|au|aux|avec|chez|comme|contre|dans|de|des|du|d'|en|est|et|la|le|les|l'|mais|nomme|nommee?|appelee?|ou|par|pour|puis|qu'|que|sont|sur|un|une|vers|site|sites|agences?|plateformes?|comparateurs?|marques?|boutiques?|compagnies?|croisieristes?|enseignes?|voyagistes?|specialistes?|specialisee?|officielle?|officiel|leader|dont|notamment|exemple|trouvez?|citer|citons|choisir|choisissez|consultez|consulter|essayez|essayer|visitez|visiter|regardez|regarder|comparez|comparer|conseille|recommande|contactez|contacter|appelez|utilisez|utiliser|privilegiez|privilegier|propose|proposent|preferez)$/u;
+function colleeEnFin(nu: string, l: Lieu): boolean {
+  if (!/^[\s,\u0001]*(?:[.!?\u2026]|$)/.test(nu.slice(l.fin, l.fin + 5000))) return false;
+  const avant = nu.slice(Math.max(0, l.debut - 5000), l.debut).trimEnd().replace(/[\s,\u0001]{1,5000}$/, '').slice(-300);
+  const phrase = plier(avant.split(/[.!?\u2026:|]\s/).at(-1)!).plie.toLowerCase().trim();
+  return phrase.split(/\s+/).length >= 4 && /[\p{L}\p{N}%)"\u00bb*_]$/u.test(phrase) && !AMENE.test(phrase.replace(/[*_]+$/, ''));
+}
+
 // Efface les adresses et les citations de sources, à longueur égale. Hors parenthèses, un lien dont le libellé est un vrai texte garde son libellé.
 export function masquerSources(texte: string): string {
   let dansSources = false;
@@ -71,13 +93,14 @@ export function masquerSources(texte: string): string {
     if (TITRE_SOURCES.test(titre)) dansSources = true;
     else if (titre && !PUCE.test(ligne) && !/^\s*\[/.test(ligne)) dansSources = false;
     const liens = [...ligne.matchAll(new RegExp(LIEN, 'g'))].map((m) => ({ debut: m.index, fin: m.index + m[0].length, libelle: m[1]!, url: m[2]! }));
-    const sources = liens.length ? citations(ligne, liens, dansSources || /^\W*(?:sources?|références)\W*:/i.test(ligne)) : [];
+    const nu = couvrir(ligne, liens);
+    const sources = liens.length ? citations(ligne, nu, liens, dansSources || /^\W*(?:sources?|références)\W*:/i.test(ligne)) : [];
     let r = '';
     liens.forEach((l, i) => {
       r += ligne.slice(r.length, l.debut);
       const t = l.libelle.replace(/[*_`]/g, '').trim().toLowerCase();
       const domaine = !/\s/.test(t) && t.includes('.') ? domaineDe(t) : '';
-      const source = /^https?:/.test(t) || sources[i] === 'parenthese' || (domaine !== '' && domaineDe(l.url).endsWith(domaine) && sources[i] === 'liste');
+      const source = /^https?:/.test(t) || sources[i] === 'parenthese' || (domaine !== '' && domaineDe(l.url).endsWith(domaine) && (sources[i] === 'liste' || colleeEnFin(nu, l)));
       r += source ? blanc(ligne.slice(l.debut, l.fin)) : ` ${l.libelle}${blanc(ligne.slice(l.debut + l.libelle.length + 1, l.fin))}`;
     });
     // Une adresse écrite en clair est une source, pas une façon de nommer la marque.
@@ -110,10 +133,17 @@ function construire(nom: string, casse: boolean): RegExp | null {
   // Un séparateur propre au nom (« Voile & Vent ») est accepté à sa place.
   const propres = p.replace(/^[^\p{L}\p{N}]+/u, '').split(/[\p{L}\p{N}]+/u).slice(1);
   const corps = strict
-    ? p.split(/\s+/).map(echapper).join('[^\\S\\n]+')
+    ? strictement(p)
     : mots.map((m, i) => (i ? entre(propres[i - 1] ?? '') : '') + echapper(accorde && i === mots.length - 1 ? m.replace(/s$/i, '') : m)).join('');
   return new RegExp(`(?<![\\p{L}\\p{N}])${corps}${accorde ? 's?' : ''}(?![\\p{L}\\p{N}])`, casse ? 'gu' : 'giu');
 }
+// « H&M » se lit aussi « H & M », et « E.Leclerc » « E. Leclerc » ou « E Leclerc » : le signe reste, les espaces autour sont libres.
+const strictement = (p: string) => p.split(/([^\p{L}\p{N}]+)/u).filter(Boolean).map((x) => {
+  if (/[\p{L}\p{N}]/u.test(x)) return echapper(x);
+  const signe = x.trim();
+  if (!signe) return '[^\\S\\n]+';
+  return signe === '.' ? '(?:\\.[^\\S\\n]{0,3}|[^\\S\\n]{1,3})' : `[^\\S\\n]{0,3}${echapper(signe)}[^\\S\\n]{0,3}`;
+}).join('');
 const entre = (propre: string) => (/^[\s\-_'.]?$/.test(propre) ? ENTRE : `(?:${propre.trim().split(/\s+/).map(echapper).map((x) => `[^\\S\\n]*${x}`).join('')}[^\\S\\n]*|${ENTRE})`);
 
 const compact = (t: string) => plier(t).plie.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

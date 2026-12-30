@@ -23,6 +23,7 @@ export const jourLong = (jour: string) => new Intl.DateTimeFormat('fr-FR', { day
 export const pluriel = (n: number, mot: string) => `${nb(n)} ${mot.split(' ').map((m) => (n > 1 ? `${m}s` : m)).join(' ')}`;
 // Durée restante, arrondie vers le haut : une estimation n'a pas de secondes.
 export const duree = (ms: number) => (ms < 60_000 ? "moins d'une minute" : `environ ${nb(Math.ceil(ms / 60_000))}\u00a0min`);
+export const poids = (octets: number) => (octets >= 1e9 ? `${dec(octets / 1e9)}\u00a0Go` : `${nb(Math.max(1, Math.round(octets / 1e6)))}\u00a0Mo`);
 export const rang = (n: number) => (n === 1 ? '1re' : `${n}e`);
 export const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 

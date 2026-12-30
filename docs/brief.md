@@ -11,7 +11,7 @@ Une personne qui suit la présence de sa marque dans les LLM, sur sa machine, av
 3. Obtenir des prompts dans les 4 catégories (informationnel, transactionnel, marque, concurrent), les modifier.
 4. Lancer sur un ou plusieurs moteurs, avec répétitions. Le nombre d'appels et le coût estimé s'affichent avant.
 5. Lire les résultats par prompt et par réponse, puis suivre l'évolution dans le dashboard.
-6. Planifier des relances quotidiennes ou hebdomadaires. Elles tournent tant que l'application est ouverte.
+6. Planifier des relances quotidiennes ou hebdomadaires. Elles tournent tant que l'application est ouverte. Plusieurs passages manqués sont rattrapés par une seule mesure, un passage dû pendant une autre mesure part après elle.
 
 ## Écrans
 

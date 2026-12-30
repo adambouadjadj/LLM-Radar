@@ -5,6 +5,8 @@ import { CATALOGUE } from './catalogue';
 // De la plus bloquante à la moins bloquante : la première présente donne le conseil.
 const CAUSES: { motif: RegExp; pour: string; faire: (nom: string) => string }[] = [
   { motif: /^Pays non/, pour: 'pour pays non pris en charge', faire: (n) => `${n} refuse les appels depuis votre pays ou votre VPN.` },
+  { motif: /^Offre gratuite/, pour: 'pour offre gratuite non disponible dans votre pays', faire: (n) => `Activez la facturation chez ${n}, puis relancez.` },
+  { motif: /^Plafond de dépense/, pour: 'pour plafond de dépense atteint', faire: (n) => `Relevez votre plafond de dépense chez ${n}, puis relancez.` },
   { motif: /^Clé /, pour: 'pour clé refusée ou manquante', faire: (n) => `Vérifiez la clé ${n} dans les réglages avant de relancer.` },
   { motif: /^Limite du jour/, pour: 'pour limite du jour atteinte', faire: (n) => `Relancez demain, ou activez la facturation chez ${n}.` },
   { motif: /^(Crédit|Quota)/, pour: 'pour quota ou crédit épuisé', faire: (n) => `Vérifiez l'offre et la facturation chez ${n} avant de relancer.` },

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { enregistrerCle } from '@/base/cles';
 import { executer, transaction, un } from '@/base/connexion';
 import * as d from '@/base/donnees';
-import { MOTEURS, TYPES_PROMPT, type Moteur } from '@/base/types';
+import { MOTEURS, TYPES_PROMPT, type Moteur, type TypePrompt } from '@/base/types';
 import { reanalyser } from '@/analyse/analyser';
 import { domaineDe } from '@/analyse/domaines';
 import { contient } from '@/analyse/mentions';
@@ -191,25 +191,38 @@ export async function supprimerPersonaAction(_: Etat, f: FormData): Promise<Etat
 
 // Prompts
 
+function ecrirePrompt(projet: number, prompt: number | null, saisie: unknown, voulu: TypePrompt): string {
+  const t = requis('Prompt', 1000).parse(saisie);
+  const cible = d.listerMarques(projet).find((m) => m.cible)!;
+  const nomme = contient(t, cible);
+  if (!nomme && voulu === 'marque') throw new Error(`Un prompt de type marque doit nommer ${cible.nom}.`);
+  if (d.listerPrompts(projet).some((p) => p.texte === t && p.id !== prompt)) throw new Error('Ce prompt existe déjà.');
+  // Un prompt qui nomme la marque gonflerait le taux de présence : son type est imposé.
+  const type = nomme ? 'marque' : voulu;
+  if (prompt) d.modifierPrompt(projet, prompt, type, t);
+  else d.creerPrompt(projet, type, t);
+  return type === voulu ? '' : ` Il nomme ${cible.nom} : classé en « Marque », hors du taux de présence.`;
+}
 export async function enregistrerPromptAction(_: Etat, f: FormData): Promise<Etat> {
   return essayer(() => {
     const projet = id.parse(f.get('projet'));
-    const t = requis('Prompt', 1000).parse(f.get('texte'));
-    let type = z.enum(TYPES_PROMPT).parse(f.get('type'));
-    const cible = d.listerMarques(projet).find((m) => m.cible)!;
-    const nomme = contient(t, cible);
-    let avis = '';
-    // Un prompt qui nomme la marque gonflerait le taux de présence : son type est imposé.
-    if (nomme && type !== 'marque') {
-      type = 'marque';
-      avis = ` Il nomme ${cible.nom} : classé en « Marque », hors du taux de présence.`;
-    }
-    if (!nomme && type === 'marque') throw new Error(`Un prompt de type marque doit nommer ${cible.nom}.`);
-    if (d.listerPrompts(projet).some((p) => p.texte === t && String(p.id) !== f.get('prompt'))) throw new Error('Ce prompt existe déjà.');
-    if (f.get('prompt')) d.modifierPrompt(projet, id.parse(f.get('prompt')), type, t);
-    else d.creerPrompt(projet, type, t);
+    const avis = ecrirePrompt(projet, f.get('prompt') ? id.parse(f.get('prompt')) : null, f.get('texte'), z.enum(TYPES_PROMPT).parse(f.get('type')));
     rafraichir(projet);
     return `Prompt enregistré.${avis}`;
+  });
+}
+// Corrections relues à l'écran. Tout passe ou rien : une erreur sur l'une n'en laisse pas la moitié enregistrée.
+export async function corrigerDatesAction(_: Etat, f: FormData): Promise<Etat> {
+  return essayer(() => {
+    const projet = id.parse(f.get('projet'));
+    const choisis = z.array(id).min(1, 'Cochez au moins une correction.').max(500).parse(f.getAll('prompts'));
+    transaction(() => choisis.forEach((n) => {
+      const p = d.lirePrompt(projet, n);
+      if (!p) throw new Error("Un de ces prompts n'est plus suivi. Rechargez la page.");
+      ecrirePrompt(projet, n, f.get(`texte-${n}`), p.type);
+    }));
+    rafraichir(projet);
+    return `${choisis.length > 1 ? `${choisis.length} prompts corrigés` : 'Prompt corrigé'}.`;
   });
 }
 // Une question par ligne, dans la catégorie choisie.

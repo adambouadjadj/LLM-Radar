@@ -3,6 +3,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MIGRATIONS } from './migrations';
+import { copierAvantMigration } from './sauvegarde';
 
 export function dossierDonnees(): string {
   const dossier = process.env.LLM_RADAR_DATA ? resolve(process.env.LLM_RADAR_DATA) : join(process.cwd(), 'data');
@@ -13,8 +14,9 @@ export function dossierDonnees(): string {
 // globalThis : Next charge ce module plusieurs fois (pages, actions, instrumentation).
 const partage = globalThis as unknown as { __radarBase?: DatabaseSync };
 
-function migrer(db: DatabaseSync) {
+function migrer(db: DatabaseSync, chemin: string) {
   const version = Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+  if (version > 0 && version < MIGRATIONS.length && chemin !== ':memory:') copierAvantMigration(db, chemin, version + 1);
   for (let v = version; v < MIGRATIONS.length; v++) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -30,8 +32,13 @@ function migrer(db: DatabaseSync) {
 
 export function ouvrir(chemin: string): DatabaseSync {
   const db = new DatabaseSync(chemin);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  migrer(db);
+  try {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    migrer(db, chemin);
+  } catch (err) {
+    db.close(); // sinon le fichier resterait verrouillé, et chaque page en ouvrirait un de plus
+    throw err;
+  }
   return db;
 }
 
@@ -57,6 +64,8 @@ export function executer(sql: string, ...p: SQLInputValue[]) {
   const r = base().prepare(sql).run(...p);
   return { id: Number(r.lastInsertRowid), changements: Number(r.changes) };
 }
+// Change à la moindre écriture, d'ici ou d'un autre programme : deux valeurs égales garantissent la même base.
+export const etatBase = () => `${un<{ data_version: number }>('PRAGMA data_version')!.data_version}|${un<{ n: number }>('SELECT total_changes() n')!.n}`;
 export function transaction<T>(action: () => T): T {
   const db = base();
   if (db.isTransaction) return action();

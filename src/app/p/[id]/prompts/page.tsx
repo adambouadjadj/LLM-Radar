@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ajouterPromptsAction, genererPromptsAction } from '@/actions';
-import { datePassee } from '@/analyse/dates';
+import { avancerDates, datePassee } from '@/analyse/dates';
 import { NOM_TYPE, TYPES_PROMPT, type TypePrompt } from '@/base/types';
 import { adresse } from '@/composants/adresse';
 import { Compte, Lien, Tete, Zone } from '@/composants/base';
@@ -8,8 +8,7 @@ import { Etapes, Suite } from '@/composants/etapes';
 import { pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { projetDe, type PropsPage } from '@/composants/projet';
-import { RetirerPrompt, SuiviPrompt, TextePrompt } from '@/composants/prompts';
-import { Croix } from '@/composants/signes';
+import { CorrigerDates, RetirerPrompt, SuiviPrompt, TextePrompt } from '@/composants/prompts';
 import { assistantDisponible } from '@/generation/assistant';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -24,8 +23,10 @@ export default async function Prompts({ params }: PropsPage) {
   const projet = await projetDe(params);
   const v = vue(projet.id, 30);
   const prompts = v.prompts.filter((p) => p.prompt.statut !== 'archive');
-  const perimes = new Map(prompts.flatMap(({ prompt }) => { const d = datePassee(prompt.texte); return d ? [[prompt.id, d] as const] : []; }));
-  const aRevoir = prompts.filter((p) => p.prompt.statut === 'actif' && perimes.has(p.prompt.id)).length;
+  const perimes = new Map(prompts.flatMap(({ prompt }) => { const d = datePassee(prompt.texte); return d ? [[prompt.id, { vise: d, propose: avancerDates(prompt.texte) }] as const] : []; }));
+  const passes = prompts.filter((p) => p.prompt.statut === 'actif' && perimes.has(p.prompt.id));
+  const aRevoir = passes.length;
+  const corriges = passes.flatMap(({ prompt }) => { const propose = perimes.get(prompt.id)!.propose; return propose ? [{ id: prompt.id, texte: prompt.texte, propose }] : []; });
   const suivis = prompts.filter((p) => p.prompt.statut === 'actif').length;
   const aide = projet.demo ? null : assistantDisponible();
   const mesurer = `${projet.chemin}/moniteurs`;
@@ -35,6 +36,9 @@ export default async function Prompts({ params }: PropsPage) {
     <>
       <Tete titre="Prompts" outils={suite}>{suivis === 1 ? '1 prompt suivi' : `${suivis} prompts suivis`}. Cliquez sur un texte pour le modifier. Il part tel quel au moteur, sans consigne ajoutée.{aRevoir > 0 && <b> {pluriel(aRevoir, 'prompt')} {aRevoir > 1 ? 'visent' : 'vise'} une date passée, à corriger avant la prochaine mesure.</b>}</Tete>
       {v.vide && <Etapes ici={2} chemin={projet.chemin} />}
+      {corriges.length > 1 && <Zone titre="Dates passées" note="La même question, avancée à la prochaine période. Relisez avant d'enregistrer : la nouvelle question repart de zéro, les réponses déjà reçues restent avec l'ancienne.">
+        <CorrigerDates key={corriges.map((p) => p.id).join()} projet={projet.id} prompts={corriges} />
+      </Zone>}
       <Zone id="ajouter" titre="Ajouter des prompts">
         <div className="duo">
           <Formulaire action={ajouterPromptsAction} vider className="pile">
@@ -65,13 +69,13 @@ export default async function Prompts({ params }: PropsPage) {
                 <tbody>{l.map(({ prompt, presence }) => (
                   <tr key={prompt.id}>
                     <td><SuiviPrompt projet={projet.id} prompt={prompt} /></td>
-                    <td><TextePrompt projet={projet.id} prompt={prompt} />{perimes.has(prompt.id) && <p className="perime"><Croix />Vise « {perimes.get(prompt.id)} », passé ou presque fini. Le moteur risque de répondre surtout que c&apos;est trop tard.</p>}</td>
+                    <td><TextePrompt projet={projet.id} prompt={prompt} perime={perimes.get(prompt.id)} /></td>
                     {v.moteurs.map((m) => {
                       const p = presence(m.moteur);
                       const vers = (etat: string) => adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id, etat });
                       return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <>
-                        <Lien href={vers(p.oui ? 'citee' : 'valide')} data-tip="Sur 30 jours">{pct(p.taux)}</Lien>
-                        <small className="sous"><Compte n={p.oui} href={vers('citee')} quoi={`${v.cible.nom} nommée, ${prompt.texte}`} /> {/* « sur » entre dans le lien : deux chiffres seuls seraient trop petits au doigt. */}<Lien href={vers('valide')} aria-label={`${pluriel(p.n, 'réponse')} : ${prompt.texte}`}>sur {p.n}</Lien></small>
+                        <Lien href={vers(p.oui ? 'citee' : 'valide')} data-tip="Sur 30 jours" aria-label={`${pct(p.taux)} de présence chez ${CATALOGUE[m.moteur].nom} : ${prompt.texte}`}>{pct(p.taux)}</Lien>
+                        <small className="sous"><Compte n={p.oui} href={vers('citee')} quoi={`${v.cible.nom} nommée par ${CATALOGUE[m.moteur].nom}, ${prompt.texte}`} /> {/* « sur » entre dans le lien : deux chiffres seuls seraient trop petits au doigt. */}<Lien href={vers('valide')} aria-label={`sur ${pluriel(p.n, 'réponse')} de ${CATALOGUE[m.moteur].nom} : ${prompt.texte}`}>sur {p.n}</Lien></small>
                       </> : <span className="pale">{'\u2013'}</span>}</td>;
                     })}
                     <td><RetirerPrompt projet={projet.id} prompt={prompt} /></td>

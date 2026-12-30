@@ -1,5 +1,6 @@
 // File d'exécution. Chaque réponse attendue est une ligne en base : rien n'est perdu si l'app s'arrête.
 import { executer, tous, transaction, un } from '@/base/connexion';
+import { deplier, serrer } from '@/base/brut';
 import { lireCle } from '@/base/cles';
 import { lireLancement, lireProjet, lireReglage, listerMarques, listerPrompts } from '@/base/donnees';
 import { MOTEURS, type Moteur, type Projet } from '@/base/types';
@@ -21,12 +22,12 @@ const enCours = (partage.__radarEnCours ??= new Map());
 
 export const modeleChoisi = (m: Moteur) => trouverModele(m, lireReglage(`modele.${m}`) ?? '').id;
 
-// Coût moyen constaté pour ce modèle, sinon un ordre de grandeur calculé depuis les prix publics.
+// Coût moyen constaté sur les 200 derniers appels de ce modèle, sinon un ordre de grandeur calculé depuis les prix publics.
 export function coutUnitaire(m: Moteur): { dollars: number; constate: boolean } {
   const modele = modeleChoisi(m);
   const r = un<{ moyenne: number | null; n: number }>(
-    `SELECT avg(r.cout) moyenne, count(r.cout) n FROM reponses r JOIN projets p ON p.id = r.projet_id
-     WHERE p.demo = 0 AND r.moteur = ? AND r.modele = ? AND r.cout IS NOT NULL`, m, modele);
+    `SELECT avg(cout) moyenne, count(cout) n FROM (SELECT r.cout FROM reponses r JOIN projets p ON p.id = r.projet_id
+     WHERE p.demo = 0 AND r.moteur = ? AND r.modele = ? AND r.cout IS NOT NULL ORDER BY r.id DESC LIMIT 200)`, m, modele);
   if (r && r.n >= 5 && r.moyenne !== null) return { dollars: r.moyenne, constate: true };
   return { dollars: estimationParDefaut(m, trouverModele(m, modele)), constate: false };
 }
@@ -86,13 +87,13 @@ async function traiter(t: Tache, projet: Projet, texte: string, signal: AbortSig
     const e = err instanceof ErreurMoteur ? err : new ErreurMoteur('Erreur interne pendant la lecture de la réponse.');
     if (!(err instanceof ErreurMoteur)) console.error('Erreur inattendue du connecteur', t.moteur, err instanceof Error ? err.name : '');
     executer("UPDATE reponses SET statut=?, erreur=?, brut=?, cout=?, duree_ms=?, recu_le=? WHERE id=?",
-      signal.aborted ? 'annule' : 'erreur', e.message, e.brut, e.cout, Date.now() - debut, new Date().toISOString(), t.id);
+      signal.aborted ? 'annule' : 'erreur', e.message, serrer(e.brut), e.cout, Date.now() - debut, new Date().toISOString(), t.id);
     return e;
   }
   // La réponse brute est écrite d'abord, seule. Elle ne devient valide qu'une fois analysée :
   // une panne entre les deux ne peut pas passer pour une absence de la marque.
   executer('UPDATE reponses SET texte=?, brut=?, requetes=?, recherche_web=?, cout=?, duree_ms=?, recu_le=? WHERE id=?',
-    r.texte, r.brut, JSON.stringify(r.requetes), r.rechercheWeb ? 1 : 0, r.cout, Date.now() - debut, new Date().toISOString(), t.id);
+    r.texte, serrer(r.brut), JSON.stringify(r.requetes), r.rechercheWeb ? 1 : 0, r.cout, Date.now() - debut, new Date().toISOString(), t.id);
   valider(t.id, projet.id, r);
   return null;
 }
@@ -171,11 +172,11 @@ export function annuler(id: number) {
 
 function marquerInterrompu(id: number) {
   // Une réponse déjà reçue, donc payée, est analysée depuis son brut au lieu d'être redemandée.
-  const recues = tous<{ id: number; projet_id: number; moteur: Moteur; modele: string; brut: string }>(
+  const recues = tous<{ id: number; projet_id: number; moteur: Moteur; modele: string; brut: string | Uint8Array }>(
     "SELECT id, projet_id, moteur, modele, brut FROM reponses WHERE lancement_id=? AND statut='en_cours' AND brut IS NOT NULL", id);
   for (const r of recues) {
     try {
-      valider(r.id, r.projet_id, RELIRE[r.moteur](r.brut, r.modele));
+      valider(r.id, r.projet_id, RELIRE[r.moteur](deplier(r.brut), r.modele));
     } catch (err) {
       // Une seule réponse illisible ne doit pas bloquer la reprise de la mesure.
       executer("UPDATE reponses SET statut='erreur', erreur=? WHERE id=?", err instanceof ErreurMoteur ? err.message : 'Réponse reçue, analyse impossible.', r.id);

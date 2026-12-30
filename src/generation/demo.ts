@@ -1,4 +1,5 @@
 // Crée le projet d'exemple : marques fictives, domaines en .example (réservés, jamais attribués).
+import { serrer } from '@/base/brut';
 import { executer, transaction, un } from '@/base/connexion';
 import { creerProjet, creerPrompt, enregistrerPersona, listerMarques, listerPrompts, lireProjet } from '@/base/donnees';
 import { MOTEURS, type TypePrompt } from '@/base/types';
@@ -64,7 +65,7 @@ export function creerDemo(maintenant = new Date()): number {
         const s = simuler(projet, { moteur: m, modele, repetition: r, prompt_id: p.id }, p.texte, date, 1 - j / JOURS);
         const rep = executer(
           "INSERT INTO reponses (lancement_id, projet_id, prompt_id, type, moteur, modele, repetition, statut, texte, brut, requetes, recherche_web, recu_le) VALUES (?,?,?,?,?,?,?,'ok',?,?,?,?,?)",
-          l, id, p.id, p.type, m, modele, r, s.texte, s.brut, JSON.stringify(s.requetes), s.rechercheWeb ? 1 : 0, iso).id;
+          l, id, p.id, p.type, m, modele, r, s.texte, serrer(s.brut), JSON.stringify(s.requetes), s.rechercheWeb ? 1 : 0, iso).id;
         enregistrerMentions(rep, s.texte, marques);
         enregistrerSources(rep, s.sources);
       }

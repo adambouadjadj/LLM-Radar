@@ -36,7 +36,7 @@ export default async function Moniteurs({ params }: PropsPage) {
   const montree = active ?? finie;
   const tourne = active?.statut === 'en_cours';
   const cible = listerMarques(projet.id).find((m) => m.cible)!;
-  const direct = montree ? organiques(chargerLignes(projet.id).filter((l) => l.lancement_id === montree.id)) : [];
+  const direct = montree ? organiques(chargerLignes(projet.id, { lancement: montree.id })) : [];
   const suivi = montree ? suivreMesure(montree.id, cible.id) : [];
   // Création : aucune mesure passée n'a encore donné de réponse.
   const guide = !lancements.some((l) => l.valides && l.id !== active?.id);

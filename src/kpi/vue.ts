@@ -1,10 +1,10 @@
 // Assemble les KPI affichés sur une période, moteur par moteur. Les moteurs ne sont jamais additionnés.
+import { base, etatBase } from '@/base/connexion';
 import { listerMarques, listerPrompts } from '@/base/donnees';
-import { MOTEURS, type Marque, type Moteur } from '@/base/types';
+import type { Marque, Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
 import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, neutres, nonSoufflee, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
-import { chargerErreurs, chargerLignes, jourLocal, type Erreur } from './lignes';
-
+import { chargerErreurs, chargerLignes, jourLocal, moteursVus, type Erreur } from './lignes';
 
 
 export function bornes(jours: number, maintenant = new Date()) {
@@ -50,12 +50,28 @@ function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreu
 }
 export type Mesure = ReturnType<typeof mesurer>;
 
-export function vue(projet: number, jours: number, maintenant = new Date()) {
+// D'un écran à l'autre, la base n'a le plus souvent pas bougé : les derniers calculs resservent, et la moindre écriture les jette tous.
+let memoire: { db: unknown; etat: string; vues: Map<string, Vue> } | null = null;
+export function vue(projet: number, jours: number, maintenant = new Date()): Vue {
+  const [db, etat] = [base(), etatBase()];
+  if (memoire?.db !== db || memoire.etat !== etat) memoire = { db, etat, vues: new Map() };
+  const cle = `${projet}|${jours}|${jourLocal(maintenant)}`;
+  const deja = memoire.vues.get(cle);
+  if (deja) return deja;
+  const v = assembler(projet, jours, maintenant);
+  if (memoire.vues.size >= 3) memoire.vues.delete(memoire.vues.keys().next().value!);
+  memoire.vues.set(cle, v);
+  return v;
+}
+
+function assembler(projet: number, jours: number, maintenant: Date) {
   const marques = listerMarques(projet);
   const cible = marques.find((m) => m.cible)!;
-  const toutes = chargerLignes(projet);
-  const echecs = chargerErreurs(projet);
   const b = bornes(jours, maintenant);
+  // Rien avant la période de comparaison : le temps d'ouverture ne dépend pas de l'âge du suivi.
+  const toutes = chargerLignes(projet, { depuis: b.avantDu, sitesDepuis: b.du });
+  const echecs = chargerErreurs(projet, { depuis: b.du });
+  const moteurs = moteursVus(projet);
   const dedans = <T extends { jour: string }>(l: T[]) => l.filter((x) => x.jour >= b.du && x.jour <= b.au);
   const lignes = dedans(toutes);
   const erreurs = dedans(echecs);
@@ -64,9 +80,9 @@ export function vue(projet: number, jours: number, maintenant = new Date()) {
 
   return {
     bornes: b, jours, cible, marques, lignes, avant, erreurs,
-    vide: toutes.length + echecs.length === 0,
+    vide: moteurs.length === 0,
     // Seuls les moteurs déjà interrogés prennent de la place à l'écran.
-    moteurs: MOTEURS.filter((m) => toutes.some((l) => l.moteur === m) || echecs.some((l) => l.moteur === m))
+    moteurs: moteurs
       .map((m) => mesurer(m, lignes.filter((l) => l.moteur === m), avant.filter((l) => l.moteur === m), erreurs.filter((l) => l.moteur === m), marques, cible)),
     prompts: listerPrompts(projet, true).filter((p) => p.statut !== 'archive' || parPrompt.has(p.id)).map((prompt) => {
       const l = parPrompt.get(prompt.id) ?? [];
@@ -76,4 +92,4 @@ export function vue(projet: number, jours: number, maintenant = new Date()) {
     }),
   };
 }
-export type Vue = ReturnType<typeof vue>;
+export type Vue = ReturnType<typeof assembler>;

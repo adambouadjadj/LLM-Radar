@@ -14,7 +14,8 @@ export function listerLancements(projet: number, limite = 30): Bilan[] {
     `SELECT l.*, count(r.id) total, sum(r.statut='ok') valides, sum(r.statut='erreur') erreurs, sum(r.statut='annule') annulees,
        sum(r.statut IN ('attente','en_cours')) restantes, count(DISTINCT r.prompt_id) prompts, max(r.repetition) repetitions,
        CASE WHEN count(r.cout) + l.cout_echecs > 0 THEN total(r.cout) + l.cout_echecs END cout, group_concat(DISTINCT r.moteur) moteurs
-     FROM lancements l JOIN reponses r ON r.lancement_id = l.id WHERE l.projet_id = ? GROUP BY l.id ORDER BY l.id DESC LIMIT ?`, projet, limite)
+     FROM lancements l JOIN reponses r ON r.lancement_id = l.id
+     WHERE l.id IN (SELECT id FROM lancements WHERE projet_id = ? ORDER BY id DESC LIMIT ?) GROUP BY l.id ORDER BY l.id DESC`, projet, limite)
     .map((l) => ({ ...l, moteurs: MOTEURS.filter((m) => l.moteurs.split(',').includes(m)), recues: l.total - l.restantes }));
 }
 

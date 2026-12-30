@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { deplier } from '@/base/brut';
 import { base, executer, ouvrir, tous, un, utiliserBase } from '@/base/connexion';
 import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
@@ -12,6 +13,7 @@ import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
 import { annuler, attente, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
 import { aDesReponses, finNonVue, listerEchecs, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
+import { pauses } from '@/moteurs/http';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
 import { filtrer, type Filtre } from '@/kpi/filtre';
@@ -39,6 +41,7 @@ const ok = (texte: string) => (r: Recu) => ({
 beforeAll(async () => {
   process.env.LLM_RADAR_DATA = dossier;
   attente.demo = 0;
+  pauses.reseau = [0, 0, 0];
   serveur = createServer((q, s) => {
     let t = '';
     q.on('data', (m) => (t += m));
@@ -69,6 +72,9 @@ beforeEach(() => {
   creerPrompt(projet, 'info', 'Quelle croisière choisir ?');
   creerPrompt(projet, 'marque', 'Que vaut Escale Bleue ?');
 });
+// Tout ce qui est en base, réponses brutes dépliées : une clé cachée dans un contenu compressé serait vue.
+const toutEnClair = () => JSON.stringify(tous<{ brut: string | Uint8Array | null }>('SELECT * FROM reponses').map((r) => ({ ...r, brut: r.brut && deplier(r.brut) })));
+const brutDe = (sql: string) => deplier(un<{ brut: string | Uint8Array }>(sql)!.brut);
 const statuts = () => Object.fromEntries(tous<{ statut: string; n: number }>('SELECT statut, count(*) n FROM reponses GROUP BY statut').map((l) => [l.statut, l.n]));
 
 describe('lancement', () => {
@@ -97,6 +103,16 @@ describe('lancement', () => {
     const domaine = openai!.domaines[0]!;
     // Le chiffre affiché et la liste ouverte derrière lui donnent le même compte.
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: 'openai', base: 'organique', site: domaine.domaine, usage: 'citee' })).toHaveLength(domaine.reponses);
+  });
+
+  it('ne ressert un calcul que si rien n a changé en base', async () => {
+    repondre = ok('Escale Bleue');
+    await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+    const v = vue(projet, 30);
+    expect(vue(projet, 30)).toBe(v);
+    expect(vue(projet, 7)).not.toBe(v);
+    executer("UPDATE marques SET nom='Escale Verte' WHERE cible=1");
+    expect(vue(projet, 30).cible.nom).toBe('Escale Verte');
   });
 
   it('suit une mesure trait par trait, erreurs comprises', async () => {
@@ -208,7 +224,7 @@ describe('lancement', () => {
     await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 10, origine: 'manuel' }));
     expect(statuts()).toEqual({ erreur: 20 });
     expect(recus.length).toBeLessThanOrEqual(3);
-    expect(JSON.stringify(tous('SELECT * FROM reponses'))).not.toContain('cle-essai');
+    expect(toutEnClair()).not.toContain('cle-essai');
   });
 
   it('garde le détail d un refus de quota, sans la clé', async () => {
@@ -216,8 +232,39 @@ describe('lancement', () => {
     await executerLancement(creerLancement(projet, { moteurs: ['gemini'], repetitions: 5, origine: 'manuel' }));
     expect(recus.length).toBeLessThanOrEqual(3);
     expect(un('SELECT DISTINCT erreur FROM reponses')).toEqual({ erreur: expect.stringMatching(/^Limite du jour/) });
-    expect(un('SELECT brut FROM reponses WHERE brut IS NOT NULL')).toEqual({ brut: expect.stringContaining('PerDay') });
-    expect(JSON.stringify(tous('SELECT * FROM reponses'))).not.toContain('cle-essai');
+    expect(brutDe('SELECT brut FROM reponses WHERE brut IS NOT NULL')).toContain('PerDay');
+    expect(toutEnClair()).not.toContain('cle-essai');
+  });
+
+  it.each([
+    ['openai', 429, { type: 'insufficient_quota', code: 'project_spend_limit_exceeded', message: 'x' }, /^Plafond de dépense/],
+    ['openai', 429, { code: 'credit_balance_exhausted', message: 'x' }, /^Crédit épuisé/],
+    ['gemini', 400, { status: 'FAILED_PRECONDITION', message: 'Gemini API free tier is not available in your country. Please enable billing on your project in Google AI Studio.' }, /^Offre gratuite/],
+  ] as const)('ne réessaie pas un refus qui dépend du compte : %s %i', async (moteur, statut, error, attendu) => {
+    repondre = () => ({ statut, corps: { error } });
+    const id = creerLancement(projet, { moteurs: [moteur], repetitions: 5, origine: 'manuel' });
+    await executerLancement(id);
+    expect(recus.length).toBeLessThanOrEqual(3);
+    expect(un('SELECT DISTINCT erreur FROM reponses')).toEqual({ erreur: expect.stringMatching(attendu) });
+    expect(resumerEchecs(listerEchecs(id))[0]!.quoi).not.toContain('non reconnue');
+  });
+
+  it('refait un appel jamais parti, au retour du réseau', async () => {
+    repondre = ok('ok');
+    const vrai = globalThis.fetch;
+    let coupures = 0;
+    globalThis.fetch = (...a) => (coupures++ < 3 ? Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })) : vrai(...a));
+    try {
+      await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+      expect(statuts()).toEqual({ ok: 2 });
+      // Connexion coupée après l'envoi : l'appel a pu être facturé, on ne le refait pas.
+      let envois = 0;
+      globalThis.fetch = () => { envois++; return Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } })); };
+      await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+      expect(envois).toBe(2);
+    } finally {
+      globalThis.fetch = vrai;
+    }
   });
 
   it('arrête un moteur qui ne répond plus, sans bloquer les autres', async () => {
@@ -333,7 +380,7 @@ describe('lancement', () => {
     base().exec("CREATE TRIGGER panne BEFORE INSERT ON mentions BEGIN SELECT RAISE(ABORT, 'panne'); END");
     await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
     expect(statuts()).toEqual({ erreur: 2 });
-    expect(un<{ brut: string }>('SELECT brut FROM reponses WHERE id=1')!.brut).toContain('Escale Bleue');
+    expect(brutDe('SELECT brut FROM reponses WHERE id=1')).toContain('Escale Bleue');
   });
 });
 
@@ -385,6 +432,18 @@ describe('planification', () => {
     verifierMoniteurs();
     expect(un('SELECT count(*) n FROM lancements')).toEqual({ n: 1 });
     await expect.poll(() => lireLancement(1)!.statut).toBe('termine');
+  });
+  it('un passage dû pendant une autre mesure part après elle', async () => {
+    repondre = ok('ok');
+    for (const nom of ['A', 'B']) executer(`INSERT INTO moniteurs (projet_id, nom, moteurs, repetitions, frequence, prochain_le) VALUES (?, ?, '["openai"]', 1, 'hebdomadaire', '2020-01-01T00:00:00.000Z')`, projet, nom);
+    verifierMoniteurs();
+    expect(tous('SELECT moniteur_id FROM lancements')).toEqual([{ moniteur_id: 1 }]);
+    expect(un('SELECT prochain_le FROM moniteurs WHERE id=2')).toEqual({ prochain_le: '2020-01-01T00:00:00.000Z' });
+    await expect.poll(() => lireLancement(1)!.statut).toBe('termine');
+    verifierMoniteurs();
+    expect(tous('SELECT moniteur_id FROM lancements')).toEqual([{ moniteur_id: 1 }, { moniteur_id: 2 }]);
+    await expect.poll(() => lireLancement(2)!.statut).toBe('termine');
+    expect(tous('SELECT * FROM reglages')).toEqual([]);
   });
 });
 

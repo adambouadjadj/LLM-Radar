@@ -24,20 +24,27 @@ export function clePage(url: string): string {
 
 export const cleRequete = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim();
 
-// Pages et recherches de chaque réponse, une fois chacune. Citée l'emporte sur consultée.
-export function chargerDetails(projet: number): Details {
-  const d: Details = new Map(tous<{ id: number; requetes: string }>("SELECT id, requetes FROM reponses WHERE projet_id = ? AND statut = 'ok'", projet)
-    .map((r) => [r.id, { pages: [], requetes: [...new Set((JSON.parse(r.requetes) as string[]).map(cleRequete).filter(Boolean))] }]));
-  for (const s of tous<{ reponse_id: number; url: string; domaine: string; titre: string; citee: number }>(
-    'SELECT s.reponse_id, s.url, s.domaine, s.titre, s.citee FROM sources s JOIN reponses r ON r.id = s.reponse_id WHERE r.projet_id = ? ORDER BY s.id', projet)) {
-    const pages = d.get(s.reponse_id)?.pages;
-    if (!pages) continue;
-    const cle = clePage(s.url);
-    const deja = pages.find((p) => p.cle === cle);
-    if (!deja) pages.push({ cle, domaine: s.domaine, titre: s.titre, citee: Boolean(s.citee) });
-    else {
-      deja.citee ||= Boolean(s.citee);
-      deja.titre ||= s.titre;
+// Pages et recherches des réponses demandées, une fois chacune. Citée l'emporte sur consultée.
+export function chargerDetails(reponses: Ligne[], quoi: { pages?: boolean; requetes?: boolean }): Details {
+  const ids = JSON.stringify(reponses.map((x) => x.id));
+  const cles = new Map<string, string>(); // les mêmes pages reviennent sans cesse : chaque adresse n'est lue qu'une fois
+  const d: Details = new Map(reponses.map((x) => [x.id, { pages: [], requetes: [] }]));
+  if (quoi.requetes) for (const r of tous<{ id: number; requetes: string }>('SELECT id, requetes FROM reponses WHERE id IN (SELECT value FROM json_each(?))', ids)) {
+    d.get(r.id)!.requetes = [...new Set((JSON.parse(r.requetes) as string[]).map(cleRequete).filter(Boolean))];
+  }
+  if (quoi.pages) for (const r of tous<{ id: number; vues: string }>(
+    `SELECT reponse_id id, json_group_array(json_array(url, domaine, titre, citee) ORDER BY id) vues FROM sources
+     WHERE reponse_id IN (SELECT value FROM json_each(?)) GROUP BY reponse_id`, ids)) {
+    const pages = d.get(r.id)!.pages;
+    for (const [url, domaine, titre, citee] of JSON.parse(r.vues) as [string, string, string, number][]) {
+      let cle = cles.get(url);
+      if (cle === undefined) cles.set(url, cle = clePage(url));
+      const deja = pages.find((p) => p.cle === cle);
+      if (!deja) pages.push({ cle, domaine, titre, citee: Boolean(citee) });
+      else {
+        deja.citee ||= Boolean(citee);
+        deja.titre ||= titre;
+      }
     }
   }
   return d;

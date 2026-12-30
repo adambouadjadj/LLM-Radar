@@ -3,7 +3,7 @@ import { adresse, lireJours, lireMoteur, lirePage } from '@/composants/adresse';
 import { Compte, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
 import { intervalle, nb, pct, pluriel } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
-import { baseSources, chargerDetails, classerRequetes, classerSources, manques, presenceNeutre, type LigneSource } from '@/kpi/sources';
+import { baseSources, chargerDetails, classerRequetes, classerSources, manques, presenceNeutre, type Details, type LigneSource } from '@/kpi/sources';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
@@ -48,7 +48,8 @@ export default async function Sources({ params, searchParams }: PropsPage) {
   const choix = VUES.find(([x]) => x === sp.vue)?.[0] ?? '';
   const nom = CATALOGUE[moteur].nom;
   const base = baseSources(v.lignes.filter((x) => x.moteur === moteur), v.cible.id);
-  const details = chargerDetails(projet.id);
+  // Les domaines sont déjà dans chaque réponse : seules les pages et les recherches demandent une lecture de plus.
+  const details: Details = choix ? chargerDetails(base, { pages: choix === 'pages', requetes: choix === 'recherches' }) : new Map();
   const concurrents = v.marques.some((x) => !x.cible);
   const manque = choix !== 'recherches' && concurrents && sp.voir === 'manques';
   const etat = { jours: v.jours, moteur, vue: choix, voir: manque ? 'manques' : undefined };
