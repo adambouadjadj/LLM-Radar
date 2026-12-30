@@ -3,7 +3,7 @@ import type { Mesure } from '@/kpi/vue';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Barres, Evolution, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
-import { comparer, dec, intervalle, pct, phraseRang, pluriel } from '@/composants/format';
+import { comparer, dec, intervalle, nb, pct, phraseRang, pluriel } from '@/composants/format';
 import { Courbe, Echogramme, type LigneEcho } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { Croix, ERREUR, Legende } from '@/composants/signes';
@@ -93,7 +93,7 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
   const tri = sp.tri === 'bas' ? 'bas' : '';
   const echo = preparer(v, montres, tri === 'bas');
   const premier = montres.find((m) => m.neutres > 0);
-  const web = montres.filter((m) => m.domaines.length > 0);
+  const web = montres.filter((m) => m.domaines.length + m.consultes.length > 0);
   return (
     <>
       <Tete titre={projet.nom} outils={lancer}>
@@ -126,14 +126,24 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
             )}
             {web.map((m) => (
               <section key={m.moteur}>
-                <div className="entete"><div><h2>Domaines cités par {nom(m)}</h2><p>Réponses qui citent le domaine en source.</p></div></div>
-                <Barres lignes={m.domaines.slice(0, 6).map((d) => ({
+                <div className="entete"><div><h2>Domaines cités par {nom(m)}</h2><p>{m.domaines.length ? 'Réponses qui citent le domaine en source.' : 'Aucune réponse ne cite de source sur la période.'}</p></div></div>
+                {m.domaines.length > 0 && <Barres lignes={m.domaines.slice(0, 6).map((d) => ({
                   cle: d.domaine, nom: d.domaine, valeur: d.reponses, texte: String(d.reponses), moi: d.domaine === v.cible.domaine,
                   href: adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', source: d.domaine }),
-                }))} />
+                }))} />}
+                {m.consultes.length > 0 && (
+                  <>
+                    <div className="entete" style={{ marginTop: 28 }}><div><h2>Sites consultés par {nom(m)}</h2>
+                      <p>Réponses où sa recherche a renvoyé le site sans que le texte le cite. Ne compte pas dans « Site cité ».{m.consultes.length > 6 && ` 6 sites affichés sur ${nb(m.consultes.length)}.`}</p></div></div>
+                    <Barres lignes={m.consultes.slice(0, 6).map((d) => ({
+                      cle: d.domaine, nom: d.domaine, valeur: d.reponses, texte: String(d.reponses), moi: d.domaine === v.cible.domaine,
+                      href: adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', consulte: d.domaine }),
+                    }))} />
+                  </>
+                )}
               </section>
             ))}
-            {!web.length && <section><h2>Domaines cités</h2><p className="doux" style={{ marginTop: 8 }}>{moteur === 'gemini' ? 'Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.' : 'Aucune réponse ne cite de source sur la période. Les pages consultées par le moteur sont listées dans Réponses.'}</p></section>}
+            {!web.length && <section><h2>Domaines cités</h2><p className="doux" style={{ marginTop: 8 }}>{moteur === 'gemini' ? 'Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.' : 'Aucune réponse ne cite de source sur la période.'}</p></section>}
           </div>
         </div>
       )}

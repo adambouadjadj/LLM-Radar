@@ -40,7 +40,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
     f.etat === 'valide' && 'Hors appels en erreur',
     f.base === 'organique' && 'Hors prompts qui nomment votre marque', f.base === 'neutre' && 'Prompts qui ne nomment aucune marque suivie',
     autre && `Marque : ${autre}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
-    f.source && `Source : ${f.source}`, f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
+    f.source && `Source : ${f.source}`, f.consulte && `Site consulté sans être cité : ${f.consulte}`, f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
   ].filter(Boolean).join(', ');
   const base = new URLSearchParams(Object.entries(etat).filter(([k, x]) => x !== undefined && k !== 'prompt').map(([k, x]) => [k, String(x)])).toString();
 

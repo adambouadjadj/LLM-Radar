@@ -8,6 +8,7 @@ export type Ligne = {
   nommees: number[];
   mentions: { marque_id: number; rang: number }[];
   domaines: string[]; // domaines cités, sans doublon
+  consultes: string[]; // domaines vus par la recherche du moteur, mais non cités dans cette réponse
   siteCite: boolean;
 };
 
@@ -56,11 +57,17 @@ export function partDeVoix(l: Ligne[], marques: number[]): PartDeVoix[] {
     .sort((a, b) => b.reponses - a.reponses);
 }
 
-export function domainesCites(l: Ligne[]): { domaine: string; reponses: number }[] {
+type Compte = { domaine: string; reponses: number }[];
+
+function compter(l: Ligne[], cle: 'domaines' | 'consultes'): Compte {
   const n = new Map<string, number>();
-  for (const x of l) for (const d of x.domaines) n.set(d, (n.get(d) ?? 0) + 1);
+  for (const x of l) for (const d of x[cle]) n.set(d, (n.get(d) ?? 0) + 1);
   return [...n].map(([domaine, reponses]) => ({ domaine, reponses })).sort((a, b) => b.reponses - a.reponses || a.domaine.localeCompare(b.domaine));
 }
+
+export const domainesCites = (l: Ligne[]) => compter(l, 'domaines');
+// Vide pour un moteur qui ne donne pas la liste des pages consultées.
+export const domainesConsultes = (l: Ligne[]) => compter(l, 'consultes');
 
 export const siteCite = (l: Ligne[]): Taux | null => {
   const avecRecherche = l.filter((x) => x.recherche_web);

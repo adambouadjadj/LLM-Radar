@@ -32,6 +32,7 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Rang | place de la marque parmi les marques suivies, par nombre de réponses à des prompts neutres qui la nomment. Même nombre, même rang. « Derrière » ou « devant » seulement si l'écart est net : test binomial exact à 5 % sur les réponses qui citent l'une des deux marques sans l'autre, soit au moins 6 contre 0. Sinon « proche de » |
 | Évolution face aux autres | présence, part de voix ou position de chaque marque, jour par jour, sur les prompts neutres et le modèle le plus récent. Prompts de référence : ceux mesurés au moins un jour sur deux, à poids égal. Un jour qui en a moins des deux tiers est écarté. Un prompt sans réponse un jour gardé y prend sa moyenne des autres jours gardés, et l'écran dit combien de prompts ont répondu |
 | Domaines cités | nombre de réponses qui citent le domaine comme source, une fois par réponse |
+| Sites consultés | nombre de réponses où la recherche du moteur a renvoyé le domaine sans que la réponse le cite, une fois par réponse. Affiché à part, jamais compté dans « Site cité ». Rien pour un moteur qui ne donne pas cette liste |
 | Site cité | part des réponses avec recherche web qui citent le domaine de la marque |
 | Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |
 

@@ -88,7 +88,7 @@ describe('lancement', () => {
     expect(v.moteurs.map((m) => m.moteur)).toEqual(['openai', 'perplexity', 'gemini']);
     for (const m of v.moteurs) expect(m).toMatchObject({ reponses: 4, organiques: 2, position: 2, presence: { oui: 2, n: 2 } });
     const [openai, , gemini] = v.moteurs;
-    expect(gemini).toMatchObject({ siteCite: null, domaines: [] });
+    expect(gemini).toMatchObject({ siteCite: null, domaines: [], consultes: [] });
     const domaine = openai!.domaines[0]!;
     // Le chiffre affiché et la liste ouverte derrière lui donnent le même compte.
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: 'openai', base: 'organique', source: domaine.domaine })).toHaveLength(domaine.reponses);
@@ -120,6 +120,22 @@ describe('lancement', () => {
     await executerLancement(creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' }));
     expect(tous('SELECT titre, citee, numero FROM sources ORDER BY id')).toEqual([{ titre: 'Accueil', citee: 1, numero: 1 }, { titre: 'M', citee: 0, numero: 2 }]);
     expect(vue(projet, 7).moteurs[0]!.siteCite).toMatchObject({ oui: 1, n: 1 });
+  });
+
+  it('compte à part un site consulté sans être cité', async () => {
+    repondre = () => ({ statut: 200, corps: { status: 'completed', output: [
+      { type: 'search_results', queries: ['q'], results: [{ id: 1, url: 'https://media.example/a' }, { id: 2, url: 'https://media.example/b' }, { id: 3, url: 'https://www.escale-bleue.example/x' }, { id: 4, url: 'https://autre.example/' }] },
+      { type: 'message', content: [{ type: 'output_text', text: 'Voir https://autre.example/page' }] }] } });
+    executer("UPDATE prompts SET statut='pause' WHERE type='marque'");
+    await executerLancement(creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' }));
+    const v = vue(projet, 7);
+    // Deux pages du même site comptent une fois. Un site cité n'est pas aussi compté comme seulement consulté.
+    expect(v.moteurs[0]).toMatchObject({
+      siteCite: { oui: 0, n: 1 }, domaines: [{ domaine: 'autre.example', reponses: 1 }],
+      consultes: [{ domaine: 'escale-bleue.example', reponses: 1 }, { domaine: 'media.example', reponses: 1 }],
+    });
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { base: 'organique', consulte: 'media.example' })).toHaveLength(1);
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { consulte: 'autre.example' })).toHaveLength(0);
   });
 
   it('compte le coût d une réponse tronquée', async () => {

@@ -18,7 +18,7 @@ export function lireFiltre(p: Params): Filtre {
   const jour = texte(p, 'jour');
   return {
     etat: parmi(p, 'etat', ['citee', 'absente', 'erreur', 'valide'] as const), moteur: lireMoteur(p), prompt: entier(p, 'prompt'), lancement: entier(p, 'lancement'),
-    type: parmi<TypePrompt>(p, 'type', TYPES_PROMPT), source: texte(p, 'source')?.slice(0, 300), base: parmi(p, 'base', ['organique', 'neutre'] as const),
+    type: parmi<TypePrompt>(p, 'type', TYPES_PROMPT), source: texte(p, 'source')?.slice(0, 300), consulte: texte(p, 'consulte')?.slice(0, 300), base: parmi(p, 'base', ['organique', 'neutre'] as const),
     marque: entier(p, 'marque'), rang: entier(p, 'rang'), jour: jour && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : undefined,
   };
 }

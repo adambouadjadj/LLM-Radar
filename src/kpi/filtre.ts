@@ -5,7 +5,7 @@ import type { Erreur } from './lignes';
 
 export type Filtre = {
   etat?: 'citee' | 'absente' | 'erreur' | 'valide'; // valide : toutes sauf les erreurs
-  moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; source?: string;
+  moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; source?: string; consulte?: string;
   // organique : hors prompts qui nomment la marque. neutre : prompts qui ne nomment aucune marque suivie.
   base?: 'organique' | 'neutre'; marque?: number; rang?: number;
 };
@@ -22,10 +22,11 @@ export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Fi
   if (f.etat === 'citee') l = l.filter((x) => nomme(x, marque));
   if (f.etat === 'absente') l = l.filter((x) => !nomme(x, marque));
   if (f.source) l = l.filter((x) => x.domaines.includes(f.source!));
+  if (f.consulte) l = l.filter((x) => x.consultes.includes(f.consulte!));
   if (f.rang) l = l.filter((x) => { const r = rangDe(x, marque); return r !== null && (f.rang === 4 ? r >= 4 : r === f.rang); });
 
   // Une erreur n'a ni marque, ni source, ni rang : elle ne sort que sans ces filtres.
-  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.source && !f.rang && !f.marque);
+  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.source && !f.consulte && !f.rang && !f.marque);
   const e = avecErreurs ? erreurs.filter(commun) : [];
   const ligne = (x: Erreur) => ({ id: x.id, prompt_id: x.prompt_id, lancement_id: x.lancement_id, repetition: x.repetition, moteur: x.moteur, jour: x.jour });
   return [

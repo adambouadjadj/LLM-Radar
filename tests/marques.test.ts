@@ -7,7 +7,7 @@ import { partageNet } from '@/kpi/stats';
 let n = 0;
 // Une réponse qui nomme ces marques, dans cet ordre. La marque suivie est la 1.
 const r = (rangs: number[], x: Partial<Ligne> = {}): Ligne => ({
-  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], siteCite: false,
+  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], siteCite: false,
   mentions: rangs.map((marque_id, i) => ({ marque_id, rang: i + 1 })), ...x,
 });
 const fois = (k: number, rangs: number[], x?: Partial<Ligne>) => Array.from({ length: k }, () => r(rangs, x));

@@ -2,7 +2,7 @@
 import { listerMarques, listerPrompts } from '@/base/donnees';
 import { MOTEURS, type Marque, type Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { classer, domainesCites, duel, evolution, grouper, neutres, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
+import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, neutres, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
 import { chargerErreurs, chargerLignes, jourLocal, type Erreur } from './lignes';
 
 
@@ -34,6 +34,7 @@ function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreu
     position: position(l, cible.id),
     siteCite: siteCite(l),
     domaines: domainesCites(l),
+    consultes: domainesConsultes(l),
     marques: partDeVoix(l, marques.map((m) => m.id)).map((p) => ({
       ...p, marque: marques.find((m) => m.id === p.marque_id)!, position: position(l, p.marque_id), duel: duel(l, cible.id, p.marque_id),
     })),

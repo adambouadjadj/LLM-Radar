@@ -52,6 +52,8 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
     ...citees.filter((m) => m.domaine && alea() < 0.55).map((m) => ({ url: `https://www.${m.domaine}/`, titre: m.nom })),
     ...MEDIAS.filter(() => alea() < 0.5).map((d) => ({ url: `https://www.${d}/dossier-croisieres`, titre: `Dossier croisières, ${d}` })),
   ] : [];
+  // Les médias non cités servent de pages consultées.
+  const consultees = web ? MEDIAS.filter((d) => !sources.some((s) => s.url.includes(`www.${d}/`))).map((d) => ({ url: `https://www.${d}/dossier-croisieres`, titre: `Dossier croisières, ${d}` })) : [];
   const choix = <T,>(l: T[]) => l[Math.floor(alea() * l.length)]!;
   const marqueur = (i: number) => {
     const s = sources[i];
@@ -70,7 +72,7 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
     r = lireReponseOpenAI(JSON.stringify({
       status: 'completed',
       output: [
-        { type: 'web_search_call', status: 'completed', action: { type: 'search', queries: requetes, sources: sources.map((s) => ({ type: 'url', url: s.url })) } },
+        { type: 'web_search_call', status: 'completed', action: { type: 'search', queries: requetes, sources: [...sources, ...consultees].map((s) => ({ type: 'url', url: s.url })) } },
         { type: 'message', content: [{ type: 'output_text', text: texte, annotations: sources.map((s) => ({ type: 'url_citation', url: s.url, title: s.titre })) }] },
       ],
     }), t.modele);
@@ -78,7 +80,7 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
     r = lireReponsePerplexity(JSON.stringify({
       status: 'completed',
       output: [
-        { type: 'search_results', queries: requetes, results: sources.map((s, i) => ({ id: i + 1, url: s.url, title: s.titre })) },
+        { type: 'search_results', queries: requetes, results: [...sources, ...consultees].map((s, i) => ({ id: i + 1, url: s.url, title: s.titre })) },
         { type: 'message', content: [{ type: 'output_text', text: texte }] },
       ],
     }));

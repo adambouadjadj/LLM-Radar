@@ -58,7 +58,7 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 - Les relances programmées partent seulement si l'application est ouverte. Un passage manqué est rattrapé une fois à la réouverture.
 - La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
 - Seul Perplexity a été essayé avec une vraie clé, sur 3 appels. OpenAI et Gemini n'ont pas encore été essayés avec une vraie clé, seulement avec des réponses simulées.
-- Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les pages consultées se lisent réponse par réponse.
+- Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les sites consultés sont comptés à part sur le dashboard.
 
 ## Données et sécurité
 
