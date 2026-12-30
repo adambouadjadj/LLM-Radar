@@ -24,6 +24,9 @@ export function listerCopies(dossier: string): Copie[] {
   }).sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
+// Nettoyage après un échec : s'il échoue aussi, c'est la première erreur qui doit être dite.
+const jeter = (chemin: string) => { try { rmSync(chemin, { force: true }); } catch { /* rien à nettoyer */ } };
+
 // Une copie en cours porte un autre nom : coupée au milieu, elle ne passe jamais pour une sauvegarde.
 function finir(dossier: string, provisoire: string, nom: string, genre: Genre) {
   renameSync(provisoire, join(dossier, nom));
@@ -40,7 +43,7 @@ export function copierAvantMigration(db: DatabaseSync, chemin: string, version: 
     db.prepare('VACUUM INTO ?').run(provisoire);
     finir(dossier, provisoire, `avant-version-${version}-${horodatage(maintenant)}.sqlite`, 'version');
   } catch (err) {
-    rmSync(provisoire, { force: true });
+    jeter(provisoire);
     throw new Error(`Copie de sécurité impossible avant la mise à jour de la base : ${err instanceof Error ? err.message : 'erreur inconnue'}. La base n'a pas été modifiée. Vérifiez la place sur le disque.`);
   }
 }
@@ -59,7 +62,7 @@ export async function copierSiBesoin(db: DatabaseSync, dossier: string, maintena
     finir(dossier, provisoire, `radar-${horodatage(maintenant)}.sqlite`, 'semaine');
     return true;
   } catch (err) {
-    rmSync(provisoire, { force: true });
+    jeter(provisoire);
     throw err;
   } finally {
     enCours = false;
