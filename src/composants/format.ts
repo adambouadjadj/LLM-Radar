@@ -1,5 +1,9 @@
 import type { Classement } from '@/kpi/calcul';
-import type { Taux } from '@/kpi/stats';
+import { tauxDifferents, type Taux } from '@/kpi/stats';
+
+// Espaces insécables du français, posées à l'affichage seulement : « 2 500 » et « ? » ne passent plus seuls à la ligne.
+// Même longueur que l'original : les positions des marques restent justes.
+export const typo = (t: string) => t.replace(/ (?=[?!:;\u00bb%\u20ac])|(?<=\u00ab) |(?<=\d) (?=\d{3}(?!\d))/g, '\u00a0');
 
 const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const un = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -37,11 +41,14 @@ function classerMoteurs(l: { nom: string; presence: Taux }[]): string {
   const noms = (t: Taux) => enListe(l.filter((x) => a(x.presence) === a(t)).map((x) => x.nom));
   if (haut.presence.oui === 0) return `Jamais cité chez ${noms(haut.presence)}.`;
   if (a(haut.presence) === a(bas.presence)) return `Cité aussi souvent chez ${noms(haut.presence)} (${a(haut.presence)}).`;
+  // Le premier et le dernier ne se distinguent pas du hasard : on donne les taux, sans désigner de gagnant.
+  if (!tauxDifferents(haut.presence, bas.presence)) return `Cité chez ${enListe(l.map((x) => `${x.nom} (${a(x.presence)})`))} : écart trop petit pour les départager.`;
   return `Le plus souvent cité chez ${noms(haut.presence)} (${a(haut.presence)}), le moins chez ${noms(bas.presence)} (${a(bas.presence)}).`;
 }
 
 // Le rang ne dit « derrière » ou « devant » que si l'écart est net, sinon « proche de ».
 export function phraseRang(c: Classement, nom: (id: number) => string): string {
+  if (!c.oui) return `Jamais cité sur les ${c.n} réponses aux prompts sans marque`;
   const mots = { egalite: 'à égalité avec', derriere: 'derrière', devant: 'devant', proche: 'proche de' };
   return `${rang(c.rang)} sur ${c.total} hors prompts avec marque, ${mots[c.lien]} ${enListe(c.voisins.map(nom))}`;
 }

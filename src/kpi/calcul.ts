@@ -96,14 +96,14 @@ export function duel(l: Ligne[], cible: number, autre: number): { devant: number
 }
 
 // Place de la marque suivie parmi les marques suivies, sur les prompts neutres. Même compte, même rang.
-export type Classement = { rang: number; total: number; lien: 'egalite' | 'derriere' | 'devant' | 'proche'; voisins: number[] };
+export type Classement = { rang: number; total: number; oui: number; n: number; lien: 'egalite' | 'derriere' | 'devant' | 'proche'; voisins: number[] };
 export function classer(l: Ligne[], marques: number[], cible: number): Classement | null {
   const base = neutres(l);
   const scores = marques.map((id) => ({ id, n: base.filter((x) => nomme(x, id)).length }));
   const moi = scores.find((s) => s.id === cible);
   if (!moi || marques.length < 2 || !scores.some((s) => s.n > 0)) return null;
   const autres = scores.filter((s) => s.id !== cible);
-  const place = { rang: 1 + autres.filter((s) => s.n > moi.n).length, total: marques.length };
+  const place = { rang: 1 + autres.filter((s) => s.n > moi.n).length, total: marques.length, oui: moi.n, n: base.length };
   const egaux = autres.filter((s) => s.n === moi.n);
   if (egaux.length) return { ...place, lien: 'egalite', voisins: egaux.map((s) => s.id) };
   // Voisin : la marque juste au-dessus, ou juste en dessous pour la première.

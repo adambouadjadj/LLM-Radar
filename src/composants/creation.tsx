@@ -76,7 +76,7 @@ function Bilan({ site, aide, trouves, remplis, proposes, suivis }: { site: strin
   const aller = (k: string) => { const c = document.querySelector<HTMLElement>(k === 'concurrents' ? '.concurrents textarea' : `[name=${k}]`); c?.scrollIntoView({ block: 'center' }); c?.focus({ preventScroll: true }); };
   const lien = ([k, nom, role]: readonly [string, string, string]) => <li key={k}><button type="button" className="lien" onClick={() => aller(k)}>{majuscule(nom)}</button>{role && `, ${role}`}</li>;
   return (
-    <div className="bilan">
+    <div className="lu-site">
       {site && <div><h2>Trouvé sur {site}</h2><p>{lus.length ? <>{majuscule(enListe(lus))}. Relisez avant de continuer.</> : 'Rien d\'exploitable sur la page.'}</p>{aide && <p className="aide">{aide} a complété à partir de la page : ses propositions sont à vérifier.</p>}</div>}
       <div><h2>À compléter</h2>{utiles.length ? <ul>{utiles.map(lien)}</ul> : <p>L&apos;essentiel est rempli.</p>}</div>
       {autres.length > 0 && <div><h2>Facultatif</h2><ul>{autres.map(lien)}</ul></div>}

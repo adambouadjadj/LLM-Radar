@@ -25,7 +25,8 @@ function Mur({ m, nom }: { m: SuiviMoteur; nom: string }) {
 function etatDe(m: SuiviMoteur, tourne: boolean): string {
   if (m.enCours && tourne) return `${pluriel(m.enCours, 'appel')} en cours`;
   if (m.recues < m.cases.length) return tourne ? 'en attente' : `${nb(m.cases.length - m.recues)} à demander`;
-  return m.erreurs === m.cases.length ? 'en échec' : 'terminé';
+  if (m.erreurs === m.cases.length) return 'en échec';
+  return m.erreurs ? `terminé, dont ${pluriel(m.erreurs, 'erreur')}` : 'terminé';
 }
 
 export function Mesure({ moteurs, presences, tourne, reste, children }: {

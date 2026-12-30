@@ -11,6 +11,13 @@ describe('détection des marques', () => {
     expect(nb('ESCALE-BLEUE, escalebleue et Escale  bleue', eb)).toBe(3);
     expect(nb('Croisieres Élan', e(1, 'Croisières Elan'))).toBe(1);
   });
+  it('accepte l\'accord en nombre d\'un nom composé, pas d\'un mot seul', () => {
+    expect(nb('Chez Cap Horizons ou CapHorizon', e(1, 'Cap Horizon'))).toBe(2);
+    expect(nb('Chez Cap Horizon', e(1, 'Cap Horizons'))).toBe(1);
+    expect(nb('des oranges', e(1, 'Orange'))).toBe(0);
+    expect(mentions('Chez Cap Horizons', [e(1, 'Cap Horizon'), e(2, 'Cap Horizons')]).map((x) => x.id)).toEqual([2]);
+    expect(nb('Voir caphorizons.example', e(1, 'Cap Horizon'))).toBe(0);
+  });
   it('exige des mots entiers', () => {
     expect(nb('Les escales bleues sont belles', eb)).toBe(0);
     expect(nb('Une costarde', e(1, 'Costa'))).toBe(0);

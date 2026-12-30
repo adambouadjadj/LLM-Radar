@@ -71,7 +71,7 @@ export default async function Prompts({ params }: PropsPage) {
                       const vers = (etat: string) => adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id, etat });
                       return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <>
                         <Lien href={vers(p.oui ? 'citee' : 'valide')} data-tip="Sur 30 jours">{pct(p.taux)}</Lien>
-                        <small className="sous"><Compte n={p.oui} href={vers('citee')} quoi={`${v.cible.nom} nommée, ${prompt.texte}`} /> sur <Compte n={p.n} href={vers('valide')} quoi={prompt.texte} /></small>
+                        <small className="sous"><Compte n={p.oui} href={vers('citee')} quoi={`${v.cible.nom} nommée, ${prompt.texte}`} /> {/* « sur » entre dans le lien : deux chiffres seuls seraient trop petits au doigt. */}<Lien href={vers('valide')} aria-label={`${pluriel(p.n, 'réponse')} : ${prompt.texte}`}>sur {p.n}</Lien></small>
                       </> : <span className="pale">{'\u2013'}</span>}</td>;
                     })}
                     <td><RetirerPrompt projet={projet.id} prompt={prompt} /></td>

@@ -29,7 +29,7 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Marge d'erreur | intervalle de Wilson à 95 % sur ce taux |
 | Part de voix | réponses nommant la marque / somme, sur la marque et chaque concurrent suivi, des réponses qui les nomment. Calculée sur les prompts **neutres** : ceux qui ne nomment aucune marque suivie |
 | Position | rang de la première apparition de la marque parmi les marques suivies, moyenne sur les réponses à des prompts neutres où elle apparaît |
-| Rang | place de la marque parmi les marques suivies, par nombre de réponses à des prompts neutres qui la nomment. Même nombre, même rang. « Derrière » ou « devant » seulement si l'écart est net : test binomial exact à 5 % sur les réponses qui citent l'une des deux marques sans l'autre, soit au moins 6 contre 0. Sinon « proche de » |
+| Rang | place de la marque parmi les marques suivies, par nombre de réponses à des prompts neutres qui la nomment. Même nombre, même rang. « Derrière » ou « devant » seulement si l'écart est net : test binomial exact à 5 % sur les réponses qui citent l'une des deux marques sans l'autre, soit au moins 6 contre 0. Sinon « proche de ». Pas de rang si la marque n'est jamais citée, ni sous 10 réponses |
 | Évolution face aux autres | présence, part de voix ou position de chaque marque, jour par jour, sur les prompts neutres et le modèle le plus récent. Prompts de référence : ceux mesurés au moins un jour sur deux, à poids égal. Un jour qui en a moins des deux tiers est écarté. Un prompt sans réponse un jour gardé y prend sa moyenne des autres jours gardés, et l'écran dit combien de prompts ont répondu |
 | Domaines cités | nombre de réponses qui citent le domaine comme source, une fois par réponse |
 | Sites consultés | nombre de réponses où la recherche du moteur a renvoyé le domaine sans que la réponse le cite, une fois par réponse. Affiché à part, jamais compté dans « Site cité ». Rien pour un moteur qui ne donne pas cette liste |
@@ -53,7 +53,7 @@ Chaque réponse garde l'indication « avec ou sans recherche web ». La recherch
 - Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).
 - Une source présente quand un concurrent est nommé n'est pas forcément la page qui parle de lui.
 - Les sources lues par l'API peuvent être très différentes de celles affichées dans l'application du moteur.
-- La détection cherche le nom et les alias saisis. Une marque non saisie n'est pas vue.
+- La détection cherche le nom et les alias saisis, au singulier ou au pluriel pour un nom de plusieurs mots. Une marque non saisie n'est pas vue.
 
 ## Hors périmètre pour l'instant
 

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
-import { jourLong, nb, pct, pluriel } from '@/composants/format';
+import { jourLong, nb, pct, pluriel, typo } from '@/composants/format';
 import { Courbe } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { comparerPeriodes } from '@/kpi/ecarts';
@@ -22,7 +22,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
   const jours = [...new Set(ms.flatMap((m) => m.serie.map((s) => s.jour)))].sort().reverse();
   const garde = (l: typeof v.lignes) => l.filter((x) => ms.some((m) => m.moteur === x.moteur));
   const bouge = comparerPeriodes(garde(v.avant), garde(v.lignes), v.cible.id);
-  const textes = new Map(v.prompts.map((p) => [p.prompt.id, p.prompt.texte]));
+  const textes = new Map(v.prompts.map((p) => [p.prompt.id, typo(p.prompt.texte)]));
   const hasard = bouge.comparaisons < 20 ? "moins d'un" : `jusqu'à ${Math.ceil(bouge.comparaisons * 0.05)}`;
   const tete = <Tete titre="Analytics">La présence se lit moteur par moteur. Ils ne travaillent pas dans les mêmes conditions, les additionner n&apos;aurait pas de sens.</Tete>;
   if (v.vide) return <>{tete}<Vide titre="Rien à analyser pour l'instant"><p>Il faut au moins une mesure pour tracer une courbe, et deux pour voir une évolution.</p><Lien className="btn" href={`${projet.chemin}/moniteurs`}>Lancer une mesure</Lien></Vide></>;

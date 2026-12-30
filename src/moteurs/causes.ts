@@ -11,7 +11,7 @@ const CAUSES: { motif: RegExp; pour: string; faire: (nom: string) => string }[] 
   { motif: /^(Trop d'appels|Erreur 429)/, pour: 'pour trop d\'appels par minute', faire: () => 'Attendez une minute, puis relancez.' },
   { motif: /^(Pas de réponse|Appel non envoyé|Erreur 5|Connexion)/, pour: 'sans réponse', faire: (n) => `${n} était lent ou injoignable : relancez plus tard.` },
 ];
-const AUTRE = { pour: 'pour une autre raison', faire: () => 'Le détail est dans les réponses en erreur.' };
+const AUTRE = { pour: 'pour une cause non reconnue', faire: () => 'Le détail est dans les réponses en erreur.' };
 
 export type Echec = { moteur: Moteur; erreur: string | null; n: number };
 

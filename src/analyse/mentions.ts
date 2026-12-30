@@ -3,6 +3,7 @@ import { domaineDe } from './domaines';
 
 export type Entite = { id: number; nom: string; alias: string[]; domaine: string; sensible_casse: boolean };
 export type Trouvaille = { id: number; debut: number; fin: number };
+type Brute = Trouvaille & { exacte: boolean };
 export type Mention = { id: number; occurrences: number; rang: number; position: number };
 
 // Replie accents et ligatures en gardant, pour chaque caractère, sa place dans le texte d'origine.
@@ -45,10 +46,15 @@ function motifNom(nom: string, casse: boolean): RegExp | null {
   // « Cap Horizon », « Cap-Horizon » et « CapHorizon » se valent. Avec un mot d'une seule lettre
   // (« H&M »), les séparateurs d'origine sont exigés : « hm » n'est pas la marque.
   const strict = mots.some((m) => m.length === 1);
+  // « Cap Horizon » et « Cap Horizons » se valent : les moteurs accordent un nom composé.
+  // Un nom d'un seul mot reste exact, « Orange » n'est pas « oranges ».
+  const dernier = mots.at(-1)!;
+  if (!strict && mots.length > 1 && /^\p{L}{4,}$/u.test(dernier)) mots[mots.length - 1] = dernier.replace(/s$/i, '');
+  const accord = !strict && mots.length > 1 && /^\p{L}{4,}$/u.test(dernier) ? 's?' : '';
   const corps = strict
     ? p.split(/\s+/).map(echapper).join('\\s+')
     : mots.map(echapper).join("[\\s\\-_.'&]{0,3}");
-  return new RegExp(`(?<![\\p{L}\\p{N}])${corps}(?![\\p{L}\\p{N}])`, casse ? 'gu' : 'giu');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${corps}${accord}(?![\\p{L}\\p{N}])`, casse ? 'gu' : 'giu');
 }
 
 const compact = (t: string) => plier(t).plie.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -60,10 +66,10 @@ export function trouver(texte: string, entites: Entite[]): Trouvaille[] {
   const domaines = [...plie.matchAll(/(?<![\p{L}\p{N}@._-])(?:(?:[A-Za-z0-9-]+\.)+[a-z]{2,12}|(?:[A-Z0-9-]+\.)+[A-Z]{2,12})(?![\p{L}\p{N}-])/gu)]
     .map((m) => ({ debut: m.index, fin: m.index + m[0].length, texte: m[0].toLowerCase().replace(/^www\./, '') }));
 
-  const brutes: Trouvaille[] = [];
+  const brutes: Brute[] = [];
   for (const e of entites) {
     const d = e.domaine.toLowerCase();
-    for (const x of domaines) if (d && (x.texte === d || x.texte.endsWith(`.${d}`))) brutes.push({ id: e.id, debut: x.debut, fin: x.fin });
+    for (const x of domaines) if (d && (x.texte === d || x.texte.endsWith(`.${d}`))) brutes.push({ id: e.id, debut: x.debut, fin: x.fin, exacte: true });
     for (const nom of new Set([e.nom, ...e.alias])) {
       const motif = motifNom(nom, e.sensible_casse);
       if (!motif) continue;
@@ -72,12 +78,12 @@ export function trouver(texte: string, entites: Entite[]): Trouvaille[] {
         const dans = domaines.find((x) => m.index >= x.debut && fin <= x.fin);
         // Dans un nom de domaine, on accepte seulement si le domaine porte exactement ce nom.
         if (dans && compact(dans.texte) !== compact(nom) && compact(dans.texte.replace(/\.[^.]+$/, '')) !== compact(nom)) continue;
-        brutes.push({ id: e.id, debut: m.index, fin });
+        brutes.push({ id: e.id, debut: m.index, fin, exacte: compact(m[0]) === compact(nom) });
       }
     }
   }
-  // Chevauchement : la correspondance la plus longue l'emporte, toutes marques confondues.
-  brutes.sort((a, b) => (b.fin - b.debut) - (a.fin - a.debut) || a.debut - b.debut);
+  // Chevauchement : la correspondance la plus longue l'emporte, puis le nom écrit exactement, toutes marques confondues.
+  brutes.sort((a, b) => (b.fin - b.debut) - (a.fin - a.debut) || Number(b.exacte) - Number(a.exacte) || a.debut - b.debut);
   const gardees: Trouvaille[] = [];
   for (const t of brutes) if (!gardees.some((g) => t.debut < g.fin && g.debut < t.fin)) gardees.push(t);
   return gardees
