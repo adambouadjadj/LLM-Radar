@@ -4,6 +4,15 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Un lien dont le libellé est un domaine compte comme mention quand il nomme la marque au lecteur : tête de liste, titre, phrase, cellule de tableau. Il ne compte pas quand il cite une source : entre parenthèses avec d'autres liens seulement, après la fin d'une phrase en bout de ligne, ou dans une liste « Sources ». Une adresse brute (https://...) n'est jamais une mention | Une marque citée seulement par son domaine en lien était comptée absente, et une simple adresse la rendait présente | Agent, à valider |
+| 2026-12-30 | Expressions à ignorer, saisies par marque : « Costa Rica » pour Costa | Aucune règle générale ne sépare un nom de marque du même mot employé pour autre chose | Agent, à valider |
+| 2026-12-30 | Entre deux mots d'un nom : espace, trait d'union, apostrophe ou point collé. Une fin de phrase, un retour à la ligne, un tiret entouré d'espaces ou un « & » absent du nom séparent | « C'est ok. Voile » n'est pas la marque « OK Voile » | Agent, à valider |
+| 2026-12-30 | Un refus de répondre d'OpenAI est une erreur, hors calcul. Un message intermédiaire (phase « commentary ») ne fait pas partie de la réponse. L'historique est relu une fois | Un refus passait pour une absence, et ce que le modèle dit en cherchant n'est pas sa réponse | Agent, à valider |
+| 2026-12-30 | Une réponse compte à la date de sa mesure, même relancée plusieurs jours après | Une même mesure s'étalait sur deux points de la courbe | Agent, à valider |
+| 2026-12-30 | Un moteur encore en limite par minute après ses attentes est arrêté au bout de 3 appels de suite, au lieu de 6 pour une panne | Chaque appel attendait jusqu'à trois minutes pour rien | Agent, à valider |
+| 2026-12-30 | Avant une relance, le nombre d'appels sans réponse qui ont pu être facturés est affiché. Les erreurs 408, 504, 520 et 524 ne sont jamais réessayées seules | Le moteur a pu travailler sans que la réponse arrive | Agent, à valider |
+| 2026-12-30 | Un taux non nul sous 0,5 % s'écrit « moins de 1 % », un taux incomplet au-dessus de 99,5 % s'écrit « plus de 99 % » | 1 sur 300 affichait 0 % | Agent, à valider |
+| 2026-12-30 | Le dashboard et l'écran Réponses disent qu'une marque déconseillée compte comme présente | La présence ne mesure pas l'avis du moteur | Agent, à valider |
 | 2026-12-30 | Le dashboard ne dit « le plus » et « le moins » cité que si un test exact de Fisher à 5 % sépare les deux moteurs | Une seule réponse d'écart suffisait à désigner un gagnant | Agent, à valider |
 | 2026-12-30 | Pas de rang pour une marque jamais citée, ni sous 10 réponses à des prompts neutres | Une deuxième place avec zéro citation se lisait comme un bon résultat | Agent, à valider |
 | 2026-12-30 | « Qui est cité » : sous 6 réponses, l'écart porte « trop peu de réponses » au lieu de « dans la marge » | Le test demande au moins 6 contre 0 : sur si peu de réponses, même un écart total ne peut pas être net | Agent, à valider |

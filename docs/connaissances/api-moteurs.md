@@ -35,6 +35,7 @@ Prix en dollars par million de tokens (entrée / sortie) : `gpt-6.2-sol` 2 / 10,
 
 - Un refus 429 de Gemini peut venir du crédit, d'une limite par jour ou par minute : `quotaId` et `retryDelay` le disent.
 - OpenAI facture moins cher les tokens relus en cache (par million : 0,10 $, 0,05 $ et 0,01 $ pour `gpt-6.2-sol`, `gpt-6.1-terra` et `gpt-6-luna`). Leur écriture en cache coûte 25 % de plus.
+- OpenAI donne sa limite par jour dans le message (« requests per day (RPD) »), sans code distinct de la limite par minute. Un pays refusé donne un 403 `unsupported_country_region_territory` : ce n'est pas la clé. Formes couvertes par des tests, pas encore vues en vrai.
 - Perplexity laisse parfois dans son texte un repère de citation interne, en caractères privés Unicode. Il est masqué à l'affichage.
 
 ## Pourquoi

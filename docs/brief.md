@@ -53,7 +53,7 @@ Chaque réponse garde l'indication « avec ou sans recherche web ». La recherch
 - Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).
 - Une source présente quand un concurrent est nommé n'est pas forcément la page qui parle de lui.
 - Les sources lues par l'API peuvent être très différentes de celles affichées dans l'application du moteur.
-- La détection cherche le nom et les alias saisis, au singulier ou au pluriel pour un nom de plusieurs mots. Une marque non saisie n'est pas vue.
+- La détection cherche le nom et les alias saisis, au singulier ou au pluriel pour un nom de plusieurs mots. Un domaine en lien compte s'il nomme la marque, pas s'il cite une source. Une expression à ignorer se saisit par marque. Être nommé pour être déconseillé compte aussi. Une marque non saisie n'est pas vue.
 
 ## Hors périmètre pour l'instant
 
