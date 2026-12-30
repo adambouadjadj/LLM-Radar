@@ -6,7 +6,7 @@ Mis à jour le 2026-12-30.
 
 Étapes 1 à 4 de [KICKOFF.md](../KICKOFF.md) finies : l'outil s'installe et s'utilise en local, voir le [README](../README.md). Le parcours complet a été essayé dans un navigateur avec la démo et de faux moteurs locaux, en clair, en sombre, sur mobile et au clavier.
 
-Reste l'étape 5 : licence MIT et contrôle automatique GitHub Actions.
+Étape 5 préparée sur la même branche : licence MIT et contrôle automatique GitHub Actions. Reste l'étape 6, l'essai avec de vraies clés.
 
 ## En attente
 

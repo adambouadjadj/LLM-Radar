@@ -72,4 +72,6 @@ npm run dev
 npm run check
 ```
 
+Licence [MIT](LICENSE). La police Martian Grotesk garde sa propre licence, dans `src/app/polices/`.
+
 Règles du projet dans [AGENTS.md](AGENTS.md), avancement dans [docs/etat.md](docs/etat.md), choix et raisons dans [docs/decisions.md](docs/decisions.md).
