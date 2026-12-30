@@ -22,7 +22,14 @@ export const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendre
 // Résume la présence, moteurs triés du plus au moins cité. À égalité une fois arrondi, on ne désigne pas de gagnant.
 const liste = new Intl.ListFormat('fr', { type: 'conjunction' });
 export const enListe = (l: string[]) => liste.format(l);
-export function comparer(l: { nom: string; presence: Taux }[]): string {
+export const MIN_COMPARER = 10; // En dessous, un taux tient à une ou deux réponses : le comparer ferait passer le hasard pour un écart.
+export function comparer(tous: { nom: string; presence: Taux }[]): string {
+  const l = tous.length > 1 ? tous.filter((x) => x.presence.n >= MIN_COMPARER) : tous;
+  const peu = tous.filter((x) => !l.includes(x));
+  if (peu.length && !l.length) return `Trop peu de réponses pour comparer les moteurs : il en faut au moins ${MIN_COMPARER} chacun.`;
+  return classerMoteurs(l) + (peu.length ? ` Trop peu de réponses pour comparer ${enListe(peu.map((x) => `${x.nom} (${nb(x.presence.n)})`))}.` : '');
+}
+function classerMoteurs(l: { nom: string; presence: Taux }[]): string {
   const [haut, bas] = [l[0], l.at(-1)];
   if (!haut || !bas) return 'Aucune réponse valide sur cette période.';
   if (l.length === 1) return `${pluriel(haut.presence.n, 'réponse')} chez ${haut.nom}, dont ${nb(haut.presence.oui)} où vous êtes cité.`;
