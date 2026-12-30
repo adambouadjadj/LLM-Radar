@@ -112,6 +112,16 @@ describe('lancement', () => {
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'valide' })).toHaveLength(1);
   });
 
+  it('réunit une page lue et citée par un lien en une seule source', async () => {
+    repondre = () => ({ statut: 200, corps: { status: 'completed', output: [
+      { type: 'search_results', queries: ['q'], results: [{ id: 1, url: 'https://www.escale-bleue.example', title: 'Accueil' }, { id: 2, url: 'https://media.example/a', title: 'M' }] },
+      { type: 'message', content: [{ type: 'output_text', text: 'Voyez [Escale Bleue](https://www.escale-bleue.example/).' }] }] } });
+    executer("UPDATE prompts SET statut='pause' WHERE type='marque'");
+    await executerLancement(creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' }));
+    expect(tous('SELECT titre, citee, numero FROM sources ORDER BY id')).toEqual([{ titre: 'Accueil', citee: 1, numero: 1 }, { titre: 'M', citee: 0, numero: 2 }]);
+    expect(vue(projet, 7).moteurs[0]!.siteCite).toMatchObject({ oui: 1, n: 1 });
+  });
+
   it('compte le coût d une réponse tronquée', async () => {
     repondre = () => ({ statut: 200, corps: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [], usage: { cost: { total_cost: 0.07 } } } });
     const id = creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' });

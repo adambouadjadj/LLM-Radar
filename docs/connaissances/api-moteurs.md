@@ -2,7 +2,7 @@
 type: fait
 certitude: verifie
 verifie_le: 2026-12-30
-source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/docs (lus le 2026-12-30). Aucun appel réel effectué.
+source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/docs (lus le 2026-12-30). Perplexity essayé avec une vraie clé le 2026-12-30, 3 appels. OpenAI et Gemini : aucun appel réel.
 ---
 # API des moteurs
 
@@ -13,12 +13,19 @@ source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/
 | Endpoint | `POST api.openai.com/v1/responses` | `POST api.perplexity.ai/v1/agent` | `POST generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent` |
 | Modèle par défaut | `gpt-6.2-sol` | `perplexity/sonar` | `gemini-3.8-flash` |
 | Recherche web | outil `web_search`, forcé par `tool_choice: "required"` | outil `web_search`, forcé de la même façon | non utilisée, voir [la note dédiée](gemini-recherche-interdite.md) |
-| Sources | `annotations` de type `url_citation`, plus `action.sources` | élément `search_results`, marqueurs `[1]` ou `[web:1]` dans le texte | aucune |
+| Sources | `annotations` de type `url_citation`, plus `action.sources` | élément `search_results`, marqueurs `[1]` ou `[web:1]`, ou liens écrits dans le texte | aucune |
 | Requêtes lancées | `web_search_call.action.queries` | `search_results.queries` | aucune |
 | Plafond de sortie | `max_output_tokens` à 25 000, raisonnement compris. Atteint : `status: incomplete`, facturé | `max_output_tokens` à 25 000. La doc parle d'un budget pour tout l'appel. Atteint : `status: incomplete`. Présence de `usage` dans ce cas : non documentée | non fixé |
 | Coût | calculé depuis `usage` | fourni dans `usage.cost.total_cost` | calculé depuis `usageMetadata` |
 
 Prix en dollars par million de tokens (entrée / sortie) : `gpt-6.2-sol` 2 / 10, `gpt-6.1-terra` 1 / 5, `gpt-6-luna` 0,10 / 0,50, `perplexity/sonar` 0,25 / 2,50, `gemini-3.8-flash` 0,75 / 3,75 jusqu'au 31/12/2026 puis 1,50 / 7,50, `gemini-3.5-flash-lite` 0,30 / 2,50. Recherche : 10 $ les 1000 appels chez OpenAI, 2,50 $ chez Perplexity.
+
+## Constaté avec Perplexity, 3 appels réels
+
+- Sans consigne ajoutée, aucune réponse ne portait de marqueur `[n]`. Une sur trois citait par des liens dans le texte, deux ne citaient rien malgré 15 et 30 pages consultées. `annotations` était vide.
+- Une ou deux séries de recherches par réponse, malgré `tool_choice: required` : la boucle s'arrête bien avant 3 étapes.
+- Coût total 0,0198 $, pour 0,02 $ estimé. Le cache de lecture est déjà inclus dans `total_cost`.
+- Réponses de 294 à 519 tokens, loin du plafond, en 5 à 7 secondes.
 
 ## Pourquoi
 

@@ -4,6 +4,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Perplexity : un lien écrit dans la réponse compte comme source citée, une page seulement consultée ne compte pas | Constaté sur 3 vraies réponses : le moteur cite par des liens, sans marqueur `[n]` | Agent, à valider |
 | 2026-12-30 | Couleur vive : cyan, `#00708C` en clair et `#3CC8E8` en sombre. Remplace le rose | Préférence d'Adam entre rose, cyan et citron | Adam |
 | 2026-12-30 | Évolution face aux autres : un prompt sans réponse un jour y prend sa moyenne des autres jours | Le retirer faisait bouger la courbe sans qu'aucune réponse n'ait changé. Contrepartie : la valeur de ce jour est en partie estimée, et l'écran le dit | Relecture, à valider |
 | 2026-12-30 | Rang jugé net par un test binomial exact à 5 %, dans les mêmes réponses | Deux intervalles séparés ignorent que les marques sont lues ensemble. Avec 4 citations contre 0, le hasard suffit une fois sur huit | Relecture, à valider |

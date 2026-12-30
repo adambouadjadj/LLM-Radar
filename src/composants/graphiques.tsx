@@ -90,7 +90,7 @@ export function FaceAuxAutres({ points, prompts, marques, mesure, nom, contre }:
   bouts.forEach((b) => { b.y -= trop; });
   bouts.forEach((b, i) => { b.y = Math.max(b.y, haut + i * pas); });
   const reperes = inverse ? Array.from({ length: max }, (_, i) => i + 1) : [0, max / 2, max];
-  const court = (n: string) => { const c = Math.floor((d - 24) / 8); return n.length > c ? `${n.slice(0, c - 1)}\u2026` : n; };
+  const court = (n: string) => { const c = Math.floor((d - 24) / 7.6); return n.length > c ? `${n.slice(0, c - 1)}\u2026` : n; };
   const trie = (p: JourMarques) => marques.map((m) => ({ m, v: val(p, m.id) })).sort((a, b) => (a.v === null ? 1 : b.v === null ? -1 : inverse ? a.v - b.v : b.v - a.v));
   return (
     <>

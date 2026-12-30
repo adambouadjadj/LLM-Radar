@@ -151,7 +151,7 @@ th:last-child,td:last-child{padding-right:0}
 mark{background:none;color:inherit;text-decoration:underline;text-decoration-color:var(--neutre);text-decoration-thickness:2px;text-underline-offset:4px}
 mark.moi{background:var(--signal);color:var(--sur-signal);text-decoration:none;padding:1px 5px;border-radius:2px}
 .ordre li{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--trait)}
-.ordre li b{width:1.2em;color:var(--encre-3);font-weight:450}
+.ordre li b{flex:0 0 1.6em;color:var(--encre-3);font-weight:450}
 
 /* Formulaires et lancement */
 .message{font-size:var(--t-1);color:var(--encre-2)}.message:not(:empty){margin-top:8px}.message.err{color:var(--alerte);font-weight:600}

@@ -57,7 +57,8 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 - Gemini est interrogé sans recherche web, car les conditions de Google interdisent d'analyser ses réponses appuyées sur Search. Il n'a donc pas de sources.
 - Les relances programmées partent seulement si l'application est ouverte. Un passage manqué est rattrapé une fois à la réouverture.
 - La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
-- Cette version a été testée avec des moteurs simulés. Elle n'a pas encore été essayée avec de vraies clés.
+- Perplexity a été essayé avec une vraie clé, sur 3 appels. OpenAI et Gemini n'ont été testés qu'avec des réponses simulées.
+- Perplexity consulte souvent des pages sans les citer dans son texte. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les pages consultées se lisent réponse par réponse.
 
 ## Données et sécurité
 

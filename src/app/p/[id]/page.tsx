@@ -133,7 +133,7 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
                 }))} />
               </section>
             ))}
-            {!web.length && <section><h2>Domaines cités</h2><p className="doux" style={{ marginTop: 8 }}>{moteur === 'gemini' ? 'Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.' : 'Aucune source citée sur la période.'}</p></section>}
+            {!web.length && <section><h2>Domaines cités</h2><p className="doux" style={{ marginTop: 8 }}>{moteur === 'gemini' ? 'Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.' : 'Aucune réponse ne cite de source sur la période. Les pages consultées par le moteur sont listées dans Réponses.'}</p></section>}
           </div>
         </div>
       )}

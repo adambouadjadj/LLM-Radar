@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { lireReponseGemini } from '@/moteurs/gemini';
 import { lireReponseOpenAI } from '@/moteurs/openai';
-import { lireReponsePerplexity, numerosCites } from '@/moteurs/perplexity';
+import { lireReponsePerplexity, liensCites, numerosCites } from '@/moteurs/perplexity';
 import { masquer } from '@/moteurs/http';
 
 const openai = (extra: object = {}) => JSON.stringify({
@@ -60,6 +60,17 @@ describe('Perplexity', () => {
     }));
     expect(r.sources.map((s) => s.citee)).toEqual([false, true]);
     expect(r).toMatchObject({ cout: 0.0023, rechercheWeb: true });
+  });
+  it('compte comme citée une page liée dans le texte, comme dans les vraies réponses', () => {
+    expect(liensCites('Voir [A](https://a.example/x). Ou https://b.example/w_(c), et (https://d.example/).')).toEqual(['https://a.example/x', 'https://b.example/w_(c)', 'https://d.example/']);
+    const r = lireReponsePerplexity(JSON.stringify({
+      status: 'completed', incomplete_details: null, error: null,
+      output: [
+        { type: 'search_results', queries: ['q'], results: [{ id: 1, url: 'https://a.example/x', title: 'A' }, { id: 2, url: 'https://b.example', title: 'B' }] },
+        { type: 'message', content: [{ type: 'output_text', text: 'Essayez [ce site](https://a.example/x).', annotations: [] }] },
+      ],
+    }));
+    expect(r.sources.filter((s) => s.citee).map((s) => s.url)).toEqual(['https://a.example/x']);
   });
   it('signale une réponse sans recherche', () => {
     expect(lireReponsePerplexity(JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'Oui' }] }] })).rechercheWeb).toBe(false);

@@ -24,6 +24,11 @@ export function numerosCites(texte: string): Set<number> {
   return n;
 }
 
+// Sans consigne de notre part, Perplexity cite souvent par un lien écrit dans le texte, sans marqueur [n].
+export function liensCites(texte: string): string[] {
+  return [...texte.matchAll(/https?:\/\/(?:[^\s()<>\]"]|\([^\s()<>]*\))+/g)].map((m) => m[0].replace(/[.,;:!?'*»]+$/, ''));
+}
+
 export function lireReponsePerplexity(brut: string): Resultat {
   const lu = Reponse.safeParse(lireJson(brut));
   if (!lu.success) throw new ErreurMoteur('Format de réponse Perplexity inattendu.', false, brut);
@@ -41,8 +46,10 @@ export function lireReponsePerplexity(brut: string): Resultat {
     const citee = s.id !== undefined && cites.has(s.id);
     if (citee || !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: s.title ?? '', citee, ...(s.id !== undefined && { numero: s.id }) });
   }
+  // Une même page lue et citée par un lien ne fera qu'une source : les adresses sont rapprochées à l'enregistrement.
+  const liens = liensCites(texte).map((url) => ({ url, titre: '', citee: true }));
   return {
-    texte, brut, sources: [...sources.values()],
+    texte, brut, sources: [...sources.values(), ...liens],
     requetes: [...new Set(recherches.flatMap((e) => e.queries ?? []))],
     rechercheWeb: recherches.length > 0,
     cout,
