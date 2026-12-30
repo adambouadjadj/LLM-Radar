@@ -341,3 +341,4 @@ progress::-webkit-progress-bar{background:var(--creux)}progress::-webkit-progres
   .suite{flex-wrap:wrap;padding:10px 16px}.suite>div{flex:1 1 100%}.suite .btn{flex:1 1 100%}
   .mesure li{grid-template-columns:1fr}.mur{grid-template-columns:repeat(var(--m),minmax(0,1fr))}.mur i{height:44px}
 }
+.perime{display:flex;gap:7px;align-items:baseline;padding-left:11px;color:var(--alerte);font-size:var(--t-1);max-width:70ch}.perime svg{flex:none}
