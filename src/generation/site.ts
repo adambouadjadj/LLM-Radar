@@ -7,7 +7,8 @@ import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import { domaineDe } from '@/analyse/domaines';
 
 const MAX_OCTETS = 2_000_000;
-const DELAI_MS = 12_000; // par adresse essayée
+const DELAI_MS = 20_000; // pour tous les essais
+const CONNEXION_MS = 6_000; // au-delà, on passe à l'adresse suivante
 
 export type PageLue = { url: string; domaine: string; titre: string; description: string; nomSite: string; titres: string[]; texte: string };
 
@@ -23,9 +24,11 @@ export function adressePrivee(ip: string): boolean {
 
 // Aucune page reçue : une autre écriture de l'adresse peut encore marcher. Un refus du site n'en est pas un.
 export class SansReponse extends Error {
-  constructor(message: string, readonly certificat = false) { super(message); }
+  constructor(message: string, readonly code = '') { super(message); }
 }
-const CERTIFICAT = /CERT|SIGNATURE|ISSUER|SSL|TLS/;
+const CERTIFICAT = /CERT|SIGNATURE|ISSUER|SSL|TLS|PURPOSE|INVALID_CA|CRL/;
+// Seules pannes après lesquelles http est essayé. Tout le reste, dont un certificat refusé, l'interdit.
+const PANNES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND']);
 
 // Dit la vraie cause d'un échec réseau, au lieu d'un « pas de réponse » qui n'aide personne.
 export function expliquer(err: NodeJS.ErrnoException, hote: string): string {
@@ -57,14 +60,21 @@ function ouvrirPage(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
   const hote = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(hote) && adressePrivee(hote)) throw new Error('Cette adresse pointe vers un réseau privé.');
   return new Promise((ok, ko) => {
-    (url.protocol === 'https:' ? https : http)(url, {
+    const demande = (url.protocol === 'https:' ? https : http)(url, {
       signal, lookup: resoudre,
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LLMRadar/2.0)', Accept: 'text/html', 'Accept-Language': 'fr,en;q=0.7', 'Accept-Encoding': 'gzip, br, identity' },
-    }, ok).on('error', (err) => ko(/réseau privé/.test(err.message) ? err : new SansReponse(expliquer(err, hote), CERTIFICAT.test((err as NodeJS.ErrnoException).code ?? '')))).end();
+    }, ok);
+    demande.on('error', (err) => ko(/réseau privé/.test(err.message) ? err : new SansReponse(expliquer(err, hote), (err as NodeJS.ErrnoException).code)));
+    demande.on('socket', (prise) => {
+      if (!prise.connecting) return;
+      const attente = setTimeout(() => demande.destroy(Object.assign(new Error('délai'), { code: 'ETIMEDOUT' })), CONNEXION_MS);
+      prise.once('connect', () => clearTimeout(attente)).once('close', () => clearTimeout(attente));
+    });
+    demande.end();
   });
 }
 
-async function lireCorps(r: IncomingMessage): Promise<string> {
+export async function lireCorps(r: IncomingMessage, signal: AbortSignal): Promise<string> {
   const morceaux: Buffer[] = [];
   let taille = 0;
   try {
@@ -81,8 +91,8 @@ async function lireCorps(r: IncomingMessage): Promise<string> {
     else if (codage === 'deflate') b = inflateSync(b, options);
     const jeu = r.headers['content-type']?.match(/charset=["']?([\w-]+)/i)?.[1] ?? 'utf-8';
     return new TextDecoder(jeu).decode(b);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ABORT_ERR') throw new Error("Le site n'a pas envoyé sa page à temps.");
+  } catch {
+    if (signal.aborted) throw new Error("Le site n'a pas envoyé sa page à temps.");
     throw new Error('Page illisible ou trop lourde.');
   }
 }
@@ -190,31 +200,40 @@ export function adressesPossibles(saisie: string): URL[] {
   return liste;
 }
 
-export async function lireSite(saisie: string, lire: (url: URL) => Promise<PageLue> = lirePage): Promise<PageLue> {
+export async function lireSite(saisie: string, lire: (url: URL, signal: AbortSignal) => Promise<PageLue> = lirePage): Promise<PageLue> {
   let premiere: SansReponse | undefined;
-  let certificat = false;
+  let clairPermis = true;
+  const signal = AbortSignal.timeout(DELAI_MS);
   for (const url of adressesPossibles(saisie)) {
     // Un certificat refusé ne se contourne pas par une lecture non chiffrée.
-    if (certificat && url.protocol === 'http:') continue;
+    if (premiere && (signal.aborted || (url.protocol === 'http:' && !clairPermis))) break;
     try {
-      return await lire(url);
+      return await lire(url, signal);
     } catch (err) {
       if (!(err instanceof SansReponse)) throw err;
-      certificat ||= err.certificat;
+      clairPermis &&= PANNES.has(err.code);
       premiere ??= err; // la cause utile est celle de l'adresse saisie
     }
   }
   throw premiere;
 }
 
-async function lirePage(url: URL): Promise<PageLue> {
-  const signal = AbortSignal.timeout(DELAI_MS);
+// Suit une redirection. Une adresse mal formée donne un message clair.
+export function suivre(vers: string, depuis: URL): URL {
+  try {
+    return new URL(vers, depuis);
+  } catch {
+    throw new Error('Le site renvoie vers une adresse mal formée.');
+  }
+}
+
+async function lirePage(url: URL, signal: AbortSignal): Promise<PageLue> {
   for (let saut = 0; saut < 6; saut++) {
     const r = await ouvrirPage(url, signal);
     const statut = r.statusCode ?? 0;
     if (statut >= 300 && statut < 400 && r.headers.location) {
       r.destroy();
-      url = new URL(r.headers.location, url);
+      url = suivre(r.headers.location, url);
       continue;
     }
     if (statut !== 200) {
@@ -227,7 +246,7 @@ async function lirePage(url: URL): Promise<PageLue> {
       r.destroy();
       throw new Error("Cette adresse n'est pas une page web.");
     }
-    return extraire(await lireCorps(r), url.href);
+    return extraire(await lireCorps(r, signal), url.href);
   }
   throw new Error('Trop de redirections.');
 }

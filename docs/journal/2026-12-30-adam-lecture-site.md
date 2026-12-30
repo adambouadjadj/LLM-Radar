@@ -9,7 +9,7 @@ Session menée par Claude Code en autonomie, sur `travail/lecture-site`.
 
 ## Fait
 
-- « Lire le site » essaie l'adresse saisie, puis avec www, puis en http si rien n'est précisé, sauf après un certificat refusé.
+- « Lire le site » essaie l'adresse saisie, puis avec www, puis en http si rien n'est précisé, seulement après une panne connue, et la fiche le signale. 20 s au total, 6 s pour se connecter.
 - Le message dit la vraie cause : certificat, site introuvable, connexion refusée, délai, refus de lecture automatique.
 - Après un échec, « Continuer à la main » passe en bouton principal et garde l'adresse.
 

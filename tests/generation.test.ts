@@ -1,6 +1,8 @@
+import { createServer, get } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { ficheSansIA, trier } from '@/generation/assistant';
-import { adressePrivee, adressesPossibles, expliquer, extraire, lireSite, SansReponse } from '@/generation/site';
+import { adressePrivee, adressesPossibles, expliquer, extraire, lireCorps, lireSite, SansReponse, suivre } from '@/generation/site';
 import type { Marque } from '@/base/types';
 
 describe('lecture d un site', () => {
@@ -36,14 +38,27 @@ describe('lecture d un site', () => {
     expect(vues).toHaveLength(1);
     await expect(lireSite('exemple.fr', async (u) => { throw new SansReponse(u.href); })).rejects.toThrow(/^https:\/\/exemple\.fr\/$/);
   });
-  it('ne passe pas en http après un certificat refusé', async () => {
-    const essais = async (certificat: boolean) => {
+  it('n essaie http qu après une panne connue', async () => {
+    const essais = async (code: string) => {
       const vues: string[] = [];
-      await lireSite('exemple.fr', async (u) => { vues.push(u.protocol); throw new SansReponse('x', certificat); }).catch(() => {});
+      await lireSite('exemple.fr', async (u) => { vues.push(u.protocol); throw new SansReponse('x', code); }).catch(() => {});
       return vues;
     };
-    expect(await essais(true)).toEqual(['https:', 'https:']);
-    expect(await essais(false)).toEqual(['https:', 'https:', 'http:']);
+    for (const c of ['ERR_TLS_CERT_ALTNAME_INVALID', 'INVALID_PURPOSE', 'INCONNU', '']) expect(await essais(c)).toEqual(['https:', 'https:']);
+    for (const c of ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']) expect(await essais(c)).toEqual(['https:', 'https:', 'http:']);
+  });
+  it('dit le délai dépassé quand la page se bloque en route', async () => {
+    const serveur = createServer((_, r) => { r.writeHead(200); r.write('<html>'); });
+    await new Promise<void>((ok) => serveur.listen(0, '127.0.0.1', ok));
+    const signal = AbortSignal.timeout(300);
+    const lu = new Promise((ok, ko) => get({ host: '127.0.0.1', port: (serveur.address() as AddressInfo).port, signal }, (r) => lireCorps(r, signal).then(ok, ko)).on('error', () => {}));
+    await expect(lu).rejects.toThrow(/à temps/);
+    serveur.closeAllConnections();
+    serveur.close();
+  });
+  it('explique une redirection mal formée', () => {
+    expect(() => suivre('http://[', new URL('https://exemple.fr'))).toThrow(/mal formée/);
+    expect(suivre('/fr', new URL('https://exemple.fr')).href).toBe('https://exemple.fr/fr');
   });
   it('dit la vraie cause d un échec réseau', () => {
     const e = (code: string) => expliquer(Object.assign(new Error('x'), { code }), 'exemple.fr');

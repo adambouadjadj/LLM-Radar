@@ -51,11 +51,12 @@ const rafraichir = (projet?: number) => revalidatePath(projet ? `/p/${projet}` :
 export async function lireSiteAction(saisie: string, avecIA: boolean): Promise<{ fiche?: Fiche; url?: string; avis?: string; erreur?: string }> {
   try {
     const page = await lireSite(z.string().max(300).parse(saisie));
-    if (!avecIA || !assistantDisponible()) return { fiche: ficheSansIA(page), url: page.url };
+    const clair = page.url.startsWith('http:') ? 'Page lue sans chiffrement (http) : vérifiez ce qui a été prérempli.' : undefined;
+    if (!avecIA || !assistantDisponible()) return { fiche: ficheSansIA(page), url: page.url, avis: clair };
     try {
-      return { fiche: await ficheAvecIA(page), url: page.url };
+      return { fiche: await ficheAvecIA(page), url: page.url, avis: clair };
     } catch (err) {
-      return { fiche: ficheSansIA(page), url: page.url, avis: `L'assistant n'a pas pu compléter la fiche. ${err instanceof Error ? err.message : ''}` };
+      return { fiche: ficheSansIA(page), url: page.url, avis: [`L'assistant n'a pas pu compléter la fiche. ${err instanceof Error ? err.message : ''}`, clair].filter(Boolean).join(' ') };
     }
   } catch (err) {
     return { erreur: err instanceof Error ? err.message : 'Lecture impossible.' };
