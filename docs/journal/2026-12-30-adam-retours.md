@@ -24,4 +24,4 @@ Voir [decisions.md](../decisions.md), les deux premières lignes.
 
 ## Suite
 
-Relire puis fusionner dans `travail/interface`.
+Accord d'Adam pour fusionner `travail/interface` dans `master`.

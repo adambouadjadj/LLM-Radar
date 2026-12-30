@@ -22,7 +22,7 @@ Prix en dollars par million de tokens (entrée / sortie) : `gpt-6.2-sol` 2 / 10,
 
 ## Constaté avec Perplexity, 3 appels réels
 
-- Sans consigne ajoutée, aucune réponse ne portait de marqueur `[n]`. Une sur trois citait par des liens dans le texte, deux ne citaient rien malgré 15 et 30 pages consultées. `annotations` était vide.
+- Sans consigne ajoutée, aucune réponse ne portait de marqueur `[n]`. Une sur trois citait par des liens dans le texte, deux ne citaient rien malgré 15 et 30 pages consultées. `annotations` était vide. Trois réponses ne permettent pas de conclure sur la fréquence des citations.
 - Une ou deux séries de recherches par réponse, malgré `tool_choice: required` : la boucle s'arrête bien avant 3 étapes.
 - Coût total 0,0198 $, pour 0,02 $ estimé. Le cache de lecture est déjà inclus dans `total_cost`.
 - Réponses de 294 à 519 tokens, loin du plafond, en 5 à 7 secondes.

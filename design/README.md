@@ -17,7 +17,7 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 
 ## Règles
 
-1. **Une couleur, un sens.** `--signal` désigne la marque suivie, et l'action principale. Concurrents en gris, moteurs identifiés par leur nom, jamais par une couleur.
+1. **Une couleur, un sens.** `--signal` désigne la marque suivie, et l'action principale. Cyan retenu : `#3CC8E8` en sombre, `#00708C` en clair. Concurrents en gris, moteurs identifiés par leur nom, jamais par une couleur. La palette émeraude d'origine est abandonnée : le vert se lit comme « bon résultat » à côté d'un chiffre.
    Dans une courbe à plusieurs marques : la vôtre en couleur, une seule autre en encre, au choix, le reste en retrait.
 2. **Un taux par moteur, jamais de total.** Les moteurs n'ont pas les mêmes conditions (recherche web ou non). Leurs courbes gardent la même échelle, de 0 à 100.
 3. **Jamais un taux seul.** À côté : l'intervalle à 95 % et le nombre de réponses. Pour les taux par prompt, l'intervalle est dans l'infobulle et la page Réponses.
@@ -41,7 +41,6 @@ Dégradés, halos, verre dépoli, pastilles décoratives, majuscules espacées, 
 
 ## À trancher
 
-- **Couleur du signal** : rose recommandé, cyan et citron comparables en haut de la maquette. La palette émeraude d'origine est abandonnée : le vert se lit comme « bon résultat » à côté d'un chiffre.
 - **Marge d'erreur** : tranché, voir les limites dans [le brief](../docs/brief.md). L'intervalle est plutôt trop large pour les prompts suivis et ne dit rien des autres questions. Dit à l'écran dans Analytics.
 - **Coût estimé** : la maquette suppose 4 000 tokens lus et 800 écrits. L'app doit utiliser la moyenne mesurée.
 
