@@ -10,7 +10,8 @@ import { simuler } from '@/moteurs/demo';
 import { ErreurMoteur, type Resultat } from '@/moteurs/types';
 
 export const MAX_REPONSES = 500;
-const PARALLELE = 3; // appels simultanés par moteur
+export const PARALLELE = 3; // appels simultanés par moteur
+const DEMO_MS = 900;
 const BATTEMENT_MS = 10_000;
 const PERIME_MS = 60_000; // sans battement depuis ce délai, le lancement est orphelin
 
@@ -70,7 +71,11 @@ async function traiter(t: Tache, projet: Projet, texte: string, signal: AbortSig
   const debut = Date.now();
   let r: Resultat;
   try {
-    if (projet.demo) r = await simuler(projet, t, texte, new Date());
+    if (projet.demo) {
+      // Une réponse réelle prend du temps : la démo montre aussi une mesure qui avance.
+      await new Promise((fin) => setTimeout(fin, DEMO_MS * (0.5 + Math.random())));
+      r = simuler(projet, t, texte, new Date());
+    }
     else {
       const cle = lireCle(t.moteur);
       if (!cle) throw new ErreurMoteur('Clé manquante.', true);

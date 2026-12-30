@@ -2,10 +2,10 @@
 export type ValeursFiche = {
   nom?: string; url?: string; alias?: string[]; offre?: string; description_courte?: string; description_longue?: string; points_forts?: string[]; pays?: string; sensible_casse?: boolean;
 };
-export const ChampsFiche = ({ v = {} }: { v?: ValeursFiche }) => (
+export const ChampsFiche = ({ v = {}, guide = false }: { v?: ValeursFiche; guide?: boolean }) => (
   <>
     <label className="champ">Nom<input name="nom" required maxLength={100} defaultValue={v.nom} /></label>
-    <label className="champ">Autres écritures du nom<small>Une par ligne. Sans elles, une mention écrite autrement ne serait pas comptée.</small>
+    <label className={guide ? 'champ relief' : 'champ'}>Autres écritures du nom<small>Une par ligne. Sans elles, une mention écrite autrement ne serait pas comptée.{guide && ' Pensez au nom avec ou sans espace, au sigle, à l\'ancien nom. Exemple : Escale Bleue et EscaleBleue. Accents et majuscules sont déjà gérés.'}</small>
       <textarea name="alias" defaultValue={v.alias?.join('\n')} style={{ minHeight: 64 }} /></label>
     <label className="choix"><input type="checkbox" name="sensible_casse" defaultChecked={v.sensible_casse} />Respecter les majuscules, si le nom est aussi un mot courant</label>
     <label className="champ">Site<input name="url" required maxLength={300} defaultValue={v.url} /></label>

@@ -1,4 +1,5 @@
 // Signes dessinés en SVG. Un trait = une réponse : sa hauteur dit le rang de la marque.
+import type { ReactNode } from 'react';
 import type { Taux } from '@/kpi/stats';
 import { intervalle, pct } from './format';
 
@@ -16,10 +17,10 @@ export function Trait({ rang, x = 0, l = 5 }: { rang: number; x?: number; l?: nu
 export const Picto = ({ rang }: { rang: number }) => <svg width="6" height="22" viewBox="0 0 6 22" aria-hidden="true"><Trait rang={rang} /></svg>;
 export const Croix = () => <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1l6 6m0-6l-6 6" stroke="currentColor" strokeWidth="1.6" /></svg>;
 
-export const Legende = () => (
+export const Legende = ({ children }: { children?: ReactNode }) => (
   <div className="legende">
     <span><Picto rang={1} />citée en 1er</span><span><Picto rang={2} />2e</span><span><Picto rang={3} />3e</span><span><Picto rang={4} />4e ou après</span>
-    <span><Picto rang={ABSENTE} />absente</span><span><Picto rang={ERREUR} />erreur, non comptée</span>
+    <span><Picto rang={ABSENTE} />absente</span><span><Picto rang={ERREUR} />erreur, non comptée</span>{children}
   </div>
 );
 

@@ -14,6 +14,8 @@ export const dateHeure = (iso: string) => new Intl.DateTimeFormat('fr-FR', { day
 export const jourCourt = (jour: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${jour}T12:00:00`));
 export const jourLong = (jour: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${jour}T12:00:00`));
 export const pluriel = (n: number, mot: string) => `${nb(n)} ${mot.split(' ').map((m) => (n > 1 ? `${m}s` : m)).join(' ')}`;
+// Durée restante, arrondie vers le haut : une estimation n'a pas de secondes.
+export const duree = (ms: number) => (ms < 60_000 ? "moins d'une minute" : `environ ${nb(Math.ceil(ms / 60_000))}\u00a0min`);
 export const rang = (n: number) => (n === 1 ? '1re' : `${n}e`);
 export const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 

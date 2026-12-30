@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { lireCle } from '@/base/cles';
 import { MOTEURS, type Moteur, type Persona, type Projet, type Marque, type TypePrompt } from '@/base/types';
-import { contient } from '@/analyse/mentions';
+import { contient, plier } from '@/analyse/mentions';
 import { domaineDe } from '@/analyse/domaines';
 import { EN_JSON } from '@/moteurs';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -24,7 +24,7 @@ async function demander<T>(schema: z.ZodType<T>, consigne: string, donnees: unkn
 }
 
 export type Fiche = {
-  nom: string; offre: string; description_courte: string; description_longue: string; points_forts: string[];
+  nom: string; alias: string[]; offre: string; description_courte: string; description_longue: string; points_forts: string[];
   concurrents: { nom: string; domaine: string }[]; persona: Omit<Persona, 'id' | 'projet_id'> | null;
 };
 
@@ -34,11 +34,24 @@ const FicheIA = z.object({
   persona: z.object({ nom: z.string(), age: z.string(), profil: z.string(), objectifs: z.string() }),
 });
 
+const colle = (t: string) => plier(t).plie.toLowerCase().replace(/[^a-z0-9]/g, '');
+const morceaux = (p: PageLue) => [p.nomSite, ...[p.titre, ...p.titres].flatMap((t) => t.split(/\s+[|\-\u2013\u2014:]\s+/))].map((x) => x.trim()).filter(Boolean);
+
+// Écritures du nom lues sur la page, que la détection prendrait pour un autre nom : « AB Marque » et « abmarque ».
+export function autresEcritures(p: PageLue, nom: string): string[] {
+  const vues = new Set([plier(nom).plie.toLowerCase()]);
+  return [...morceaux(p), p.domaine.split('.')[0] ?? ''].filter((x) => {
+    const forme = plier(x).plie.toLowerCase();
+    if (!x || colle(x) !== colle(nom) || vues.has(forme)) return false;
+    vues.add(forme);
+    return true;
+  });
+}
+
 export function ficheSansIA(p: PageLue): Fiche {
-  const premier = p.titre.split(/\s+[|\-\u2013\u2014:]\s+/).map((x) => x.trim()).filter(Boolean);
   const base = p.domaine.split('.')[0] ?? '';
-  const nom = p.nomSite || premier.find((x) => x.toLowerCase().replace(/[^a-z0-9]/g, '') === base.replace(/[^a-z0-9]/g, '')) || base;
-  return { nom, offre: '', description_courte: p.description || p.titre, description_longue: '', points_forts: [], concurrents: [], persona: null };
+  const nom = p.nomSite || morceaux(p).find((x) => colle(x) === colle(base)) || base;
+  return { nom, alias: autresEcritures(p, nom), offre: '', description_courte: p.description || p.titre, description_longue: '', points_forts: [], concurrents: [], persona: null };
 }
 
 export async function ficheAvecIA(p: PageLue): Promise<Fiche> {
@@ -50,7 +63,7 @@ export async function ficheAvecIA(p: PageLue): Promise<Fiche> {
     'concurrents : 3 à 5 marques concurrentes connues sur le même marché, avec leur domaine si tu en es sûr, sinon une chaîne vide.',
     'persona : un client type plausible.',
   ].join('\n'), p);
-  return { ...f, points_forts: f.points_forts.slice(0, 8), concurrents: f.concurrents.slice(0, 8).map((c) => ({ nom: c.nom.trim(), domaine: domaineDe(c.domaine) })).filter((c) => c.nom) };
+  return { ...f, alias: autresEcritures(p, f.nom), points_forts: f.points_forts.slice(0, 8), concurrents: f.concurrents.slice(0, 8).map((c) => ({ nom: c.nom.trim(), domaine: domaineDe(c.domaine) })).filter((c) => c.nom) };
 }
 
 export type PromptPropose = { type: TypePrompt; texte: string };

@@ -4,7 +4,21 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ECRANS } from './ecrans';
 
-export function Navigation({ projet, projets }: { projet?: number; projets: { id: number; nom: string; demo: boolean }[] }) {
+export type MesureMenu = { statut: 'en_cours' | 'interrompu'; recues: number; total: number };
+
+// Seule action du menu. Pendant une mesure, elle en montre l'avancement depuis tous les écrans.
+function Mesurer({ href, mesure, fort }: { href: string; mesure?: MesureMenu; fort: boolean }) {
+  if (!mesure) return <Link id="mesurer" className={fort ? 'btn fort' : 'btn'} href={href} prefetch={false}>Lancer une mesure</Link>;
+  return (
+    <Link id="mesurer" className="btn suivi" href={href} prefetch={false}>
+      <b>{mesure.statut === 'en_cours' ? 'Mesure en cours' : 'À reprendre'}</b>
+      <span>{mesure.recues} sur {mesure.total}</span>
+      <progress max={mesure.total} value={mesure.recues} aria-hidden="true" />
+    </Link>
+  );
+}
+
+export function Navigation({ projet, projets, mesure, creation }: { projet?: number; projets: { id: number; nom: string; demo: boolean }[]; mesure?: MesureMenu; creation: boolean }) {
   const chemin = usePathname();
   const router = useRouter();
   const params = useSearchParams();
@@ -26,7 +40,8 @@ export function Navigation({ projet, projets }: { projet?: number; projets: { id
           </select>
         )}
         {projet && ECRANS.map(([titre, liens]) => (
-          <div className="bloc" key={titre}><h2>{titre}</h2>{liens.map(([s, nom]) => lien(`/p/${projet}${s}`, nom, titre === 'Lire' ? garde : ''))}</div>
+          <div className="bloc" key={titre}><h2>{titre}</h2>{liens.map(([s, nom]) => lien(`/p/${projet}${s}`, nom, titre === 'Lire' ? garde : ''))}
+            {titre === 'Mesurer' && <Mesurer href={`/p/${projet}/moniteurs#mesure`} mesure={mesure} fort={!creation && !/\/moniteurs$|^\/nouveau$/.test(chemin)} />}</div>
         ))}
         <div className="bas">{lien('/nouveau', 'Nouveau suivi', fin)}{lien('/reglages', 'Réglages', fin)}</div>
       </nav>

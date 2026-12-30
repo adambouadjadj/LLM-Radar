@@ -4,6 +4,12 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Création guidée jusqu'à la première mesure : étapes en tête, barre en bas avec un seul gros bouton et la raison du blocage | Retour du premier parcours réel : on ne voyait pas quand passer à la suite | Adam pour le besoin, forme à valider |
+| 2026-12-30 | Mesure en cours : un trait par appel, puis la mesure finie reste affichée une heure avec le lien vers les résultats | Montrer que ça travaille avec le signe de l'outil, sans indicateur générique | Adam pour le besoin, forme à valider |
+| 2026-12-30 | Temps restant affiché après 3 réponses par moteur, d'après les durées reçues | Avant, ce serait une invention | Agent, à valider |
+| 2026-12-30 | Moniteurs reste en dernier de son groupe, suivi d'un bouton « Lancer une mesure » qui montre l'avancement partout | Adam voulait le mettre en dernier et en avant | Adam pour le besoin, forme à valider |
+| 2026-12-30 | « Lire le site » propose aussi l'écriture du nom tirée de l'adresse | Une mention écrite autrement ne serait pas comptée | Agent, à valider |
+| 2026-12-30 | Démo : chaque réponse simulée attend environ une seconde | Sinon la mesure en cours ne se voit pas | Agent, à valider |
 | 2026-12-30 | « Lire le site » essaie aussi www, puis http si rien n'est précisé, seulement après une panne connue. Une page lue en http est signalée. 20 s au total. Un refus du site arrête la lecture | Un site réel ne répondait correctement qu'avec www. Un refus se respecte, on ne le contourne pas | Agent, à valider |
 | 2026-12-30 | « Ce qui a bougé » : couples de moins de 4 réponses dans une période écartés | Le test exact laissait passer 2 contre 5 ou 3 contre 5 | Relecture, à valider |
 | 2026-12-30 | « Qui est cité » garde une colonne « Concurrent sans vous » | C'était l'information la plus utile du bloc remplacé | Relecture, à valider |
