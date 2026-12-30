@@ -18,6 +18,7 @@ import { creerDemo } from '@/generation/demo';
 import { lireSite } from '@/generation/site';
 import { CATALOGUE } from '@/moteurs/catalogue';
 import type { Etat } from '@/composants/formulaire';
+import { MAX_CONCURRENTS } from '@/composants/saisie';
 
 const texte = (max: number) => z.string().trim().max(max, `${max} caractères maximum.`);
 const requis = (quoi: string, max: number) => texte(max).min(1, `${quoi} : champ obligatoire.`);
@@ -64,6 +65,31 @@ export async function lireSiteAction(saisie: string, avecIA: boolean): Promise<{
   }
 }
 
+// Page d'accueil seulement, sans modèle : cette lecture ne coûte rien. Un site illisible garde un nom tiré de son adresse.
+export async function lireConcurrentsAction(sites: string[]): Promise<{ nom: string; alias: string[]; lue: boolean; note: string }[]> {
+  const liste = z.array(z.string().max(300)).max(MAX_CONCURRENTS).parse(sites);
+  return Promise.all(liste.map(async (site) => {
+    const base = domaineDe(site).split('.')[0] ?? '';
+    try {
+      const { nom, alias } = ficheSansIA(await lireSite(site));
+      return { nom, alias, lue: nom !== base, note: nom === base ? 'Le site ne dit pas clairement son nom.' : '' };
+    } catch (err) {
+      return { nom: base, alias: [], lue: false, note: `${err instanceof Error ? err.message : 'Page illisible.'}` };
+    }
+  }));
+}
+const Concurrents = z.string().max(100_000).transform((t, c): unknown => {
+  try { return JSON.parse(t || '[]'); } catch { c.addIssue({ code: 'custom', message: 'Liste de concurrents illisible.' }); return z.NEVER; }
+}).pipe(z.array(z.object({ nom: requis('Nom du concurrent', 100), domaine, alias: z.array(texte(100)).max(50), sensible_casse: z.boolean() })).max(MAX_CONCURRENTS, `${MAX_CONCURRENTS} concurrents à la fois au maximum.`));
+// Une marque en double partagerait ses mentions en deux.
+function sansDouble(noms: string[], deja: string[] = []) {
+  const vus = new Set(deja.map((n) => n.toLowerCase()));
+  for (const n of noms) {
+    if (vus.has(n.toLowerCase())) throw new Error(`${n} est déjà dans la liste.`);
+    vus.add(n.toLowerCase());
+  }
+}
+
 const Projet = z.object({ nom: requis('Nom', 100), url, offre: texte(100), description_courte: texte(500), description_longue: texte(4000), points_forts: lignes, pays });
 
 export async function creerProjetAction(_: Etat, f: FormData): Promise<Etat> {
@@ -71,10 +97,8 @@ export async function creerProjetAction(_: Etat, f: FormData): Promise<Etat> {
   const r = await essayer(() => {
     const p = Projet.parse(champs(f));
     const alias = lignes.parse(f.get('alias') ?? '');
-    const concurrents = lignes.parse(f.get('concurrents') ?? '').map((c) => {
-      const [nom = '', dom = ''] = c.split(';').map((x) => x.trim());
-      return { nom: requis('Nom du concurrent', 100).parse(nom), alias: [], domaine: domaine.parse(dom) };
-    });
+    const concurrents = Concurrents.parse(f.get('concurrents') ?? '');
+    sansDouble(concurrents.map((c) => c.nom), [p.nom]);
     const persona = texte(100).parse(f.get('persona_nom') ?? '');
     projet = transaction(() => {
       const n = d.creerProjet({ ...p, cible: { nom: p.nom, alias, domaine: domaineDe(p.url), sensible_casse: f.get('sensible_casse') === 'on' }, concurrents });
@@ -111,6 +135,18 @@ export async function modifierFicheAction(_: Etat, f: FormData): Promise<Etat> {
   });
 }
 
+export async function ajouterConcurrentsAction(_: Etat, f: FormData): Promise<Etat> {
+  return essayer(() => {
+    const projet = id.parse(f.get('projet'));
+    const l = Concurrents.parse(f.get('concurrents') ?? '');
+    if (!l.length) throw new Error('Ajoutez au moins un concurrent.');
+    sansDouble(l.map((c) => c.nom), d.listerMarques(projet).map((m) => m.nom));
+    transaction(() => l.forEach((c) => d.creerMarque(projet, c)));
+    const n = reanalyser(projet);
+    rafraichir(projet);
+    return `${l.length > 1 ? `${l.length} concurrents suivis` : `${l[0]!.nom} suivi`}${n ? `, ${n} réponses recalculées` : ''}.`;
+  });
+}
 export async function enregistrerConcurrentAction(_: Etat, f: FormData): Promise<Etat> {
   return essayer(() => {
     const projet = id.parse(f.get('projet'));

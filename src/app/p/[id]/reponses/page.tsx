@@ -4,7 +4,7 @@ import { trouver } from '@/analyse/mentions';
 import { NOM_TYPE, type TypePrompt } from '@/base/types';
 import { adresse, lireEntier, lireFiltre, lireJours, lirePage } from '@/composants/adresse';
 import { Lien, Seg, Tete, Vide, Filtres } from '@/composants/base';
-import { dateHeure, dec, dollars, jourCourt, nb, pluriel, rang } from '@/composants/format';
+import { dateHeure, dec, dollars, enListe, jourCourt, nb, pluriel, rang } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { ChoixPrompt, Liste } from '@/composants/reponses';
 import { Croix, ERREUR, Picto } from '@/composants/signes';
@@ -121,7 +121,7 @@ function Fiche({ r, v, verdict: resultat, chemin }: { r: ReponseLue; v: Vue; ver
           <Texte texte={r.texte ?? ''} marques={v.marques} cible={v.cible.id} sources={citees} />
           <div className="pile">
             <div><h3>Ordre d&apos;apparition</h3>{ordre.length ? <ol className="ordre">{ordre.map((id, i) => <li key={id} className={id === v.cible.id ? 'moi' : undefined}><b>{i + 1}</b><span>{v.marques.find((x) => x.id === id)!.nom}{soufflees.has(id) && <small>nommée dans la question</small>}</span></li>)}</ol> : <p className="doux">Aucune marque suivie dans cette réponse.</p>}
-              <p className="aide">Seules vos marques suivies sont classées. {soufflees.size > 0 && 'Cette question en nomme : elle ne compte ni dans la position moyenne, ni dans la part de voix. '}<Lien href={`${chemin.replace(/reponses$/, 'concurrents')}#suivis`}>Suivre une autre marque</Lien></p></div>
+              <p className="aide">Seules vos marques suivies sont classées. {soufflees.size > 0 && `Cette question nomme ${enListe(v.marques.filter((x) => soufflees.has(x.id)).map((x) => x.nom))} : elle ne compte ni dans la position moyenne, ni dans la part de voix. `}<Lien href={`${chemin.replace(/reponses$/, 'concurrents')}#suivis`}>Suivre une autre marque</Lien></p></div>
             <div><h3>Sources citées</h3>{citees.length ? <ol className="ordre">{citees.map(source)}</ol> : <p className="doux">{m.rechercheWeb ? 'Aucune source citée dans cette réponse.' : 'Ce moteur est interrogé sans recherche web.'}</p>}</div>
             {consultees.length > 0 && <details><summary>{nb(consultees.length)} {consultees.length > 1 ? 'pages consultées' : 'page consultée'} sans être citée{consultees.length > 1 && 's'}</summary><ol className="ordre">{consultees.map(source)}</ol></details>}
             {r.requetes.length > 0 && <div><h3>Recherches faites par le moteur</h3><ul className="ordre">{r.requetes.map((q, i) => <li key={i}>{q}</li>)}</ul></div>}
