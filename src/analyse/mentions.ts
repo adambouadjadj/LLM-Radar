@@ -37,9 +37,9 @@ const TETE = /^[\s#>*_]*(?:[-+\u2022]\s+|\d{1,3}[.)]\s+)?[\s*_]*/;
 const COUVRE = '\u0001'; // tient la place d'un lien pendant l'examen de sa ligne
 
 // Un lien dont le libellé est un domaine nomme le site au lecteur (« 1. [Booking.com](...) ») ou cite une source.
-// Source : entre parenthèses avec d'autres liens seulement, après la fin d'une phrase en bout de ligne, ou dans une liste « Sources ».
-function citations(ligne: string, liens: { debut: number; fin: number }[], dansSources: boolean): boolean[] {
-  if (dansSources) return liens.map(() => true);
+// Source : entre parenthèses avec d'autres liens seulement (là, même si le libellé est le nom d'une marque), après la fin d'une phrase en bout de ligne, ou dans une liste « Sources ».
+function citations(ligne: string, liens: { debut: number; fin: number }[], dansSources: boolean): ('parenthese' | 'liste' | null)[] {
+  if (dansSources) return liens.map(() => 'liste');
   let nu = '';
   for (const l of liens) nu += ligne.slice(nu.length, l.debut) + COUVRE.repeat(l.fin - l.debut);
   nu += ligne.slice(nu.length);
@@ -54,16 +54,16 @@ function citations(ligne: string, liens: { debut: number; fin: number }[], dansS
   let i = 0;
   return liens.map((l) => {
     for (; i < l.debut; i++) if (nu[i] === '(') ouverte = i; else if (nu[i] === ')') ouverte = -1;
-    if (ouverte < 0) return finale && l.debut >= k;
+    if (ouverte < 0) return finale && l.debut >= k ? 'liste' : null;
     if (!groupes.has(ouverte)) {
       const f = nu.indexOf(')', ouverte);
       groupes.set(ouverte, vide(nu.slice(ouverte + 1, f < 0 ? undefined : f)));
     }
-    return groupes.get(ouverte)!;
+    return groupes.get(ouverte) ? 'parenthese' : null;
   });
 }
 
-// Efface les adresses et les citations de sources, à longueur égale. Un lien dont le libellé est un vrai texte garde son libellé.
+// Efface les adresses et les citations de sources, à longueur égale. Hors parenthèses, un lien dont le libellé est un vrai texte garde son libellé.
 export function masquerSources(texte: string): string {
   let dansSources = false;
   return texte.split('\n').map((ligne) => {
@@ -77,7 +77,7 @@ export function masquerSources(texte: string): string {
       r += ligne.slice(r.length, l.debut);
       const t = l.libelle.replace(/[*_`]/g, '').trim().toLowerCase();
       const domaine = !/\s/.test(t) && t.includes('.') ? domaineDe(t) : '';
-      const source = /^https?:/.test(t) || (domaine !== '' && domaineDe(l.url).endsWith(domaine) && sources[i]);
+      const source = /^https?:/.test(t) || sources[i] === 'parenthese' || (domaine !== '' && domaineDe(l.url).endsWith(domaine) && sources[i] === 'liste');
       r += source ? blanc(ligne.slice(l.debut, l.fin)) : ` ${l.libelle}${blanc(ligne.slice(l.debut + l.libelle.length + 1, l.fin))}`;
     });
     // Une adresse écrite en clair est une source, pas une façon de nommer la marque.

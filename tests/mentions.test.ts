@@ -47,6 +47,11 @@ describe('détection des marques', () => {
     const source = [`Bon plan (${L}).`, `Bon plan. (${M}, ${L})`, `Bon plan (source : ${L} et ${M})`, `Bon plan. ${L}`, `- Bon plan. ${M} ${L}.`, `Sources : ${M}, ${L}`, `Bon plan.\n\n## Sources\n\n- ${M}\n- ${L}`];
     for (const t of source) expect([t, nb(t, eb)]).toEqual([t, 0]);
   });
+  it('ne compte pas un lien seul entre parenthèses, même au nom de la marque', () => {
+    const N = '[Escale Bleue](https://www.escale-bleue.example/a)';
+    for (const t of [`Bon plan. (${N})`, `Bon plan (${N}, [Média](https://media.example/b)).`, 'Bon plan ([fiche Escale Bleue, été](https://www.escale-bleue.example/a))']) expect([t, nb(t, eb)]).toEqual([t, 0]);
+    for (const t of ['Escale Bleue ([escale-bleue.example](https://www.escale-bleue.example/a))', `Escale Bleue (${N})`, `Une agence (comme ${N})`, `Réservez chez ${N}.`, `Bon plan. ${N}`]) expect([t, nb(t, eb)]).toEqual([t, 1]);
+  });
   it('lit un nom malgré un caractère invisible ou insécable', () => {
     for (const x of ['Escale\u2011Bleue', 'Escale\u2013Bleue', 'Escale\u200bBleue', 'Es\u00adcale Bleue', 'Escale\u00a0Bleue', 'Escale \u200bBleue']) expect([x, nb(`Chez ${x}, oui`, eb)]).toEqual([x, 1]);
     const t = 'Chez Es\u00adcale Bleue ici';

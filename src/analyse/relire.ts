@@ -7,7 +7,7 @@ import { RefusMoteur } from '@/moteurs/types';
 import { enregistrerSources, reanalyser } from './analyser';
 
 // À augmenter quand la lecture des marques, des sources ou du coût change : chaque base est alors relue une fois, au démarrage suivant.
-const LECTURE = '5';
+const LECTURE = '6';
 
 export function relireSources(): number {
   if (lireReglage('lecture.sources') === LECTURE) return 0;
