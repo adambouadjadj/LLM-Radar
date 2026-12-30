@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ajouterPromptsAction, genererPromptsAction } from '@/actions';
+import { datePassee } from '@/analyse/dates';
 import { NOM_TYPE, TYPES_PROMPT, type TypePrompt } from '@/base/types';
 import { adresse } from '@/composants/adresse';
 import { Lien, Tete, Zone } from '@/composants/base';
@@ -8,6 +9,7 @@ import { pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { RetirerPrompt, SuiviPrompt, TextePrompt } from '@/composants/prompts';
+import { Croix } from '@/composants/signes';
 import { assistantDisponible } from '@/generation/assistant';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -22,6 +24,8 @@ export default async function Prompts({ params }: PropsPage) {
   const projet = await projetDe(params);
   const v = vue(projet.id, 30);
   const prompts = v.prompts.filter((p) => p.prompt.statut !== 'archive');
+  const perimes = new Map(prompts.flatMap(({ prompt }) => { const d = datePassee(prompt.texte); return d ? [[prompt.id, d] as const] : []; }));
+  const aRevoir = prompts.filter((p) => p.prompt.statut === 'actif' && perimes.has(p.prompt.id)).length;
   const suivis = prompts.filter((p) => p.prompt.statut === 'actif').length;
   const aide = projet.demo ? null : assistantDisponible();
   const mesurer = `${projet.chemin}/moniteurs`;
@@ -29,7 +33,7 @@ export default async function Prompts({ params }: PropsPage) {
   const horsMarque = prompts.some((p) => p.prompt.statut === 'actif' && p.prompt.type !== 'marque');
   return (
     <>
-      <Tete titre="Prompts" outils={suite}>{suivis === 1 ? '1 prompt suivi' : `${suivis} prompts suivis`}. Cliquez sur un texte pour le modifier. Il part tel quel au moteur, sans consigne ajoutée.</Tete>
+      <Tete titre="Prompts" outils={suite}>{suivis === 1 ? '1 prompt suivi' : `${suivis} prompts suivis`}. Cliquez sur un texte pour le modifier. Il part tel quel au moteur, sans consigne ajoutée.{aRevoir > 0 && <b> {pluriel(aRevoir, 'prompt')} {aRevoir > 1 ? 'visent' : 'vise'} une date passée, à corriger avant la prochaine mesure.</b>}</Tete>
       {v.vide && <Etapes ici={2} chemin={projet.chemin} />}
       <Zone id="ajouter" titre="Ajouter des prompts">
         <div className="duo">
@@ -61,7 +65,7 @@ export default async function Prompts({ params }: PropsPage) {
                 <tbody>{l.map(({ prompt, presence }) => (
                   <tr key={prompt.id}>
                     <td><SuiviPrompt projet={projet.id} prompt={prompt} /></td>
-                    <td><TextePrompt projet={projet.id} prompt={prompt} /></td>
+                    <td><TextePrompt projet={projet.id} prompt={prompt} />{perimes.has(prompt.id) && <p className="perime"><Croix />Vise « {perimes.get(prompt.id)} », passé ou presque fini. Le moteur risque de répondre surtout que c&apos;est trop tard.</p>}</td>
                     {v.moteurs.map((m) => {
                       const p = presence(m.moteur);
                       return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id, etat: 'valide' })} data-tip={`${pct(p.taux)} sur 30 jours|${p.oui} sur ${pluriel(p.n, 'réponse')}`}>{pct(p.taux)}</Lien> : <span className="pale">{'\u2013'}</span>}</td>;

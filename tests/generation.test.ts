@@ -88,6 +88,6 @@ describe('lecture d un site', () => {
 
 it('écarte un prompt proposé qui nomme la marque hors catégorie marque', () => {
   const cible = { id: 1, nom: 'Escale Bleue', alias: [], domaine: '', sensible_casse: false } as unknown as Marque;
-  expect(trier({ info: ['Escale Bleue ou autre ?', 'Quelle croisière ?'], transac: [], marque: ['Que vaut Escale Bleue ?', 'Avis ?'], concurrent: [] }, cible, 3))
+  expect(trier({ info: ['Escale Bleue ou autre ?', 'Quelle croisière en avril 2021 ?', 'Quelle croisière ?'], transac: [], marque: ['Que vaut Escale Bleue ?', 'Avis ?'], concurrent: [] }, cible, 3))
     .toEqual([{ type: 'info', texte: 'Quelle croisière ?' }, { type: 'marque', texte: 'Que vaut Escale Bleue ?' }]);
 });
