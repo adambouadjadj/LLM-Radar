@@ -87,9 +87,9 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
             </Zone>
           )}
           {croise.length > 0 && (
-            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres.</>}>
-              <div className="scroll"><table className="matrice croise" style={{ minWidth: 420 + v.marques.length * 112 }}>
-                <thead><tr><th>Prompt</th>{v.marques.map((x) => <th key={x.id} className="num">{x.nom}{x.cible ? ' (vous)' : ''}</th>)}<th className="num">Écart</th></tr></thead>
+            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres. Un écart net peut encore venir du hasard : 3 à 5 % des prompts avec 3 concurrents, 6 à 7 % avec 6.</>}>
+              <div className="scroll"><table className="matrice croise" style={{ minWidth: 530 + v.marques.length * 112 }}>
+                <thead><tr><th>Prompt</th>{v.marques.map((x) => <th key={x.id} className="num">{x.nom}{x.cible ? ' (vous)' : ''}</th>)}<th className="num">Écart</th><th className="num">Concurrent sans vous</th></tr></thead>
                 <tbody>{(tout ? croise : croise.slice(0, MAX_PROMPTS)).map((c) => {
                   const ici = { jours: v.jours, moteur: m.moteur, prompt: c.prompt.id };
                   return (
@@ -106,6 +106,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
                         );
                       })}
                       <td className="num ecart" data-nom="Écart">{c.ecart ? <><Evolution e={c.ecart} /><small className="sous">{c.ecart.face.length ? `face à ${enListe(c.ecart.face.map((id) => noms.get(id)!))}` : 'aucun concurrent cité'}</small></> : '\u2013'}</td>
+                      <td className="num sans" data-nom="Concurrent sans vous">{c.sansVous === null ? '\u2013' : <><Compte n={c.sansVous} href={adresse(reponses, { ...ici, etat: 'sans-vous' })} quoi={`un concurrent nommé sans vous, ${c.prompt.texte}`} /> sur {nb(c.cases[0]!.n)}</>}</td>
                     </tr>
                   );
                 })}</tbody>

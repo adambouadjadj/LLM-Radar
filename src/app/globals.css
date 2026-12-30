@@ -293,10 +293,10 @@ textarea.nue{field-sizing:content;resize:none;min-height:36px;padding-block:6px;
 .croise tbody th{position:sticky;left:0;z-index:1;width:30%;min-width:220px;background:var(--surface);color:var(--encre);line-height:1.35;padding-block:6px}
 .croise tbody th small{display:block;color:var(--encre-2);font-size:var(--t-1);font-weight:400}
 .croise tbody tr{height:1px}.croise td{height:inherit}.croise .case{height:calc(100% - 2px);padding:8px 12px;text-align:right}
-.croise .ecart{padding:6px 0 6px 14px;min-width:130px}.croise .ecart small{display:block}
+.croise .ecart{padding:6px 0 6px 14px;min-width:130px}.croise .ecart small{display:block}.croise .sans{padding:6px 0 6px 14px}
 @media(max-width:1100px){
   .croise{min-width:0!important}.croise thead{display:none}.croise,.croise tbody{display:block}
   .croise tbody tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));height:auto;gap:4px 2px;border-bottom:1px solid var(--trait);padding-block:12px}
   .croise tbody th{position:static;grid-column:1/-1;width:auto}.croise td{height:auto}.croise .case{text-align:left;height:auto;padding:8px 10px}
-  .croise td::before{content:attr(data-nom);display:block;color:var(--encre-2);font-size:var(--t-1)}.croise .ecart{grid-column:1/-1;text-align:left;padding:6px 0 0}
+  .croise td::before{content:attr(data-nom);display:block;color:var(--encre-2);font-size:var(--t-1)}.croise .ecart{grid-column-start:1;min-width:0}.croise .ecart,.croise .sans{text-align:left;padding:6px 0 0}
 }

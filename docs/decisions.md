@@ -4,6 +4,8 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | « Ce qui a bougé » : couples de moins de 4 réponses dans une période écartés | Le test exact laissait passer 2 contre 5 ou 3 contre 5 | Relecture, à valider |
+| 2026-12-30 | « Qui est cité » garde une colonne « Concurrent sans vous » | C'était l'information la plus utile du bloc remplacé | Relecture, à valider |
 | 2026-12-30 | « Ce qui a bougé » : un test exact de Fisher à 5 % s'ajoute à la règle de l'évolution | Sur un seul prompt et peu de réponses, l'intervalle seul donne jusqu'à 12 % de faux écarts | Agent, à valider |
 | 2026-12-30 | « Qui est cité » remplace « Là où un concurrent vous devance » | Même question, avec toutes les marques. Prévu dans la maquette validée | Agent, à valider |
 | 2026-12-30 | Démo : un couple prompt et moteur sur quatre monte ou baisse nettement | Sans cela, certains jours aucun écart net n'apparaissait | Agent, à valider |

@@ -17,11 +17,10 @@ export type Trouvee = { id: number; prompt_id: number; lancement_id: number; rep
 
 export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Filtre, details: Details = new Map()): Trouvee[] {
   const marque = f.marque ?? cible;
-  const commun = (x: Erreur) => (!f.moteur || x.moteur === f.moteur) && (!f.prompt || x.prompt_id === f.prompt)
+  const commun = (x: Erreur) => (!f.moteur || x.moteur === f.moteur) && (!f.modele || x.modele === f.modele) && (!f.prompt || x.prompt_id === f.prompt)
     && (!f.lancement || x.lancement_id === f.lancement) && (!f.type || x.type === f.type) && (!f.jour || x.jour === f.jour);
 
   let l = f.etat === 'erreur' ? [] : lignes.filter(commun);
-  if (f.modele) l = l.filter((x) => x.modele === f.modele);
   if (f.base === 'organique') l = nonSoufflee(organiques(l), marque);
   if (f.base === 'neutre') l = neutres(organiques(l));
   if (f.etat === 'citee') l = l.filter((x) => nomme(x, marque));
@@ -34,7 +33,7 @@ export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Fi
   if (f.rang) l = l.filter((x) => { const r = rangDe(x, marque); return r !== null && (f.rang === 4 ? r >= 4 : r === f.rang); });
 
   // Une erreur n'a ni marque, ni source, ni rang : elle ne sort que sans ces filtres.
-  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.site && !f.url && !f.requete && !f.web && !f.modele && !f.rang && !f.marque);
+  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.site && !f.url && !f.requete && !f.web && !f.rang && !f.marque);
   const e = avecErreurs ? erreurs.filter(commun) : [];
   const ligne = (x: Erreur) => ({ id: x.id, prompt_id: x.prompt_id, lancement_id: x.lancement_id, repetition: x.repetition, moteur: x.moteur, jour: x.jour });
   return [

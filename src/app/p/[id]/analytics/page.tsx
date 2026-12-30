@@ -23,7 +23,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
   const garde = (l: typeof v.lignes) => l.filter((x) => ms.some((m) => m.moteur === x.moteur));
   const bouge = comparerPeriodes(garde(v.avant), garde(v.lignes), v.cible.id);
   const textes = new Map(v.prompts.map((p) => [p.prompt.id, p.prompt.texte]));
-  const hasard = Math.ceil(bouge.comparaisons * 0.05);
+  const hasard = bouge.comparaisons < 20 ? "moins d'un" : `jusqu'à ${Math.ceil(bouge.comparaisons * 0.05)}`;
   const tete = <Tete titre="Analytics">La présence se lit moteur par moteur. Ils ne travaillent pas dans les mêmes conditions, les additionner n&apos;aurait pas de sens.</Tete>;
   if (v.vide) return <>{tete}<Vide titre="Rien à analyser pour l'instant"><p>Il faut au moins une mesure pour tracer une courbe, et deux pour voir une évolution.</p><Lien className="btn" href={`${projet.chemin}/moniteurs`}>Lancer une mesure</Lien></Vide></>;
   return (
@@ -36,10 +36,10 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
             <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={220} titre={`Présence de ${v.cible.nom} chez ${nom(m)}`} vers={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique' })} /></section>
         ))}
       </div>
-      <Zone titre="Ce qui a bougé" note={!bouge.comparaisons ? `Rien à comparer : aucun prompt n'a de réponse du même modèle sur ces ${v.jours} jours et sur les ${v.jours} d'avant.`
-        : !bouge.possibles ? `Trop peu de réponses pour conclure sur ces ${v.jours} jours, comparés aux ${v.jours} d'avant. Il en faut au moins 4 par prompt, par modèle et par période.`
+      <Zone titre="Ce qui a bougé" note={!bouge.comparaisons && !bouge.tropPeu ? `Rien à comparer : aucun prompt n'a de réponse du même modèle sur ces ${v.jours} jours et sur les ${v.jours} d'avant.`
+        : !bouge.comparaisons ? `Trop peu de réponses pour conclure sur ces ${v.jours} jours, comparés aux ${v.jours} d'avant. Il en faut au moins 4 par prompt, par modèle et par période.`
         : !bouge.nets.length ? `Aucun écart net sur ${pluriel(bouge.comparaisons, 'comparaison')} avec les ${v.jours} jours d'avant : tout tient dans la marge.`
-        : `Votre présence sur ${v.jours} jours, contre les ${v.jours} d'avant. ${pluriel(bouge.nets.length, 'écart net')} sur ${pluriel(bouge.comparaisons, 'comparaison')} d'un même prompt sur un même modèle, le reste tient dans la marge. Sur autant de comparaisons, le hasard seul peut en faire apparaître jusqu'à ${hasard} en moyenne.`}>
+        : `Votre présence sur ${v.jours} jours, contre les ${v.jours} d'avant. ${pluriel(bouge.nets.length, 'écart net')} sur ${pluriel(bouge.comparaisons, 'comparaison')} d'un même prompt sur un même modèle, le reste tient dans la marge. ${bouge.tropPeu ? `${pluriel(bouge.tropPeu, 'autre')} sans assez de réponses. ` : ''}Le hasard seul en produit ${hasard} en moyenne si les réponses sont indépendantes, davantage si votre présence varie d'un jour à l'autre.`}>
         {bouge.nets.length > 0 && <div className="scroll"><table className="sources">
           <thead><tr><th>Prompt</th><th className="num">Avant</th><th>De 0 à 100 %</th><th className="num">Maintenant</th><th className="num">Écart</th></tr></thead>
           <tbody>{bouge.nets.map((b) => {

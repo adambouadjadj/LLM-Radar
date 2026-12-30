@@ -31,7 +31,7 @@ describe('ce qui a bougé', () => {
     const avant = [...fois(12, []), ...fois(12, [1], p(2)), ...fois(6, [1], p(3)), ...fois(6, [], p(3))];
     const apres = [...fois(7, [1]), ...fois(5, []), ...fois(12, [], p(2)), ...fois(7, [1], p(3)), ...fois(5, [], p(3))];
     const r = comparerPeriodes(avant, apres, 1);
-    expect(r).toMatchObject({ comparaisons: 3, possibles: 3 });
+    expect(r).toMatchObject({ comparaisons: 3, tropPeu: 0 });
     expect(r.nets.map((x) => [x.prompt_id, Math.round(x.ecart.points * 100)])).toEqual([[2, -100], [1, 58]]);
   });
   it('ne compare que le même prompt, sur le même modèle', () => {
@@ -43,8 +43,19 @@ describe('ce qui a bougé', () => {
     for (const x of [{ type: 'marque' as const }, { nommees: [1] }]) expect(comparerPeriodes(fois(12, [], x), fois(12, [1], x), 1).comparaisons).toBe(0);
   });
   it('dit quand il y a trop peu de réponses', () => {
-    expect(comparerPeriodes(fois(3, []), fois(3, [1]), 1)).toEqual({ comparaisons: 1, possibles: 0, nets: [] });
+    expect(comparerPeriodes(fois(3, []), fois(3, [1]), 1)).toEqual({ comparaisons: 0, tropPeu: 1, nets: [] });
+    // Le test exact seul laisserait passer ces cas.
+    for (const [a, b] of [[2, 5], [3, 5], [5, 3]] as const) expect(comparerPeriodes(fois(a, []), fois(b, [1]), 1)).toMatchObject({ tropPeu: 1, nets: [] });
+    expect(comparerPeriodes(fois(4, []), fois(4, [1]), 1).nets).toHaveLength(1);
   });
+});
+
+it('filtre aussi les erreurs par modèle', () => {
+  const erreur = (id: number, modele: string) => ({ id, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info' as const, moteur: 'openai' as const, modele, jour: '2026-12-01' });
+  const lire = (f: Filtre) => filtrer([...fois(2, [1]), ...fois(1, [1], { modele: 'neuf' })], [erreur(900, 'm'), erreur(901, 'neuf')], 1, f);
+  expect(lire({ etat: 'erreur', modele: 'neuf' }).map((x) => x.id)).toEqual([901]);
+  expect(lire({ modele: 'm' })).toHaveLength(3);
+  expect(lire({ etat: 'valide', modele: 'm' })).toHaveLength(2);
 });
 
 describe('qui est cité, prompt par prompt', () => {
@@ -52,6 +63,7 @@ describe('qui est cité, prompt par prompt', () => {
   it('compte chaque marque et mesure l écart face à la plus citée', () => {
     const [r] = lire([...fois(8, [2]), ...fois(2, [1, 2]), ...fois(1, [3]), ...fois(9, [2], { moteur: 'gemini' })]);
     expect(r!.cases.map((c) => [c.oui, c.n])).toEqual([[2, 11], [10, 11], [1, 11]]);
+    expect(r!.sansVous).toBe(9);
     expect(r!.ecart).toMatchObject({ net: true, face: [2] });
     expect(r!.ecart!.points).toBeCloseTo(-8 / 11);
   });
@@ -63,6 +75,7 @@ describe('qui est cité, prompt par prompt', () => {
   it('signale un prompt qui nomme une marque, sans écart et en bas', () => {
     const l = lire([...fois(6, [2], { nommees: [2], type: 'concurrent' }), ...fois(6, [1], { prompt_id: 2 }), ...fois(6, [2], { prompt_id: 3 }), ...fois(6, [1], { prompt_id: 4, type: 'marque', nommees: [1] })]);
     expect(l.map((x) => [x.prompt.id, x.ecart?.points ?? null])).toEqual([[3, -1], [2, 1], [1, null]]);
+    expect(l.map((x) => x.sansVous)).toEqual([6, 0, null]);
     expect(l[2]!.cases.map((c) => c.soufflee)).toEqual([false, true, false]);
   });
   it('ouvre exactement les réponses comptées, sur toute la démo', () => {
@@ -76,6 +89,7 @@ describe('qui est cité, prompt par prompt', () => {
       const l = croiser(v.prompts, moteur, v.marques.map((m) => m.id), v.cible.id);
       expect(l).toHaveLength(10);
       expect(l.filter((x) => x.nommees.length)).toHaveLength(2);
+      for (const x of l) if (x.sansVous !== null) expect(compte({ moteur, prompt: x.prompt.id, etat: 'sans-vous' })).toBe(x.sansVous);
       for (const x of l) for (const c of x.cases) {
         expect(compte({ moteur, prompt: x.prompt.id, marque: c.marque_id, etat: 'citee' })).toBe(c.oui);
         expect(compte({ moteur, prompt: x.prompt.id, etat: 'valide' })).toBe(c.n);

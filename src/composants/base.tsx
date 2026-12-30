@@ -44,7 +44,7 @@ export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = 
     <div className="filtres">
       <Seg nom="Période" valeur={String(jours)} options={PERIODES.map((j) => [String(j), NOMS_PERIODE[j]!])} vers={(v) => adresse(chemin, { ...params, jours: v, moteur })} />
       {moteurs.length > 1 && <Seg nom="Moteur" valeur={moteur ?? ''} options={[...(tous ? [['', 'Tous'] as [string, string]] : []), ...moteurs.map((m) => [m, CATALOGUE[m].nom] as [string, string])]}
-        vers={(v) => adresse(chemin, { ...params, jours, moteur: v })} />}
+        vers={(v) => adresse(chemin, { ...params, jours, moteur: v, modele: undefined })} />}
       {children}
     </div>
   );

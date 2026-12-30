@@ -43,8 +43,8 @@ export function chargerLignes(projet: number): Ligne[] {
 }
 
 // Appels en erreur : jamais dans un taux, mais toujours visibles.
-export type Erreur = Pick<Ligne, 'id' | 'prompt_id' | 'lancement_id' | 'repetition' | 'type' | 'moteur' | 'jour'>;
+export type Erreur = Pick<Ligne, 'id' | 'prompt_id' | 'lancement_id' | 'repetition' | 'type' | 'moteur' | 'modele' | 'jour'>;
 export const chargerErreurs = (projet: number): Erreur[] =>
   tous<Omit<Erreur, 'jour'> & { recu_le: string }>(
-    "SELECT id, prompt_id, lancement_id, repetition, type, moteur, recu_le FROM reponses WHERE projet_id = ? AND statut = 'erreur' AND recu_le IS NOT NULL ORDER BY recu_le", projet)
+    "SELECT id, prompt_id, lancement_id, repetition, type, moteur, modele, recu_le FROM reponses WHERE projet_id = ? AND statut = 'erreur' AND recu_le IS NOT NULL ORDER BY recu_le", projet)
     .map(({ recu_le, ...r }) => ({ ...r, jour: jourLocal(new Date(recu_le)) }));

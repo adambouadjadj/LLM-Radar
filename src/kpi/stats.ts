@@ -45,7 +45,6 @@ export function partageNet(a: number, b: number): boolean {
 }
 
 // Test exact de Fisher, bilatéral, à 5 % : ces deux taux diffèrent-ils plus que le hasard ne le ferait ?
-// Il faut au moins 4 réponses de chaque côté, et un passage de 0 à 100 %, pour qu'il réponde oui.
 export function tauxDifferents(a: { oui: number; n: number }, b: { oui: number; n: number }): boolean {
   const total = a.oui + b.oui;
   const log = [0];
