@@ -35,11 +35,11 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 
 Le taux de présence se lit **par moteur**. Gemini répond sans recherche web : il n'est jamais fondu avec OpenAI et Perplexity. Tous les autres KPI se lisent aussi moteur par moteur.
 
-Chaque réponse garde l'indication « avec ou sans recherche web » : Perplexity décide seul de chercher ou non.
+Chaque réponse garde l'indication « avec ou sans recherche web ». La recherche est exigée chez OpenAI et Perplexity. Si une réponse arrive sans, elle est signalée.
 
 ## Limites à dire à l'écran
 
-- L'intervalle de confiance vaut pour les prompts suivis, pas pour toutes les questions qu'un client pourrait poser. Il suppose des réponses indépendantes, or les répétitions d'un même prompt se ressemblent.
+- Intervalle de Wilson à 95 %. Pour les prompts suivis, il est plutôt trop large que trop étroit : il traite toutes les réponses comme un seul tirage, alors que chaque prompt a son propre taux. Il ne dit rien des questions non suivies : pour elles, il serait trop étroit.
 - Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).
 - La détection cherche le nom et les alias saisis. Une marque non saisie n'est pas vue.
 

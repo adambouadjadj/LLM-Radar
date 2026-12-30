@@ -37,6 +37,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const autre = f.marque && f.marque !== v.cible.id ? v.marques.find((m) => m.id === f.marque)?.nom : undefined;
   // Filtres venus d'un chiffre cliqué ailleurs : dits en clair, retirables d'un clic.
   const plus = [
+    f.etat === 'valide' && 'Hors appels en erreur',
     f.base === 'organique' && 'Hors prompts qui nomment votre marque', f.base === 'neutre' && 'Prompts qui ne nomment aucune marque suivie',
     autre && `Marque : ${autre}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
     f.source && `Source : ${f.source}`, f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
@@ -51,7 +52,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
       <Filtres chemin={chemin} jours={v.jours} moteur={f.moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ ...f, moteur: undefined }}>
         <Seg nom="Résultat" valeur={f.etat ?? ''} options={[['', 'Toutes'], ['citee', 'Citée'], ['absente', 'Absente'], ['erreur', 'Erreur']]} vers={(x) => adresse(chemin, { ...etat, etat: x })} />
         <ChoixPrompt prompts={v.prompts.map(({ prompt }) => ({ id: prompt.id, texte: prompt.texte }))} valeur={f.prompt} base={base} />
-        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
+        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre || f.etat === 'valide' ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
       </Filtres>
       {!detail || !lue ? (
         <Vide titre={v.vide ? "Aucune réponse pour l'instant" : 'Aucune réponse avec ces filtres'}>

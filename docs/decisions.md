@@ -4,6 +4,8 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Appels OpenAI limités à 25 000 tokens écrits, raisonnement compris | Coût de sortie borné. OpenAI conseille de réserver au moins ce nombre, sinon une réponse peut être coupée et payée pour rien | Relecture, à valider |
+| 2026-12-30 | Écriture refusée si la requête ne vient pas d'une page de l'application | Un autre site ou programme ne doit pas lancer d'appels payants | Relecture, à valider |
 | 2026-12-30 | Aucun chiffre ne mélange les moteurs, chaque KPI se lit moteur par moteur | Conditions différentes : une moyenne changerait avec le mélange, pas avec la marque | Agent, à valider |
 | 2026-12-30 | Identité : un trait par réponse, rose réservé à la marque suivie, police Martian Grotesk, thèmes clair et sombre. Palette émeraude abandonnée | Une donnée dense se lit mieux quand une seule couleur porte un sens. Voir [design](../design/README.md) | Agent, à valider |
 | 2026-12-30 | CSS écrit à la main. Tailwind, Geist et lucide-react retirés | Le design a ses propres jetons, sa police et presque pas d'icônes. Quatre dépendances restent | Agent, à valider |
@@ -14,7 +16,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 | 2026-12-30 | Ajouts automatiques de Next.js dans `AGENTS.md` coupés | Ce fichier est écrit à la main | Agent, à valider |
 | 2026-12-30 | Part de voix et position sur les seuls prompts neutres | « Alternatives à X » avantage soit X, soit tous les autres. L'exclusion de X seule ne corrigeait que la moitié du biais | Relecture, à valider |
 | 2026-12-30 | Évolution à poids égal par couple prompt et modèle | Changer le nombre de répétitions ou de modèle passait pour une évolution | Relecture, à valider |
-| 2026-12-30 | Intervalle de Wilson gardé, sa limite dite à l'écran | Il est prudent pour un panel de prompts fixe, et reste lisible. Il ne dit rien des questions non suivies | Agent, à valider |
+| 2026-12-30 | Intervalle de Wilson gardé, sa limite dite à l'écran | Plutôt trop large pour les prompts suivis, donc prudent, et lisible. Il ne dit rien des questions non suivies | Agent, à valider |
 | 2026-12-30 | Un lancement donne signe de vie toutes les 10 s. Sans signe depuis 60 s, il est déclaré interrompu | Un numéro de processus peut être réattribué et bloquer le projet pour toujours | Agent, à valider |
 | 2026-12-30 | Recherche web forcée aussi chez Perplexity (`tool_choice: required`) | Même condition pour toutes ses réponses | Relecture, à valider |
 | 2026-12-30 | Taux de présence lu par moteur, Gemini jamais fondu avec les autres | Il répond de mémoire, les deux autres cherchent sur le web | Relecture, à valider |

@@ -15,6 +15,7 @@ source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/
 | Recherche web | outil `web_search`, forcé par `tool_choice: "required"` | outil `web_search`, forcé de la même façon | non utilisée, voir [la note dédiée](gemini-recherche-interdite.md) |
 | Sources | `annotations` de type `url_citation`, plus `action.sources` | élément `search_results`, marqueurs `[1]` ou `[web:1]` dans le texte | aucune |
 | Requêtes lancées | `web_search_call.action.queries` | `search_results.queries` | aucune |
+| Plafond de sortie | `max_output_tokens` à 25 000, raisonnement compris. Atteint : `status: incomplete`, facturé | non fixé, 128 000 par génération par défaut | non fixé |
 | Coût | calculé depuis `usage` | fourni dans `usage.cost.total_cost` | calculé depuis `usageMetadata` |
 
 Prix en dollars par million de tokens (entrée / sortie) : `gpt-6.2-sol` 2 / 10, `gpt-6.1-terra` 1 / 5, `gpt-6-luna` 0,10 / 0,50, `perplexity/sonar` 0,25 / 2,50, `gemini-3.8-flash` 0,75 / 3,75 jusqu'au 31/12/2026 puis 1,50 / 7,50, `gemini-3.5-flash-lite` 0,30 / 2,50. Recherche : 10 $ les 1000 appels chez OpenAI, 2,50 $ chez Perplexity.

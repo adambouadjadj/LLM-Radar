@@ -3,7 +3,7 @@ import type { Mesure } from '@/kpi/vue';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Barres, Evolution, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
-import { dec, intervalle, pct, pluriel } from '@/composants/format';
+import { comparer, dec, intervalle, pct, pluriel } from '@/composants/format';
 import { Courbe, Echogramme, type LigneEcho } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { Croix, ERREUR, Legende } from '@/composants/signes';
@@ -87,7 +87,6 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
   const moteur = v.moteurs.some((m) => m.moteur === demande) ? demande : undefined;
   const montres = v.moteurs.filter((m) => !moteur || m.moteur === moteur);
   const mesures = montres.filter((m) => m.presence).sort((a, b) => b.presence!.taux - a.presence!.taux);
-  const [haut, bas] = [mesures[0], mesures.at(-1)];
   const nom = (m: Mesure) => CATALOGUE[m.moteur].nom;
   const tri = sp.tri === 'bas' ? 'bas' : '';
   const echo = preparer(v, montres, tri === 'bas');
@@ -96,9 +95,7 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
   return (
     <>
       <Tete titre={projet.nom} outils={lancer}>
-        {!haut || !bas ? 'Aucune réponse valide sur cette période.' : haut !== bas
-          ? `Le plus souvent cité chez ${nom(haut)} (${pct(haut.presence!.taux)}), le moins chez ${nom(bas)} (${pct(bas.presence!.taux)}).`
-          : `${haut.presence!.oui} réponses sur ${haut.presence!.n} vous citent chez ${nom(haut)}.`}{haut && ' Hors prompts qui contiennent déjà votre nom.'}
+        {comparer(mesures.map((m) => ({ nom: nom(m), presence: m.presence! })))}{mesures.length > 0 && ' Hors prompts qui contiennent déjà votre nom.'}
       </Tete>
       <Filtres chemin={projet.chemin} jours={v.jours} moteur={moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ tri }} />
       <h2 className="vh">Taux de présence par moteur</h2>

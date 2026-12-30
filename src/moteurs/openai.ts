@@ -7,6 +7,7 @@ import { ErreurMoteur, type Demande, type Resultat, type Source } from './types'
 const Annotation = z.looseObject({ type: z.string(), url: z.string().optional(), title: z.string().nullish() });
 const Reponse = z.looseObject({
   status: z.string().optional(),
+  incomplete_details: z.looseObject({ reason: z.string().nullish() }).nullish(),
   output: z.array(z.looseObject({
     type: z.string(),
     action: z.looseObject({
@@ -22,10 +23,15 @@ const Reponse = z.looseObject({
   usage: z.looseObject({ input_tokens: z.number(), output_tokens: z.number() }).nullish(),
 });
 
+// Plafond de tokens écrits par appel, raisonnement compris. OpenAI conseille de ne pas descendre sous 25 000 :
+// une réponse coupée avant d'être écrite serait payée pour rien.
+export const MAX_SORTIE = 25_000;
+
 export function lireReponseOpenAI(brut: string, modele: string): Resultat {
   const lu = Reponse.safeParse(lireJson(brut));
   if (!lu.success) throw new ErreurMoteur("Format de réponse OpenAI inattendu.", false, brut);
   const r = lu.data;
+  if (r.incomplete_details?.reason === 'max_output_tokens') throw new ErreurMoteur(`Réponse incomplète : plafond de ${MAX_SORTIE.toLocaleString('fr-FR')} tokens atteint. L'appel est facturé par OpenAI.`, false, brut);
   if (r.status && r.status !== 'completed') throw new ErreurMoteur(`Réponse incomplète (${r.status}).`, false, brut);
 
   const textes: string[] = [];
@@ -64,6 +70,7 @@ export async function interrogerOpenAI(d: Demande): Promise<Resultat> {
     tools: [{ type: 'web_search', user_location: { type: 'approximate', country: d.pays } }],
     tool_choice: 'required',
     include: ['web_search_call.action.sources'],
+    max_output_tokens: MAX_SORTIE,
     store: false,
   }, d.cle, d.signal);
   return lireReponseOpenAI(brut, d.modele);
@@ -71,7 +78,7 @@ export async function interrogerOpenAI(d: Demande): Promise<Resultat> {
 
 export async function jsonOpenAI(cle: string, modele: string, consigne: string, donnees: string, schema: object): Promise<string> {
   const brut = await appeler(URL_API, entetes(cle), {
-    model: modele, instructions: consigne, input: donnees, store: false,
+    model: modele, instructions: consigne, input: donnees, store: false, max_output_tokens: MAX_SORTIE,
     text: { format: { type: 'json_schema', name: 'resultat', schema, strict: true } },
   }, cle);
   return lireReponseOpenAI(brut, modele).texte;

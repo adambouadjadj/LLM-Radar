@@ -42,7 +42,7 @@ function motifNom(nom: string, casse: boolean): RegExp | null {
   const p = plier(nom.trim()).plie;
   const mots = p.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!mots.length) return null;
-  // « AB Croisière », « AB-Croisière » et « ABCroisière » se valent. Avec un mot d'une seule lettre
+  // « Cap Horizon », « Cap-Horizon » et « CapHorizon » se valent. Avec un mot d'une seule lettre
   // (« H&M »), les séparateurs d'origine sont exigés : « hm » n'est pas la marque.
   const strict = mots.some((m) => m.length === 1);
   const corps = strict

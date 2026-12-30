@@ -7,12 +7,14 @@ Outil local qui mesure si ChatGPT, Perplexity et Gemini parlent de votre marque,
 Il faut [Node.js](https://nodejs.org) 24 ou plus.
 
 ```
-git clone https://github.com/adambouadjadj/LLM-Radar.git
+git clone -b travail/interface https://github.com/adambouadjadj/LLM-Radar.git
 cd LLM-Radar
 npm install
 npm run build
 npm start
 ```
+
+La branche `travail/interface` est nécessaire tant qu'elle n'est pas fusionnée : `master` contient encore l'ancienne version.
 
 Ouvrir ensuite http://127.0.0.1:3210.
 
@@ -25,7 +27,7 @@ Pour regarder sans clé, choisir « Ouvrir la démo » : marques, sites et répo
 3. **Prompts** : garder, modifier ou ajouter des questions, réparties en quatre catégories.
 4. **Moniteurs** : choisir les moteurs et le nombre de répétitions. La marge attendue et le coût estimé s'affichent avant le lancement.
 
-Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affiché est une estimation : fixez aussi une limite de dépense chez eux.
+Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affiché est une estimation. Chez OpenAI, chaque appel est limité à 25 000 tokens écrits, mais le texte lu pendant la recherche ne l'est pas : fixez aussi une limite de dépense chez eux.
 
 ## Écrans
 
@@ -38,12 +40,12 @@ Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affi
 | Prompts, Moniteurs | Questions suivies, lancements, relances programmées, historique |
 | Brand book, Personas | Ce que l'outil cherche, et pour qui les questions sont écrites |
 
-Chaque taux s'ouvre sur les réponses qui le composent. L'export CSV donne toutes les réponses.
+La présence, la part de voix, les rangs et les domaines s'ouvrent sur les réponses comptées. L'évolution, la position moyenne et le site cité sont des calculs sans lien direct. L'export CSV donne toutes les réponses.
 
 ## Lire les chiffres
 
 - La **présence** est la part des réponses qui citent la marque, hors prompts qui contiennent déjà son nom.
-- Elle vient toujours avec un intervalle à 95 % : une IA ne répond pas deux fois pareil. Il décrit les prompts suivis, pas toutes les questions possibles.
+- Elle vient toujours avec un intervalle à 95 % : une IA ne répond pas deux fois pareil. Pour les prompts suivis, il est plutôt trop large que trop étroit. Il ne dit rien des questions non suivies.
 - Les moteurs ne sont jamais additionnés, car ils ne travaillent pas dans les mêmes conditions.
 - Un appel en erreur est exclu des calculs, jamais compté comme une absence.
 

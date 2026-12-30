@@ -10,10 +10,14 @@ const SOURCES = `default-src 'self'; script-src 'self' 'unsafe-inline'${process.
 export function proxy(r: NextRequest) {
   const hote = (r.headers.get('host') ?? '').replace(/:\d+$/, '').toLowerCase();
   if (!LOCAUX.has(hote)) return new NextResponse('LLM Radar ne répond que sur cette machine.', { status: 403 });
+  // Une écriture doit venir d'une page de l'application. Un navigateur envoie toujours l'origine d'un POST.
+  if (r.method !== 'GET' && r.method !== 'HEAD' && r.headers.get('origin')?.toLowerCase() !== `http://${r.headers.get('host')?.toLowerCase()}`) {
+    return new NextResponse("Requête refusée : elle ne vient pas de l'application.", { status: 403 });
+  }
   const s = NextResponse.next();
   s.headers.set('Content-Security-Policy', SOURCES);
   s.headers.set('X-Frame-Options', 'DENY');
   s.headers.set('X-Content-Type-Options', 'nosniff');
-  s.headers.set('Referrer-Policy', 'no-referrer');
+  s.headers.set('Referrer-Policy', 'same-origin');
   return s;
 }

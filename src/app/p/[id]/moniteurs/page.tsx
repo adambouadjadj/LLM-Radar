@@ -85,7 +85,7 @@ export default async function Moniteurs({ params }: PropsPage) {
             <tbody>{lancements.map((l) => (
               <tr key={l.id}><td>{dateHeure(l.cree_le)}, {ORIGINES[l.origine]}</td><td>{STATUTS[l.statut]}</td><td>{l.moteurs.map((m) => CATALOGUE[m].nom).join(', ')}</td>
                 <td className="num">{l.prompts}</td><td className="num">{l.repetitions}</td>
-                <td className="num">{l.valides ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 365, lancement: l.id })}>{nb(l.valides)}</Lien> : 0}</td>
+                <td className="num">{l.valides ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 365, lancement: l.id, etat: 'valide' })}>{nb(l.valides)}</Lien> : 0}</td>
                 <td className="num">{l.erreurs ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 365, lancement: l.id, etat: 'erreur' })}>{nb(l.erreurs)}</Lien> : 0}</td>
                 <td className="num">{l.cout === null ? <span className="pale">aucun</span> : dollars(l.cout)}</td></tr>
             ))}</tbody>

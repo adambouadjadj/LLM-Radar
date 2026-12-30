@@ -139,7 +139,7 @@ export function Echogramme({ lignes, mesures, moteurs, reponses, jours, moteur }
                 {moteurs.map((m, k) => {
                   const t = l.taux[k];
                   if (!t) return <span key={m.id} className="faible" aria-label={`${m.nom} : aucune réponse`}>{'\u2013'}</span>;
-                  return <Lien key={m.id} tabIndex={-1} className={t.taux < 0.15 ? 'faible' : undefined} href={adresse(reponses, { jours, moteur: m.id, prompt: l.id })}
+                  return <Lien key={m.id} tabIndex={-1} className={t.taux < 0.15 ? 'faible' : undefined} href={adresse(reponses, { jours, moteur: m.id, prompt: l.id, etat: 'valide' })}
                     data-tip={`${m.nom} : ${pct(t.taux)}|${intervalle(t)}|${t.oui} sur ${t.n} réponses sur la période`}>{pct(t.taux)}</Lien>;
                 })}
               </div>

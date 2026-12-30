@@ -65,7 +65,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
       <Zone titre="Ce que ces chiffres ne disent pas">
         <ul className="doux" style={{ maxWidth: '80ch', display: 'grid', gap: 6 }}>
           <li>L&apos;intervalle vaut pour les prompts suivis, pas pour toutes les questions qu&apos;un client pourrait poser.</li>
-          <li>Il suppose des réponses indépendantes. Les répétitions d&apos;un même prompt se ressemblent : ajouter des prompts variés en dit plus que répéter les mêmes.</li>
+          <li>Pour ces prompts, il est plutôt trop large que trop étroit. Répéter le resserre, mais n&apos;apprend rien sur les questions non suivies : pour cela, ajoutez des prompts variés.</li>
           <li>Une réponse d&apos;API n&apos;est pas la réponse exacte de l&apos;application grand public (ChatGPT, Perplexity, Gemini).</li>
           <li>Une marque que vous n&apos;avez pas saisie n&apos;est pas détectée.</li>
         </ul>

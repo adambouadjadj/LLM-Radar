@@ -41,7 +41,7 @@ Dégradés, halos, verre dépoli, pastilles décoratives, majuscules espacées, 
 ## À trancher
 
 - **Couleur du signal** : rose recommandé, cyan et citron comparables en haut de la maquette. La palette émeraude d'origine est abandonnée : le vert se lit comme « bon résultat » à côté d'un chiffre.
-- **Marge d'erreur** : Wilson suppose des réponses indépendantes. Or répéter un même prompt donne des réponses qui se ressemblent, donc la marge affichée est sans doute un peu trop étroite. À corriger dans le moteur (par exemple par rééchantillonnage des prompts) ou à dire à l'écran.
+- **Marge d'erreur** : tranché, voir les limites dans [le brief](../docs/brief.md). L'intervalle est plutôt trop large pour les prompts suivis et ne dit rien des autres questions. Dit à l'écran dans Analytics.
 - **Coût estimé** : la maquette suppose 4 000 tokens lus et 800 écrits. L'app doit utiliser la moyenne mesurée.
 
 ## Inspirations

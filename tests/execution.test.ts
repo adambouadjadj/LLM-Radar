@@ -75,7 +75,7 @@ describe('lancement', () => {
     expect(lireLancement(id)!.statut).toBe('termine');
 
     const o = recus.find((r) => r.chemin === '/api.openai.com/v1/responses')!;
-    expect(o.corps).toMatchObject({ model: 'gpt-6.2-sol', input: 'Quelle croisière choisir ?', tool_choice: 'required' });
+    expect(o.corps).toMatchObject({ model: 'gpt-6.2-sol', input: 'Quelle croisière choisir ?', tool_choice: 'required', max_output_tokens: 25_000 });
     expect(o.corps).not.toHaveProperty('instructions');
     expect(o.entetes.authorization).toBe('Bearer cle-essai-openai');
     const g = recus.find((r) => r.chemin.includes('generativelanguage'))!;
@@ -107,6 +107,9 @@ describe('lancement', () => {
     expect(v.moteurs[0]).toMatchObject({ reponses: 1, erreurs: 1, presence: { oui: 1, n: 1 } });
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'erreur' })).toHaveLength(1);
     expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'absente' })).toHaveLength(0);
+    // Le taux d'un prompt n'ouvre que les réponses qu'il compte.
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, {})).toHaveLength(2);
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { etat: 'valide' })).toHaveLength(1);
   });
 
   it('réessaie après une limite de débit', async () => {

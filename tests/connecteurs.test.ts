@@ -25,6 +25,7 @@ describe('OpenAI', () => {
   });
   it('refuse une réponse tronquée ou vide en gardant le brut', () => {
     expect(() => lireReponseOpenAI(openai({ status: 'incomplete' }), 'x')).toThrow(/incomplète/);
+    expect(() => lireReponseOpenAI(openai({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }), 'x')).toThrow(/plafond/);
     try {
       lireReponseOpenAI('{"output":[]}', 'x');
       expect.unreachable();

@@ -189,6 +189,14 @@ dialog #cherche{border:0;border-bottom:1px solid var(--trait);border-radius:0;mi
 #trouve li.vise,#trouve li:hover{background:var(--surface)}
 kbd{font:inherit;font-size:var(--t-1);color:var(--encre-3)}
 
+/* Ultrawide, Réponses : liste élargie, puis rangs, sources et recherches côte à côte */
+@media(min-width:1800px){
+  .lecteur{grid-template-columns:clamp(400px,22vw,640px) minmax(0,1fr)}
+  .fiche{max-width:none}.fiche h2{max-width:64ch}
+  .corps{grid-template-columns:minmax(0,68ch) minmax(0,1fr);gap:clamp(40px,3vw,88px)}
+  .corps .pile{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start;gap:28px clamp(32px,2.5vw,72px)}
+}
+
 /* Ultrawide : le classement et les sources passent à droite de l'échogramme */
 @media(min-width:1800px){
   .large{display:grid;grid-template-columns:minmax(0,1fr) 460px}

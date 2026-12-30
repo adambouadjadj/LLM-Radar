@@ -4,7 +4,8 @@ import { neutres, nomme, nonSoufflee, organiques, rangDe, type Ligne } from './c
 import type { Erreur } from './lignes';
 
 export type Filtre = {
-  etat?: 'citee' | 'absente' | 'erreur'; moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; source?: string;
+  etat?: 'citee' | 'absente' | 'erreur' | 'valide'; // valide : toutes sauf les erreurs
+  moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; source?: string;
   // organique : hors prompts qui nomment la marque. neutre : prompts qui ne nomment aucune marque suivie.
   base?: 'organique' | 'neutre'; marque?: number; rang?: number;
 };

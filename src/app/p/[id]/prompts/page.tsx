@@ -62,7 +62,7 @@ export default async function Prompts({ params }: PropsPage) {
                     <td><TextePrompt projet={projet.id} prompt={prompt} /></td>
                     {v.moteurs.map((m) => {
                       const p = presence(m.moteur);
-                      return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id })} data-tip={`${pct(p.taux)} sur 30 jours|${p.oui} sur ${pluriel(p.n, 'réponse')}`}>{pct(p.taux)}</Lien> : <span className="pale">{'\u2013'}</span>}</td>;
+                      return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id, etat: 'valide' })} data-tip={`${pct(p.taux)} sur 30 jours|${p.oui} sur ${pluriel(p.n, 'réponse')}`}>{pct(p.taux)}</Lien> : <span className="pale">{'\u2013'}</span>}</td>;
                     })}
                     <td><RetirerPrompt projet={projet.id} prompt={prompt} /></td>
                   </tr>
