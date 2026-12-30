@@ -21,7 +21,7 @@ Pour regarder sans clé, choisir « Ouvrir la démo » : marques, sites et répo
 ## Première mesure
 
 1. **Réglages** : coller au moins une clé API, OpenAI, Perplexity ou Gemini.
-2. **Nouveau suivi** : donner l'adresse du site, puis corriger la fiche, les concurrents et le persona.
+2. **Nouveau suivi** : donner l'adresse du site, puis corriger la fiche, les concurrents et le persona. Un concurrent s'ajoute aussi par son site.
 3. **Prompts** : garder, modifier ou ajouter des questions, réparties en quatre catégories.
 4. **Moniteurs** : choisir les moteurs et le nombre de répétitions. La marge attendue et le coût estimé s'affichent avant le lancement.
 
