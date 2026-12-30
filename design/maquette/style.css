@@ -31,7 +31,7 @@ button{cursor:pointer}
 /* Structure */
 #app{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);min-height:calc(100vh - 36px)}
 #rail{position:sticky;top:0;align-self:start;height:calc(100vh - 36px);overflow:auto;padding:18px 12px 12px;display:flex;flex-direction:column;gap:22px}
-.logo{display:flex;align-items:center;gap:12px;padding:0 10px;text-decoration:none;font-weight:700;font-stretch:112%;font-size:var(--t-3);letter-spacing:-.01em}
+.logo{white-space:nowrap;display:flex;align-items:center;gap:12px;padding:0 10px;text-decoration:none;font-weight:700;font-stretch:112%;font-size:var(--t-3);letter-spacing:-.01em}
 #menu{display:none}
 nav{display:flex;flex-direction:column;flex:1}
 nav .bloc{margin-bottom:20px}
@@ -79,10 +79,10 @@ input[type=range]{width:100%;height:28px}
 /* Relevé par moteur */
 .releve header{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between}
 .releve header span{font-size:var(--t-1);color:var(--encre-3)}
-.lecture{display:flex;align-items:flex-end;gap:14px;margin:10px 0 6px}
-.lecture .grand{font-size:var(--t-6);font-weight:650;font-stretch:112%;line-height:.95;letter-spacing:-.04em;text-decoration:none}
+.lecture{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px;margin:10px 0 6px}
+.lecture .grand{flex:none;white-space:nowrap;font-size:var(--t-6);font-weight:650;font-stretch:112%;line-height:.95;letter-spacing:-.04em;text-decoration:none}
 .lecture a.grand:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.lecture div{font-size:var(--t-1);line-height:1.4;color:var(--encre-2)}
+.lecture div{flex:1 1 185px;font-size:var(--t-1);line-height:1.4;color:var(--encre-2)}
 .lecture b{color:var(--encre);font-weight:600}
 .mesures{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 14px;margin-top:12px}
 .mesures dt{font-size:var(--t-1);color:var(--encre-3)}
@@ -197,7 +197,7 @@ kbd{font:inherit;font-size:var(--t-1);color:var(--encre-3)}
   .liste button{padding-left:20px}.fiche{padding-inline:20px}.corps{grid-template-columns:1fr}
   .etapes{padding-inline:20px}
 }
-@media(max-width:860px){
+@media(max-width:940px){
   #app{display:block}
   #rail{position:static;height:auto;flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:0;padding:8px 16px}
   .logo{padding:0}
