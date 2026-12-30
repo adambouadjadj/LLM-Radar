@@ -42,7 +42,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const plus = [
     f.etat === 'valide' && 'Hors appels en erreur',
     f.base === 'organique' && 'Hors prompts qui nomment votre marque', f.base === 'neutre' && 'Prompts qui ne nomment aucune marque suivie',
-    autre && `Marque : ${autre}`, f.modele && `Modèle : ${court(f.modele)}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
+    f.etat === 'ensemble' ? `Vous et ${autre} nommés` : f.etat === 'devant-vous' ? `${autre} nommé avant vous` : autre && `Marque : ${autre}`, f.modele && `Modèle : ${court(f.modele)}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
     f.etat === 'sans-vous' && 'Un concurrent nommé, pas vous', f.web && 'Avec recherche web',
     f.site && `Source ${USAGE[f.usage ?? '']} : ${f.site}`, f.url && `Page ${USAGE[f.usage ?? '']} : ${court(f.url)}`, f.requete && `Recherche : ${court(f.requete)}`,
     f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
@@ -57,7 +57,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
       <Filtres chemin={chemin} jours={v.jours} moteur={f.moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ ...f, moteur: undefined }}>
         <Seg nom="Résultat" valeur={f.etat ?? ''} options={[['', 'Toutes'], ['citee', 'Citée'], ['absente', 'Absente'], ['erreur', 'Erreur']]} vers={(x) => adresse(chemin, { ...etat, etat: x })} />
         <ChoixPrompt prompts={v.prompts.map(({ prompt }) => ({ id: prompt.id, texte: prompt.texte }))} valeur={f.prompt} base={base} />
-        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre || f.etat === 'valide' || f.etat === 'sans-vous' ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
+        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre || !['citee', 'absente', 'erreur'].includes(f.etat ?? '') ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
       </Filtres>
       {!detail || !lue ? (
         <Vide titre={v.vide ? "Aucune réponse pour l'instant" : 'Aucune réponse avec ces filtres'}>

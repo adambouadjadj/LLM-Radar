@@ -67,7 +67,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
                   <td><Intervalle t={x.presence} moi={x.marque.cible} l={240} /></td>
                   <td className="num">{x.part === null ? '\u2013' : pct(x.part)}</td>
                   <td className="num">{x.position === null ? '\u2013' : dec(x.position)}</td>
-                  <td className="num">{x.marque.cible ? '' : x.duel.n ? `${nb(x.duel.devant)} fois sur ${nb(x.duel.n)}` : 'jamais ensemble'}</td>
+                  <td className="num">{x.marque.cible ? '' : x.duel.n ? <><Compte n={x.duel.devant} href={adresse(reponses, { ...filtre, etat: 'devant-vous', marque: x.marque_id })} quoi={`${x.marque.nom} nommée avant vous`} /> fois sur <Compte n={x.duel.n} href={adresse(reponses, { ...filtre, etat: 'ensemble', marque: x.marque_id })} quoi={`${x.marque.nom} et vous nommés ensemble`} /></> : 'jamais ensemble'}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -106,7 +106,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
                         );
                       })}
                       <td className="num ecart" data-nom="Écart">{c.ecart ? <><Evolution e={c.ecart} /><small className="sous">{c.ecart.face.length ? `face à ${enListe(c.ecart.face.map((id) => noms.get(id)!))}` : 'aucun concurrent cité'}</small></> : '\u2013'}</td>
-                      <td className="num sans" data-nom="Concurrent sans vous">{c.sansVous === null ? '\u2013' : <><Compte n={c.sansVous} href={adresse(reponses, { ...ici, etat: 'sans-vous' })} quoi={`un concurrent nommé sans vous, ${c.prompt.texte}`} /> sur {nb(c.cases[0]!.n)}</>}</td>
+                      <td className="num sans" data-nom="Concurrent sans vous">{c.sansVous === null ? '\u2013' : <><Compte n={c.sansVous} href={adresse(reponses, { ...ici, etat: 'sans-vous' })} quoi={`un concurrent nommé sans vous, ${c.prompt.texte}`} /> sur <Compte n={c.cases[0]!.n} href={adresse(reponses, { ...ici, etat: 'valide' })} quoi={c.prompt.texte} /></>}</td>
                     </tr>
                   );
                 })}</tbody>

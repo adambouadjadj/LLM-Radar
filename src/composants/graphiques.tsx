@@ -49,7 +49,7 @@ export function Courbe({ points, du, au, titre, h: H = 96, vers }: { points: Poi
           const a = i ? (x(points[i - 1]!.jour) + c) / 2 : g;
           const b = i < points.length - 1 ? (x(points[i + 1]!.jour) + c) / 2 : W - d;
           return (
-            <g key={p.jour} className="pt" onClick={() => router.push(`${vers}&jour=${p.jour}`)} data-tip={`${pct(p.presence.taux)}|${intervalle(p.presence)}|${p.presence.oui} sur ${p.presence.n} réponses, ${jourCourt(p.jour)}`}>
+            <g key={p.jour} className="pt" onClick={() => router.push(`${vers}&jour=${p.jour}${p.presence.oui ? '&etat=citee' : ''}`)} data-tip={`${pct(p.presence.taux)}|${intervalle(p.presence)}|${p.presence.oui} sur ${p.presence.n} réponses, ${jourCourt(p.jour)}`}>
               <line x1={c} x2={c} y1={haut} y2={H - bas} /><circle cx={c} cy={y(p.presence.taux)} r="5" /><rect className="col" x={a} y="0" width={Math.max(1, b - a)} height={H} />
             </g>
           );
@@ -208,7 +208,7 @@ export function Echogramme({ lignes, mesures, moteurs, reponses, jours, moteur }
                 {moteurs.map((m, k) => {
                   const t = l.taux[k];
                   if (!t) return <span key={m.id} className="faible" aria-label={`${m.nom} : aucune réponse`}>{'\u2013'}</span>;
-                  return <Lien key={m.id} tabIndex={-1} className={t.taux < 0.15 ? 'faible' : undefined} href={adresse(reponses, { jours, moteur: m.id, prompt: l.id, etat: 'valide' })}
+                  return <Lien key={m.id} tabIndex={-1} className={t.taux < 0.15 ? 'faible' : undefined} href={adresse(reponses, { jours, moteur: m.id, prompt: l.id, etat: t.oui ? 'citee' : 'valide' })}
                     data-tip={`${m.nom} : ${pct(t.taux)}|${intervalle(t)}|${t.oui} sur ${t.n} réponses sur la période`}>{pct(t.taux)}</Lien>;
                 })}
               </div>

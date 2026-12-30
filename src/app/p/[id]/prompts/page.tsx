@@ -3,7 +3,7 @@ import { ajouterPromptsAction, genererPromptsAction } from '@/actions';
 import { datePassee } from '@/analyse/dates';
 import { NOM_TYPE, TYPES_PROMPT, type TypePrompt } from '@/base/types';
 import { adresse } from '@/composants/adresse';
-import { Lien, Tete, Zone } from '@/composants/base';
+import { Compte, Lien, Tete, Zone } from '@/composants/base';
 import { Etapes, Suite } from '@/composants/etapes';
 import { pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
@@ -68,7 +68,11 @@ export default async function Prompts({ params }: PropsPage) {
                     <td><TextePrompt projet={projet.id} prompt={prompt} />{perimes.has(prompt.id) && <p className="perime"><Croix />Vise « {perimes.get(prompt.id)} », passé ou presque fini. Le moteur risque de répondre surtout que c&apos;est trop tard.</p>}</td>
                     {v.moteurs.map((m) => {
                       const p = presence(m.moteur);
-                      return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <Lien href={adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id, etat: 'valide' })} data-tip={`${pct(p.taux)} sur 30 jours|${p.oui} sur ${pluriel(p.n, 'réponse')}`}>{pct(p.taux)}</Lien> : <span className="pale">{'\u2013'}</span>}</td>;
+                      const vers = (etat: string) => adresse(`${projet.chemin}/reponses`, { jours: 30, moteur: m.moteur, prompt: prompt.id, etat });
+                      return <td key={m.moteur} className="num" data-nom={CATALOGUE[m.moteur].nom}>{p ? <>
+                        <Lien href={vers(p.oui ? 'citee' : 'valide')} data-tip="Sur 30 jours">{pct(p.taux)}</Lien>
+                        <small className="sous"><Compte n={p.oui} href={vers('citee')} quoi={`${v.cible.nom} nommée, ${prompt.texte}`} /> sur <Compte n={p.n} href={vers('valide')} quoi={prompt.texte} /></small>
+                      </> : <span className="pale">{'\u2013'}</span>}</td>;
                     })}
                     <td><RetirerPrompt projet={projet.id} prompt={prompt} /></td>
                   </tr>

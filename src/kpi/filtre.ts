@@ -5,7 +5,8 @@ import type { Erreur } from './lignes';
 import type { Details } from './sources';
 
 export type Filtre = {
-  etat?: 'citee' | 'absente' | 'erreur' | 'valide' | 'sans-vous'; // valide : toutes sauf les erreurs. sans-vous : un concurrent nommé, pas la marque
+  // valide : toutes sauf les erreurs. sans-vous : un concurrent nommé, pas la marque. ensemble : la marque et `marque` nommées. devant-vous : idem, `marque` en premier.
+  etat?: 'citee' | 'absente' | 'erreur' | 'valide' | 'sans-vous' | 'ensemble' | 'devant-vous';
   moteur?: Moteur; modele?: string; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; 
   // Site ou page web, cité ou seulement consulté. Sans usage : l'un ou l'autre.
   site?: string; url?: string; usage?: 'citee' | 'consultee'; requete?: string; web?: 'oui';
@@ -26,6 +27,7 @@ export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Fi
   if (f.etat === 'citee') l = l.filter((x) => nomme(x, marque));
   if (f.etat === 'absente') l = l.filter((x) => !nomme(x, marque));
   if (f.etat === 'sans-vous') l = l.filter((x) => concurrentSansVous(x, cible));
+  if (f.etat === 'ensemble' || f.etat === 'devant-vous') l = l.filter((x) => nomme(x, cible) && nomme(x, marque) && (f.etat === 'ensemble' || rangDe(x, marque)! < rangDe(x, cible)!));
   if (f.web) l = l.filter((x) => x.recherche_web);
   if (f.site) l = l.filter((x) => (f.usage !== 'consultee' && x.domaines.includes(f.site!)) || (f.usage !== 'citee' && x.consultes.includes(f.site!)));
   if (f.url) l = l.filter((x) => details.get(x.id)?.pages.some((p) => p.cle === f.url && (!f.usage || p.citee === (f.usage === 'citee'))));

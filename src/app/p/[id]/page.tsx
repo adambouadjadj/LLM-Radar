@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { Mesure } from '@/kpi/vue';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
-import { Barres, Evolution, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
+import { Barres, Compte, Evolution, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
 import { comparer, dec, intervalle, nb, pct, phraseRang, pluriel } from '@/composants/format';
 import { Courbe, Echogramme, type LigneEcho } from '@/composants/graphiques';
 import { Etapes, Suite } from '@/composants/etapes';
@@ -27,7 +27,7 @@ function Releve({ m, v, chemin, seul }: { m: Mesure; v: Vue; chemin: string; seu
         <>
           <div className="lecture">
             <Lien className="grand" href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} aria-label={`${pct(p.taux)} de présence chez ${nom}, voir les réponses`}>{pct(p.taux)}</Lien>
-            <div>{intervalle(p)}<br /><Lien href={adresse(reponses, { ...base, base: 'organique' })}>{p.oui} sur {pluriel(p.n, 'réponse')}</Lien>
+            <div>{intervalle(p)}<br /><Compte n={p.oui} href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} quoi={`${v.cible.nom} nommée par ${nom}`} /> sur <Lien href={adresse(reponses, { ...base, base: 'organique' })} aria-label={`Les ${pluriel(p.n, 'réponse')} de ${nom}`}>{pluriel(p.n, 'réponse')}</Lien>
               {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)}>{phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
           </div>
           <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={seul ? 180 : 96} titre={`Présence de ${v.cible.nom} chez ${nom}`} vers={adresse(reponses, { ...base, base: 'organique' })} />

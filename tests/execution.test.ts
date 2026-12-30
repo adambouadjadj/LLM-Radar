@@ -339,6 +339,10 @@ describe('démo', () => {
       expect(compte({ etat: 'erreur' })).toBe(m.erreurs);
       m.rangs.places.forEach((n, i) => expect(compte({ base: 'neutre', rang: i + 1 })).toBe(n));
       for (const x of m.marques) expect(compte({ base: 'neutre', etat: 'citee', marque: x.marque_id })).toBe(x.reponses);
+      for (const x of m.marques.filter((y) => !y.marque.cible)) {
+        expect(compte({ base: 'neutre', etat: 'ensemble', marque: x.marque_id })).toBe(x.duel.n);
+        expect(compte({ base: 'neutre', etat: 'devant-vous', marque: x.marque_id })).toBe(x.duel.devant);
+      }
       for (const x of m.serie) expect(compte({ base: 'organique', etat: 'citee', jour: x.jour })).toBe(x.presence.oui);
     }
     await executerLancement(creerLancement(id, { moteurs: ['openai', 'gemini'], repetitions: 1, origine: 'manuel' }));
