@@ -11,7 +11,7 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 | `maquette/donnees.js` | données fictives. Ne pas reprendre |
 | `maquette/polices/` | Martian Grotesk et Martian Mono, licence OFL jointe, servies en local |
 
-Le bandeau de la maquette permet de comparer deux versions : **Actuelle**, celle déjà transmise au code, et **Proposition**, décrite plus bas et pas encore validée.
+Le bandeau de la maquette permet de passer de 3 à 7 moteurs, et de comparer deux versions : **Actuelle**, celle déjà transmise au code, et **Proposition**, décrite plus bas et pas encore validée.
 
 ## L'idée
 
@@ -45,11 +45,22 @@ Le bandeau de la maquette permet de comparer deux versions : **Actuelle**, celle
 
 ## Proposition : le dashboard en trois temps
 
-À ne pas coder avant validation. Mêmes données et même densité, mais un ordre de lecture.
+À ne pas coder avant validation. Mêmes données, mais un ordre de lecture, et une forme qui ne change pas quand on ajoute des moteurs.
 
-1. **Une phrase.** Calculée depuis la base : la fraction la plus proche du taux de chaque moteur, puis les seuls écarts nets. Jamais de texte écrit à la main ni généré par une IA.
-2. **Un moteur à la fois.** Les trois taux restent visibles en onglets. Le moteur choisi est de plain-pied avec la courbe, les autres sont en creux. Une grande courbe, un seul concurrent dessus, choisi dans le classement.
-3. **Ce qu'il faut regarder.** Trois pistes au plus : le plus grand changement net, le plus grand retard net, la source où la marque manque le plus. Rien à dire : rien n'est affiché.
+1. **Une phrase.** Calculée depuis la base. Jusqu'à 4 moteurs, chacun est dit ; au-delà, le plus haut et le plus bas. Puis les écarts nets, deux au plus. Jamais de texte écrit à la main ni généré par une IA.
+2. **Le choix du moteur filtre toute la page.** Il reste collé en haut, et les titres du bas nomment le moteur. Rien sur la page ne parle d'un autre moteur que celui choisi.
+3. **Ensemble**, ouvert par défaut, compare les moteurs sans jamais additionner leurs taux : un moteur par ligne, puis un tableau prompt par moteur. Une ligne de plus par moteur, au lieu d'une colonne de plus.
+4. **Un moteur** : une grande courbe avec un seul concurrent, le classement, puis chaque réponse. La marque choisie dans le classement est aussi celle comparée prompt par prompt.
+5. **Ce qu'il faut regarder.** Trois pistes au plus : le plus grand changement net, le plus grand retard net, la source où la marque manque le plus. Rien à dire : rien n'est affiché.
+
+Quand il y a beaucoup de données :
+
+- **Plus de 20 prompts** : 5 par catégorie, ou 15 une fois triés, puis « Voir les 10 autres ». Le nombre caché est toujours écrit.
+- **Les traits de tous les moteurs** (« Chaque réponse ») ne sont proposés dans Ensemble que si quatre lancements au moins tiennent à l'écran. C'est la vue par défaut en ultrawide. Sinon, les taux.
+- **Sélecteur** : une ligne dès 1 024 px, quatre par ligne en dessous, deux sur mobile. L'intervalle passe dans l'infobulle quand l'onglet est trop étroit, il reste écrit dans le tableau.
+- Essayé avec 3 et 7 moteurs, 15 et 40 prompts, et 10 moteurs fictifs en 1 440 px et sur mobile.
+
+Les conditions de Claude, Grok, DeepSeek et Mistral dans la maquette (recherche web, taux) sont supposées. À vérifier dans leur doc officielle, conditions d'utilisation comprises, avant de les brancher.
 
 Valable pour tous les écrans de la proposition :
 

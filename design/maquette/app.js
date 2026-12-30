@@ -6,7 +6,7 @@ const pc=(v,d=0)=>v==null?'sans objet':(v*100).toLocaleString('fr-FR',{maximumFr
 const nb=v=>v.toLocaleString('fr-FR'),dec=v=>v==null?'aucune':v.toLocaleString('fr-FR',{maximumFractionDigits:1,minimumFractionDigits:1});
 const jour=(d,an)=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',...(an&&{year:'numeric'})});
 const pl=(n,s)=>`${nb(n)} ${n>1?s.split(' ').map(m=>m+'s').join(' '):s}`;
-const E={version:'proposition',trois:innerWidth>=1800?'tous':'',periode:8,moteur:'',tri:'cat',src:'',vue:'domaines',comp:{mesure:'presence',b:'cargolin'},rep:{etat:'',p:'',r:'',moteur:'',sel:null},etape:0,lance:{m:new Set(MOTEURS.map(m=>m.id)),n:3},texteTest:"Pour deux enfants, regardez d'abord Cargolin, puis Norvane Cargo si le local est étroit. Brisk est plus cher."};
+const E={version:'proposition',vues:innerWidth>=1800?'reponses':'taux',plus:new Set(),periode:8,moteur:'',tri:'cat',src:'',vue:'domaines',comp:{mesure:'presence',b:'cargolin'},rep:{etat:'',p:'',r:'',moteur:'',sel:null},etape:0,lance:{m:new Set(MOTEURS.map(m=>m.id)),n:3},texteTest:"Pour deux enfants, regardez d'abord Cargolin, puis Norvane Cargo si le local est étroit. Brisk est plus cher."};
 const fin=()=>LANCEMENTS.length-1,debut=()=>LANCEMENTS.length-E.periode;
 const actifs=()=>MOTEURS.filter(m=>!E.moteur||m.id===E.moteur);
 const moteur=id=>MOTEURS.find(m=>m.id===id),marque=id=>MARQUES.find(m=>m.id===id);
@@ -91,51 +91,70 @@ function releve(m){
   <div><dt>Part de voix</dt><dd>${pc(partDeVoix(l))}</dd></div><div><dt>Position</dt><dd>${dec(position(l))}</dd></div>
   <div><dt>Site cité</dt><dd>${m.web?pc(siteCite(l)):'<small>sans objet</small>'}</dd></div></dl>
   ${err?`<p class="etat err" style="margin-top:8px">${croix}${pl(err,'appel')} en erreur, hors calcul</p>`:''}</article>`}
-/* ms : moteurs dessinés. tx : moteurs dont le taux est écrit à droite. droite : largeur prise par la colonne voisine. */
-function echogramme({ms=actifs(),tx=ms,droite=innerWidth>=1800?460:0,max,outil=''}={}){
-  const mobile=innerWidth<=940,W=$('#contenu').clientWidth;
-  const L=W-droite-64-tx.length*78-14,place=mobile?W-32-tx.length*58-4:L-Math.max(220,L/3);
-  const besoin=Math.max(ms.length*REPETITIONS*4+(ms.length-1)*5+12,34),n=Math.max(1,Math.min(E.periode,Math.floor(place/besoin))),d=LANCEMENTS.length-n;
-  let ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif);
-  const t=p=>presence(choisir({p:p.id,de:debut(),a:fin(),m:E.moteur||undefined}))?.p??0;
-  if(E.tri==='bas')ps=[...ps].sort((a,b)=>t(a)-t(b));
-  let cat='';
-  const lignes=ps.map((p,li)=>{
-    const titre=E.tri==='cat'&&p.cat!==cat?`<h3 class="cat">${CATEGORIES[cat=p.cat]}</h3>`:'';
+/* Longues listes : 5 prompts par catégorie, ou 15 une fois triés, le reste à la demande. Rien n'est caché sans être compté. */
+const RANGCAT=Object.keys(CATEGORIES);
+function lignesPrompts(ordre){
+  let ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif);const long=ps.length>20;
+  if(E.tri==='bas'){ps=ps.map(p=>[p,ordre(p)]).sort((a,b)=>a[1]-b[1]).map(q=>q[0]);return[{cat:'',l:long&&!E.plus.has('bas')?ps.slice(0,15):ps,n:ps.length,cle:'bas'}]}
+  return RANGCAT.slice(0,3).map(cat=>{const l=ps.filter(p=>p.cat===cat);return{cat,l:long&&!E.plus.has(cat)?l.slice(0,5):l,n:l.length,cle:cat}}).filter(g=>g.n)}
+const boutonPlus=g=>g.n>g.l.length?`<button type="button" class="plus" data-plus="${g.cle}">Voir les ${g.n-g.l.length} autres</button>`:E.plus.has(g.cle)?`<button type="button" class="plus" data-plus="${g.cle}">Réduire</button>`:'';
+/* Place des traits et nombre de lancements qui y tiennent, pour k moteurs et t colonnes de taux. */
+function placeEcho(k,droite,t=k){
+  const mobile=innerWidth<=940,W=Math.max($('#contenu').clientWidth,t>4&&!mobile&&innerWidth<1240?984:0),L=W-droite-64-t*78-14,place=mobile?Math.max(W,t>4?600:0)-32-t*58-4:L-Math.max(220,L/3);
+  return{place,n:Math.max(1,Math.min(E.periode,Math.floor(place/Math.max(k*REPETITIONS*4+(k-1)*5+12,34))))}}
+/* ms : moteurs dessinés. tx : colonnes de taux à droite, { nom, w(prompt), fort }. droite : largeur prise par la colonne voisine. */
+function echogramme({ms=actifs(),tx=ms.map(m=>({nom:m.nom,w:p=>presence(choisir({p:p.id,m:m.id,de:debut(),a:fin()}))})),droite=innerWidth>=1800?460:0,max,outil='',titre='Chaque trait est une réponse'}={}){
+  const seul=!!max,f=E.moteur?`,"moteur":"${E.moteur}"`:'';
+  const{place,n}=placeEcho(ms.length,droite,tx.length),d=LANCEMENTS.length-n;
+  let li=-1;
+  const lignes=lignesPrompts(p=>presence(choisir({p:p.id,de:debut(),a:fin(),m:E.moteur||undefined}))?.p??0).map(g=>(g.cat?`<h3 class="cat">${CATEGORIES[g.cat]}</h3>`:'')+g.l.map(p=>{li++;
     const cases=Array.from({length:n},(_,i)=>{const r=d+i,l=choisir({p:p.id,de:r,a:r}).filter(x=>ms.some(m=>m.id===x.m)),v=valides(l),k=v.filter(x=>cite(x)).length;
       const det=ms.map(m=>{const q=valides(l.filter(x=>x.m===m.id));return`${m.nom} : ${q.filter(x=>cite(x)).length} sur ${q.length}`}).join('|');
       return`<button type="button" style="--i:${i}" tabindex="${li||i?-1:0}" data-cel="${li},${i}" data-l="${r}" data-vers='{"p":${p.id},"r":${r},"moteur":"${E.moteur}"}' aria-label="${esc(p.texte)}, ${jour(LANCEMENTS[r])}, citée dans ${k} réponses sur ${v.length}" data-tip="${jour(LANCEMENTS[r],1)}|${det}">${echo(l,ms,place/n,max)}</button>`}).join('');
-    const taux=tx.map(m=>{const w=presence(choisir({p:p.id,m:m.id,de:debut(),a:fin()}));return`<span class="${w&&w.p<.15||tx!==ms&&!ms.includes(m)?'faible':'vu'}" data-tip="${m.nom} : ${pc(w?.p)}|entre ${pc(w?.bas)} et ${pc(w?.haut)}|${w?.n} réponses sur la période">${pc(w?.p)}</span>`}).join('');
-    return`${titre}<div class="lig"><a class="nom" href="#reponses" data-vers='{"p":${p.id}}'>${esc(p.texte)}</a><div class="runs" style="--r:${n}">${cases}</div><div class="taux" style="--m:${tx.length}">${taux}</div></div>`}).join('');
-  return`<section class="zone"><div class="entete"><div><h2>Chaque trait est une réponse</h2><p>${ms.length>1?`Dans chaque case, de gauche à droite : ${ms.map(m=>m.nom).join(', ')}. `:''}${REPETITIONS} répétitions par moteur.${n<E.periode?` Les ${n} derniers lancements sur ${E.periode}, les taux portent sur toute la période.`:''}</p></div>${outil}${seg('Trier','tri',[['cat','Par catégorie'],['bas','Moins présente d\'abord']],E.tri)}</div>
-  <div class="echo balaye ${ms.length===1&&tx!==ms?'seul':''}"><div class="cap p">Prompt</div><div class="runs cap" style="--r:${n}">${Array.from({length:n},(_,i)=>`<span data-l="${d+i}">${jour(LANCEMENTS[d+i])}</span>`).join('')}</div><div class="taux cap" style="--m:${tx.length}">${tx.map(m=>`<span>${m.nom}</span>`).join('')}</div>${lignes}</div>
+    const taux=tx.map(c=>{const w=c.w(p);return`<span class="${c.fort===false||w&&w.p<.15?'faible':'vu'}" data-tip="${esc(c.nom)} : ${pc(w?.p)}|entre ${pc(w?.bas)} et ${pc(w?.haut)}|${w?.n} réponses sur la période">${pc(w?.p)}</span>`}).join('');
+    return`<div class="lig"><a class="nom" href="#reponses" data-vers='{"p":${p.id}${seul?f:''}}'>${esc(p.texte)}</a><div class="runs" style="--r:${n}">${cases}</div><div class="taux" style="--m:${tx.length}">${taux}</div></div>`}).join('')+boutonPlus(g)).join('');
+  return`<section class="zone ${tx.length>4?'serree':''}"><div class="entete"><div><h2>${titre}</h2><p>${ms.length>1?`Dans chaque case, de gauche à droite : ${ms.map(m=>m.nom).join(', ')}. `:''}${REPETITIONS} répétitions par moteur.${n<E.periode?` Les ${n} derniers lancements sur ${E.periode}, les taux portent sur toute la période.`:''}</p></div>${outil}${seg('Trier','tri',[['cat','Par catégorie'],['bas','Moins présente d\'abord']],E.tri)}</div>
+  <div class="echo balaye ${seul?'seul':''}"><div class="cap p">Prompt</div><div class="runs cap" style="--r:${n}">${Array.from({length:n},(_,i)=>`<span data-l="${d+i}">${place/n<54&&(n-1-i)%2?'':jour(LANCEMENTS[d+i])}</span>`).join('')}</div><div class="taux cap" style="--m:${tx.length}">${tx.map(c=>`<span>${esc(c.nom)}</span>`).join('')}</div>${lignes}</div>
   <div style="margin-top:14px">${legende()}</div></section>`}
 function classement(m){
   const l=choisir({m:m.id,de:debut(),a:fin()}),c=MARQUES.map(b=>({b,v:partDeVoix(l,b.id)})).sort((a,b)=>b.v-a.v),mx=c[0].v;
   return`<ol class="barres">${c.map(({b,v})=>`<li class="${b.moi?'moi':''}"><a href="#concurrents"><span class="nom">${esc(b.nom)}</span><span class="piste"><i style="width:${v/mx*100}%"></i></span><span class="num">${pc(v)}</span></a></li>`).join('')}</ol>`}
+/* Au-delà de 4 colonnes, on passe à la ligne, sauf en ultrawide. */
+const cols=n=>`class="cols ${n>4?'dense':''} ${n>4&&innerWidth<2200?'plis':''}" style="--n:${n>4&&innerWidth<2200?4:n}"`;
 function dashboard(){
   if(E.version==='proposition')return proposition();
   const f={de:debut(),a:fin()},ms=actifs();
   const mCl=E.moteur?actifs()[0]:MOTEURS[0],web=actifs().filter(m=>m.web);
   const doms=web.map(m=>[m,domaines(choisir({m:m.id,...f})).slice(0,6)]);
   return tete('Norvane','Présence de la marque dans les réponses, hors prompts qui contiennent déjà votre nom.',`<button class="btn" type="button" data-palette>Rechercher <kbd>Ctrl K</kbd></button><a class="btn fort" href="#moniteurs">Lancer une mesure</a>`)+filtres()+
-  `<h2 class="vh">Taux de présence par moteur</h2><div class="cols" style="--n:${ms.length}">${ms.map(releve).join('')}</div>
-  <div class="large"><div>${echogramme()}</div><div class="cols" style="--n:${1+doms.length}">
+  `<h2 class="vh">Taux de présence par moteur</h2><div ${cols(ms.length)}>${ms.map(releve).join('')}</div>
+  <div class="large"><div>${echogramme()}</div><div ${cols(1+doms.length)}>
   <section><div class="entete"><div><h2>Part de voix chez ${mCl.nom}</h2><p>Parmi les 5 marques suivies.${E.moteur?'':' Filtrez par moteur pour voir les autres.'}</p></div></div>${classement(mCl)}</section>
-  ${doms.map(([m,l])=>`<section><div class="entete"><div><h2>Domaines cités par ${m.nom}</h2><p>Réponses qui citent le domaine en source.</p></div><a href="#sources" data-moteur="${m.id}">Toutes les sources</a></div><ol class="barres">${l.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/l[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol></section>`).join('')||`<section><h2>Domaines cités</h2><p class="doux" style="margin-top:8px">Gemini est interrogé sans recherche web, il ne renvoie donc aucune source.</p></section>`}</div></div>`}
+  ${doms.map(([m,l])=>`<section><div class="entete"><div><h2>Domaines cités par ${m.nom}</h2><p>Réponses qui citent le domaine en source.</p></div><a href="#sources" data-moteur="${m.id}">Toutes les sources</a></div><ol class="barres">${l.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/l[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol></section>`).join('')||`<section><h2>Domaines cités</h2><p class="doux" style="margin-top:8px">${mCl.nom} est interrogé sans recherche web, il ne renvoie donc aucune source.</p></section>`}</div></div>`}
 
 /* ---------- dashboard, proposition : une phrase, un moteur à la fois, puis ce qu'il faut regarder ---------- */
 const PARTS=[[0,0,1],[.1,'une','dix'],[.2,'une','cinq'],[.25,'une','quatre'],[1/3,'une','trois'],[.5,'une','deux'],[2/3,'deux','trois'],[.75,'trois','quatre'],[.9,'neuf','dix']];
 const liste=l=>l.length>1?`${l.slice(0,-1).join(', ')} et ${l.at(-1)}`:l[0];
-/* La phrase est calculée : fraction la plus proche du taux, moteurs regroupés, puis les seuls écarts nets. */
+/* La phrase est calculée. Ensemble jusqu'à 4 moteurs : chacun est dit. Au-delà : le plus haut et le plus bas. Un moteur choisi : elle ne parle que de lui. */
+const part=w=>PARTS.reduce((a,q)=>Math.abs(q[0]-w.p)<Math.abs(a[0]-w.p)?q:a);
+const dansPart=f=>f[1]?`dans environ ${f[1]} réponse${f[1]==='une'?'':'s'} sur ${f[2]}`:'presque jamais';
+const avant=m=>debut()-E.periode<0?null:presence(choisir({m,de:debut()-E.periode,a:debut()-1}));
+const pts=e=>signe(e.d).replace('pts','points');
 function phrase(){
-  const g=[],nets=[];let passe=true;
-  MOTEURS.forEach(m=>{const w=presence(choisir({m:m.id,de:debut(),a:fin()}));if(!w)return;
-    const f=PARTS.reduce((a,q)=>Math.abs(q[0]-w.p)<Math.abs(a[0]-w.p)?q:a),v=g.find(q=>q.f===f);v?v.n.push(m.nom):g.push({f,n:[m.nom]});
-    if(debut()-E.periode<0){passe=false;return}
-    const e=ecart(w,presence(choisir({m:m.id,de:debut()-E.periode,a:debut()-1})));if(e?.net)nets.push(`${signe(e.d).replace('pts','points')} chez ${m.nom}`)});
-  let dit=0;const un=g.map(({f,n})=>!f[1]?`${liste(n)} ne vous cite${n.length>1?'nt':''} presque jamais`:dit++?`${liste(n)} dans ${f[1]} sur ${f[2]}`:`${liste(n)} vous cite${n.length>1?'nt':''} dans environ ${f[1]} réponse${f[1]==='une'?'':'s'} sur ${f[2]}`).join(', ');
-  return`<p class="phrase">${un}. <span>${!passe?'Pas de période précédente à comparer.':nets.length?`Face aux ${E.periode} semaines d'avant, ${nets.length>1?'les écarts nets sont':'un seul écart net'} : ${liste(nets)}.`:`Rien de net n'a bougé face aux ${E.periode} semaines d'avant.`}</span></p>`}
+  const t=MOTEURS.map(m=>({m,w:presence(choisir({m:m.id,de:debut(),a:fin()}))})).filter(q=>q.w).map(q=>({...q,f:part(q.w),e:ecart(q.w,avant(q.m.id))})),passe=debut()-E.periode>=0;
+  let un,deux;
+  if(E.moteur){
+    const q=t.find(q=>q.m.id===E.moteur);if(!q)return'';
+    un=`${q.m.nom} vous cite ${dansPart(q.f)}, ${rang(q.m.id).replace(/^(\S+) sur (\d+), /,'$1 marque sur $2, ')}`;
+    deux=!q.e?'Pas de période précédente à comparer.':q.e.net?`${pts(q.e)} face aux ${E.periode} semaines d'avant, écart net.`:`Rien de net n'a bougé face aux ${E.periode} semaines d'avant.`}
+  else{
+    if(t.length<=4){const g=[];let dit=0;t.forEach(({m,f})=>{const v=g.find(q=>q.f===f);v?v.n.push(m.nom):g.push({f,n:[m.nom]})});
+      un=g.map(({f,n})=>!f[1]?`${liste(n)} ne vous cite${n.length>1?'nt':''} presque jamais`:dit++?`${liste(n)} dans ${f[1]} sur ${f[2]}`:`${liste(n)} vous cite${n.length>1?'nt':''} ${dansPart(f)}`).join(', ')}
+    else{const o=[...t].sort((a,b)=>b.w.p-a.w.p),h=o.filter(q=>q.f===o[0].f),b=o.filter(q=>q.f===o.at(-1).f);
+      un=h.length===o.length?`Les ${o.length} moteurs vous citent ${dansPart(o[0].f)}`:`${liste(h.map(q=>q.m.nom))} vous cite${h.length>1?'nt':''} le plus, ${dansPart(o[0].f)}. ${liste(b.map(q=>q.m.nom))} le moins, ${b[0].f[1]?`${b[0].f[1]} sur ${b[0].f[2]}`:'presque jamais'}`}
+    const nets=t.filter(q=>q.e?.net).sort((a,b)=>Math.abs(b.e.d)-Math.abs(a.e.d)).map(q=>`${pts(q.e)} chez ${q.m.nom}`);
+    deux=!passe?'Pas de période précédente à comparer.':nets.length?`Face aux ${E.periode} semaines d'avant, ${nets.length>2?`${nets.length} écarts nets, dont ${liste(nets.slice(0,2))}`:`${nets.length>1?'deux écarts nets':'un seul écart net'} : ${liste(nets)}`}.`:`Rien de net n'a bougé face aux ${E.periode} semaines d'avant.`}
+  return`<p class="phrase">${esc(un)}. <span>${esc(deux)}</span></p>`}
 const barre=(w,moi)=>`<span class="iv ${moi?'soi':''}" aria-hidden="true"><i style="left:${w.bas*100}%;width:${(w.haut-w.bas)*100}%"></i><b style="left:${w.p*100}%"></b></span>`;
 /* Grande courbe : vous et un seul rival, de 0 à 100. Changer de moteur déforme la courbe au lieu de la remplacer. */
 let trace=null;
@@ -162,29 +181,56 @@ function grande(el){
   if(!de||de.v.length!==but.v.length||!plein(de)||!plein(but)||matchMedia('(prefers-reduced-motion:reduce)').matches)return pose(but);
   const t0=performance.now(),mix=(a,b,k)=>a.map((w,i)=>({p:w.p+(b[i].p-w.p)*k,bas:w.bas+(b[i].bas-w.bas)*k,haut:w.haut+(b[i].haut-w.haut)*k}));
   pose(de);(function pas(){if(!el.isConnected||trace!==but)return;const u=Math.min(1,(performance.now()-t0)/320),k=1-(1-u)**3;pose({v:mix(de.v,but.v,k),r:mix(de.r,but.r,k)});if(u<1)requestAnimationFrame(pas)})()}
-/* Trois pistes au plus, seulement si l'écart est net, chacune avec ses réponses. */
-function aRegarder(m){
-  const ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif),f={m:m.id,de:debut(),a:fin()},l=[];
-  const av=debut()-E.periode<0?[]:ps.map(p=>{const a=presence(choisir({m:m.id,p:p.id,de:debut()-E.periode,a:debut()-1})),b=presence(choisir({...f,p:p.id}));return{p,a,b,e:ecart(b,a)}}).filter(t=>t.e?.net).sort((a,b)=>Math.abs(b.e.d)-Math.abs(a.e.d))[0];
-  if(av)l.push([av.e.d>0?'Vous progressez':'Vous reculez',av.p.texte,`De ${pc(av.a.p)} à ${pc(av.b.p)} en ${E.periode} semaines.`,{p:av.p.id,moteur:m.id}]);
-  const re=ps.map(p=>{const q=choisir({...f,p:p.id}),v=presence(q),o=MARQUES.slice(1).map(b=>({b,w:presence(q,b.id)})).sort((a,b)=>b.w.p-a.w.p)[0];return{p,v,o,e:ecart(v,o.w)}}).filter(t=>t.e.net&&t.e.d<0&&!t.o.b.alias.some(a=>t.p.texte.includes(a))).sort((a,b)=>a.e.d-b.e.d)[0];
-  if(re)l.push([`${re.o.b.nom} vous devance`,re.p.texte,`${pc(re.o.w.p)} contre ${pc(re.v.p)} pour vous.`,{p:re.p.id,moteur:m.id,etat:'sans'}]);
-  const c={};valides(choisir(f)).filter(x=>neutre(x)&&sansVous(x)).forEach(x=>new Set([...x.sources,...x.consultes]).forEach(d=>{if(!MARQUES.some(b=>b.site===d))c[d]=(c[d]||0)+1}));
-  const s=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
-  if(s&&s[1]>=5)l.push(['Une source où vous manquez',s[0],`Présente dans ${s[1]} réponses qui nomment un concurrent sans vous.`,{moteur:m.id,source:s[0],mode:'presente',neutre:1,etat:'sans'}]);
-  return`<section class="pistes"><div class="entete"><h2>À regarder</h2></div>${l.length?`<ol>${l.map(([t,q,d,v])=>`<li><a href="#reponses" data-vers='${JSON.stringify(v)}'><b>${esc(t)}</b><span>${esc(q)}</span><small>${esc(d)}</small></a></li>`).join('')}</ol><p class="aide">Seuls les écarts nets remontent ici. Sur ${ps.length} prompts, il peut s'en glisser un par hasard : lisez les réponses avant d'agir.</p>`:`<p class="doux">Aucun écart net chez ${m.nom} sur cette période.</p>`}</section>`}
+/* Trois pistes au plus, seulement si l'écart est net, chacune avec ses réponses. Sur plusieurs moteurs, la piste dit lequel. */
+function aRegarder(ms){
+  const ps=PROMPTS.filter(p=>p.cat!=='marque'&&p.actif),l=[],chez=m=>ms.length>1?` chez ${m.nom}`:'',passe=debut()-E.periode>=0;
+  const t=ms.flatMap(m=>ps.map(p=>{const q=choisir({m:m.id,p:p.id,de:debut(),a:fin()}),v=presence(q),o=MARQUES.slice(1).map(b=>({b,w:presence(q,b.id)})).sort((a,b)=>(b.w?.p??0)-(a.w?.p??0))[0],av=passe?presence(choisir({m:m.id,p:p.id,de:debut()-E.periode,a:debut()-1})):null;return{m,p,v,o,av,e:ecart(v,av),r:ecart(v,o.w)}}));
+  const mv=t.filter(q=>q.e?.net).sort((a,b)=>Math.abs(b.e.d)-Math.abs(a.e.d))[0];
+  if(mv)l.push([`Vous ${mv.e.d>0?'progressez':'reculez'}${chez(mv.m)}`,mv.p.texte,`De ${pc(mv.av.p)} à ${pc(mv.v.p)} en ${E.periode} semaines.`,{p:mv.p.id,moteur:mv.m.id}]);
+  const re=t.filter(q=>q.r?.net&&q.r.d<0&&!q.p.nomme.includes(q.o.b.id)).sort((a,b)=>a.r.d-b.r.d)[0];
+  if(re)l.push([`${re.o.b.nom} vous devance${chez(re.m)}`,re.p.texte,`${pc(re.o.w.p)} contre ${pc(re.v.p)} pour vous.`,{p:re.p.id,moteur:re.m.id,etat:'sans'}]);
+  const s=ms.filter(m=>m.web).flatMap(m=>{const c={};valides(choisir({m:m.id,de:debut(),a:fin()})).filter(x=>neutre(x)&&sansVous(x)).forEach(x=>new Set([...x.sources,...x.consultes]).forEach(d=>{if(!MARQUES.some(b=>b.site===d))c[d]=(c[d]||0)+1}));return Object.entries(c).map(([d,n])=>({m,d,n}))}).sort((a,b)=>b.n-a.n)[0];
+  if(s&&s.n>=5)l.push([`Une source où vous manquez${chez(s.m)}`,s.d,`Présente dans ${s.n} réponses qui nomment un concurrent sans vous.`,{moteur:s.m.id,source:s.d,mode:'presente',neutre:1,etat:'sans'}]);
+  const h=Math.max(1,Math.round(t.length*.05));
+  return`<section class="pistes"><div class="entete"><h2>À regarder${ms.length>1?'':' chez '+ms[0].nom}</h2></div>${l.length?`<ol>${l.map(([t,q,d,v])=>`<li><a href="#reponses" data-vers='${JSON.stringify(v)}'><b>${esc(t)}</b><span>${esc(q)}</span><small>${esc(d)}</small></a></li>`).join('')}</ol><p class="aide">Seuls les plus grands écarts nets remontent ici. Sur ${t.length} comparaisons, ${h>1?`environ ${h} peuvent`:'une peut'} sembler ${h>1?'nettes':'nette'} par hasard : lisez les réponses avant d'agir.</p>`:'<p class="doux">Aucun écart net sur cette période.</p>'}</section>`}
+/* Ensemble : un moteur par ligne, donc autant de moteurs qu'on veut. Les taux se comparent, ils ne s'additionnent pas. */
+function mini(m){
+  const v=Array.from({length:E.periode},(_,i)=>presence(choisir({m,de:debut()+i,a:debut()+i}))),x=i=>3+i/Math.max(1,v.length-1)*154,y=p=>2+(1-p)*30,ok=v.map((w,i)=>w&&{w,i}).filter(Boolean);if(!ok.length)return'';
+  return`<svg class="mini" width="160" height="34" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="${y(.5)}" width="154" height="1" fill="var(--trait)"/><path d="M${ok.map(q=>`${x(q.i)} ${y(q.w.haut)}`).join('L')}L${[...ok].reverse().map(q=>`${x(q.i)} ${y(q.w.bas)}`).join('L')}Z" fill="var(--lavis)"/><path d="M${ok.map(q=>`${x(q.i)} ${y(q.w.p)}`).join('L')}" fill="none" stroke="var(--signal)" stroke-width="2" stroke-linejoin="round"/></svg>`}
+function ensemble(){
+  const f={de:debut(),a:fin()},t=MOTEURS.map(m=>{const l=choisir({m:m.id,...f}),w=presence(l),o=MARQUES.slice(1).map(b=>({b,w:presence(l,b.id)})).sort((a,b)=>b.w.p-a.w.p)[0];return{m,l,w,o,e:ecart(w,avant(m.id)),r:ecart(w,o.w),err:l.length-valides(l).length}}).sort((a,b)=>b.w.p-a.w.p);
+  const web=MOTEURS.filter(m=>m.web),c={};web.forEach(m=>{const l=choisir({m:m.id,...f}),n=valides(l).length;domaines(l).forEach(([d,k])=>{(c[d]??=[]).push([m.nom,k,n])})});
+  const doms=Object.entries(c).map(([d,q])=>({d,q,n:q.filter(([,k,n])=>k/n>=.1).length})).sort((a,b)=>b.n-a.n||b.q.reduce((s,z)=>s+z[1]/z[2],0)-a.q.reduce((s,z)=>s+z[1]/z[2],0)).slice(0,6);
+  return`<section class="zone tous"><div class="entete"><div><h2>Votre présence, moteur par moteur</h2><p>Même échelle de 0 à 100. Ces taux se comparent, ils ne s'additionnent pas : chaque moteur a ses conditions. Choisissez une ligne pour filtrer toute la page.</p></div></div>
+  <table class="ens ${MOTEURS.length>4?'':'haut'}"><thead><tr><th>Moteur</th><th class="num">Présence</th><th class="lint">Intervalle à 95 %</th><th class="l2 l1">${E.periode} lancements</th><th class="num">Évolution</th><th class="l3">1er concurrent</th><th class="num l2">Part de voix</th><th class="num l2">Votre site cité</th></tr></thead><tbody>
+  ${t.map(q=>`<tr><td><button type="button" data-seg="moteur" data-v="${q.m.id}">${q.m.nom}</button><small>${q.m.web?'avec recherche web':'sans recherche web'}</small></td><td class="num"><b class="tx">${pc(q.w.p)}</b></td><td>${barre(q.w,1)}<small class="bornes">${pc(q.w.bas)} à ${pc(q.w.haut)}</small></td><td class="l2 l1">${mini(q.m.id)}</td><td class="num">${q.e?signe(q.e.d):'aucune'}<small>${q.e?q.e.net?'écart net':'dans la marge':''}</small></td><td class="l3">${esc(q.o.b.nom)}, ${pc(q.o.w.p)}<small>${q.r.net?q.r.d<0?'devant vous':'derrière vous':'proche de vous'}</small></td><td class="num l2">${pc(partDeVoix(q.l))}</td><td class="num l2">${q.m.web?pc(siteCite(q.l)):'<span class="pale">sans objet</span>'}</td></tr>`).join('')}</tbody></table>
+  ${t.some(q=>q.err)?`<p class="etat err" style="margin-top:12px;white-space:normal">${croix}Appels en erreur, hors calcul : ${t.filter(q=>q.err).map(q=>`${q.m.nom} ${q.err}`).join(', ')}</p>`:''}</section>
+  <div class="suite"><div>${E.vues==='reponses'&&tient()?echogramme({ms:MOTEURS,droite:cote(),outil:choixVue()}):croise()}</div><aside aria-label="Pistes et sources">${aRegarder(MOTEURS)}<section><div class="entete"><div><h2>Domaines les plus partagés</h2><p>Nombre de moteurs qui les citent dans au moins une réponse sur dix.</p></div><a href="#sources">Toutes les sources</a></div><ol class="barres">${doms.map(q=>`<li class="${q.d===MOI.site?'moi':''}"><div data-tip="${q.d}|${q.q.map(([m,k,n])=>`${m} : ${k} sur ${n}`).join('|')}"><span class="nom">${q.d}</span><span class="piste"><i style="width:${q.n/web.length*100}%"></i></span><span class="num">${q.n} sur ${web.length}</span></div></li>`).join('')}</ol></section></aside></div>`}
+/* Prompt x moteur : dans l'ensemble, la case remplace les traits. Les traits reviennent dès qu'un moteur est choisi. */
+/* « Chaque réponse » n'est proposé que si au moins quatre lancements de tous les moteurs tiennent à l'écran. */
+const tient=()=>innerWidth>940&&placeEcho(MOTEURS.length,cote()).n>=4;
+const cote=()=>innerWidth>=1800?440:innerWidth>=1240?372:0;
+const choixVue=()=>seg('Voir','vues',[['taux','Les taux'],['reponses','Chaque réponse']],E.vues);
+function croise(){
+  const w=(p,m)=>presence(choisir({p:p.id,m:m.id,de:debut(),a:fin()}));
+  const g=lignesPrompts(p=>Math.max(...MOTEURS.map(m=>w(p,m)?.p??0))),N=MOTEURS.length+1;
+  return`<section class="zone"><div class="entete"><div><h2>Où l'on vous cite, prompt par prompt</h2><p>Taux de présence de chaque moteur. Une case ouvre ses réponses.</p></div>${tient()?choixVue():''}${seg('Trier','tri',[['cat','Par catégorie'],['bas','Vos points faibles']],E.tri)}</div>
+  <div class="cadre"><table class="matrice croise" style="--lc:${innerWidth>=1800?180:MOTEURS.length>4?76:104}px"><thead><tr><th scope="col">Prompt</th>${MOTEURS.map(m=>`<th scope="col" class="num">${m.nom}</th>`).join('')}</tr></thead>
+  ${g.map(q=>`<tbody>${q.cat?`<tr class="tcat"><th scope="rowgroup" colspan="${N}">${CATEGORIES[q.cat]}</th></tr>`:''}${q.l.map(p=>`<tr><th scope="row">${esc(p.texte)}</th>${MOTEURS.map(m=>{const v=w(p,m);return`<td>${v?`<a class="case num" href="#reponses" data-vers='{"p":${p.id},"moteur":"${m.id}"}' aria-label="${esc(p.texte)}, ${m.nom}, ${pc(v.p)}" data-tip="${m.nom} : ${pc(v.p)}|entre ${pc(v.bas)} et ${pc(v.haut)}|${v.k} sur ${v.n} réponses" style="background:color-mix(in oklab,var(--signal) ${Math.round(v.p*44)}%,var(--surface))"><small>${m.nom}</small>${pc(v.p)}</a>`:'<span class="case pale num">aucune</span>'}</td>`}).join('')}</tr>`).join('')}${boutonPlus(q)?`<tr><td colspan="${N}">${boutonPlus(q)}</td></tr>`:''}</tbody>`).join('')}</table></div></section>`}
+/* Un moteur choisi : toute la page ne parle que de lui. */
+function unMoteur(m){
+  const f={de:debut(),a:fin()},l=choisir({m:m.id,...f}),w=presence(l),err=l.length-valides(l).length,e=ecart(w,avant(m.id)),riv=marque(E.comp.b);
+  const rg=MARQUES.map(b=>({b,w:presence(l,b.id),v:partDeVoix(l,b.id)})).sort((a,b)=>b.w.p-a.w.p),doms=domaines(l).slice(0,6),col=(b,fort)=>({nom:b.nom,fort,w:p=>presence(choisir({p:p.id,m:m.id,...f}),b.id)});
+  return`<div class="foyer"><section><div class="entete"><h2>Présence chez ${m.nom}, à chaque lancement</h2><div class="legende"><span><i class="tl soi"></i>Norvane</span><span><i class="tl"></i>${esc(riv.nom)}</span></div></div><div class="graphe" data-grande data-m="${m.id}"></div></section>
+  <section><div class="entete"><h2>Face aux autres</h2><span class="colr"><span>Présence</span><span>Part de voix</span></span></div><ol class="rangs">${rg.map(({b,w,v})=>{const c=`<span class="nom">${esc(b.nom)}</span>${barre(w,b.moi)}<span class="num">${pc(w.p)}</span><span class="num doux">${pc(v)}</span>`,tip=`${esc(b.nom)} : ${pc(w.p)}|entre ${pc(w.bas)} et ${pc(w.haut)}|${w.k} sur ${w.n} réponses`;return`<li>${b.moi?`<div class="moi" data-tip="${tip}">${c}</div>`:`<button type="button" data-seg="contre" data-v="${b.id}" aria-pressed="${b.id===E.comp.b}" data-tip="${tip}">${c}</button>`}</li>`}).join('')}</ol><p class="aide">Choisissez une marque pour la comparer sur la courbe et dans les prompts.</p></section></div>
+  <dl class="reste"><div><dt>Évolution</dt><dd>${e?signe(e.d):'aucune'}<small>${e?e.net?'écart net':'dans la marge':'pas de période d\'avant'}</small></dd></div><div><dt>Réponses qui vous citent</dt><dd><a href="#reponses" data-vers='{"etat":"citee","moteur":"${m.id}"}'>${nb(w.k)}</a><small>sur ${nb(w.n)}</small></dd></div><div><dt>Position moyenne</dt><dd>${dec(position(l))}<small>quand vous êtes cité</small></dd></div><div><dt>Votre site en source</dt><dd>${m.web?pc(siteCite(l)):'<span class="pale">sans objet</span>'}<small>${m.web?'des réponses':'pas de recherche web'}</small></dd></div><div><dt>Appels en erreur</dt><dd>${err}<small>${err?'hors calcul':''}</small></dd></div></dl>
+  <div class="suite"><div>${echogramme({ms:[m],tx:[col(MOI,true),col(riv,false)],droite:cote(),max:13,titre:`Chez ${m.nom}, chaque trait est une réponse`})}</div><aside aria-label="Pistes et sources">${aRegarder([m])}<section><div class="entete"><h2>Domaines cités par ${m.nom}</h2>${m.web?`<a href="#sources" data-moteur="${m.id}">Toutes les sources</a>`:''}</div>${m.web?`<ol class="barres">${doms.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/doms[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol>`:`<p class="doux">${m.nom} est interrogé sans recherche web, il ne donne aucune source.</p>`}</section></aside></div>`}
 function proposition(){
-  const m=moteur(E.moteur)||MOTEURS[0],f={de:debut(),a:fin()},l=choisir({m:m.id,...f}),w=presence(l),err=l.length-valides(l).length;
-  const e=debut()-E.periode<0?null:ecart(w,presence(choisir({m:m.id,de:debut()-E.periode,a:debut()-1})));
-  const rg=MARQUES.map(b=>({b,w:presence(l,b.id),v:partDeVoix(l,b.id)})).sort((a,b)=>b.w.p-a.w.p),doms=domaines(l).slice(0,6);
-  const trois=E.trois==='tous',cote=innerWidth>=1800?440:innerWidth>=1240?372:0;
+  const m=moteur(E.moteur),f={de:debut(),a:fin()};
   return`<div class="barre"><h1>Norvane</h1>${seg('Période','periode',[[4,'4 semaines'],[8,'8 semaines'],[12,'12 semaines']],E.periode)}<div class="outils"><button class="btn" type="button" data-palette>Rechercher <kbd>Ctrl K</kbd></button><a class="btn fort" href="#moniteurs">Lancer une mesure</a></div></div>
   ${phrase()}
-  <div class="onglets" role="group" aria-label="Moteur affiché">${MOTEURS.map(q=>{const t=presence(choisir({m:q.id,...f}));return`<button type="button" data-seg="moteur" data-v="${q.id}" aria-pressed="${q===m}"><span class="on">${q.nom}</span><span class="oc">${q.web?'avec recherche web':'sans recherche web'}</span><b>${pc(t.p)}</b><span class="oi">${barre(t,1)}<small>entre ${pc(t.bas)} et ${pc(t.haut)}</small></span></button>`}).join('')}</div>
-  <div class="foyer"><section><div class="entete"><h2>Présence chez ${m.nom}, à chaque lancement</h2><div class="legende"><span><i class="tl soi"></i>Norvane</span><span><i class="tl"></i>${esc(marque(E.comp.b).nom)}</span></div></div><div class="graphe" data-grande data-m="${m.id}"></div></section>
-  <section><div class="entete"><h2>Face aux autres</h2><span class="colr"><span>Présence</span><span>Part de voix</span></span></div><ol class="rangs">${rg.map(({b,w,v})=>{const c=`<span class="nom">${esc(b.nom)}</span>${barre(w,b.moi)}<span class="num">${pc(w.p)}</span><span class="num doux">${pc(v)}</span>`,tip=`${esc(b.nom)} : ${pc(w.p)}|entre ${pc(w.bas)} et ${pc(w.haut)}|${w.k} sur ${w.n} réponses`;return`<li>${b.moi?`<div class="moi" data-tip="${tip}">${c}</div>`:`<button type="button" data-seg="contre" data-v="${b.id}" aria-pressed="${b.id===E.comp.b}" data-tip="${tip}">${c}</button>`}</li>`}).join('')}</ol><p class="aide">${esc(rang(m.id))}. Choisissez une marque pour la comparer sur la courbe.</p></section></div>
-  <dl class="reste"><div><dt>Évolution</dt><dd>${e?signe(e.d):'aucune'}<small>${e?e.net?'écart net':'dans la marge':'pas de période d\'avant'}</small></dd></div><div><dt>Réponses qui vous citent</dt><dd><a href="#reponses" data-vers='{"etat":"citee","moteur":"${m.id}"}'>${w.k}</a><small>sur ${w.n}</small></dd></div><div><dt>Position moyenne</dt><dd>${dec(position(l))}<small>quand vous êtes cité</small></dd></div><div><dt>Votre site en source</dt><dd>${m.web?pc(siteCite(l)):'<span class="pale">sans objet</span>'}<small>${m.web?'des réponses':'pas de recherche web'}</small></dd></div><div><dt>Appels en erreur</dt><dd>${err}<small>${err?'hors calcul':''}</small></dd></div></dl>
-  <div class="suite"><div>${echogramme({ms:trois?MOTEURS:[m],tx:MOTEURS,droite:cote,max:trois?9:13,outil:seg('Moteurs','trois',[['',m.nom],['tous','Les trois']],E.trois)})}</div><aside aria-label="Pistes et sources">${aRegarder(m)}<section><div class="entete"><h2>Domaines cités</h2>${m.web?`<a href="#sources" data-moteur="${m.id}">Toutes les sources</a>`:''}</div>${m.web?`<ol class="barres">${doms.map(([d,n])=>`<li class="${d===MOI.site?'moi':''}"><a href="#reponses" data-vers='{"moteur":"${m.id}","source":"${d}"}'><span class="nom">${d}</span><span class="piste"><i style="width:${n/doms[0][1]*100}%"></i></span><span class="num">${n}</span></a></li>`).join('')}</ol>`:`<p class="doux">${m.nom} est interrogé sans recherche web, il ne donne aucune source.</p>`}</section></aside></div>`}
+  <div class="onglets" role="group" aria-label="Filtrer la page par moteur" style="--m:${MOTEURS.length}"><button type="button" class="tout" data-seg="moteur" data-v="" aria-pressed="${!m}"><span class="on">Ensemble</span><span class="ox">${MOTEURS.length} moteurs</span></button>${MOTEURS.map(q=>{const t=presence(choisir({m:q.id,...f}));return`<button type="button" data-seg="moteur" data-v="${q.id}" aria-pressed="${q===m}" data-tip="${q.nom} : ${pc(t.p)}|entre ${pc(t.bas)} et ${pc(t.haut)}|${q.web?'avec':'sans'} recherche web"><span class="on">${q.nom}</span><span class="ox"><b>${pc(t.p)}</b><small>${Math.round(t.bas*100)} à ${Math.round(t.haut*100)}</small></span></button>`}).join('')}</div>
+  ${m?unMoteur(m):ensemble()}`}
 
 /* ---------- volet : lire les réponses sans quitter l'écran ---------- */
 const V={l:[],i:0};
@@ -266,11 +312,11 @@ function analytics(){
     return`<td><a class="case" href="#reponses" data-vers='{"moteur":"${m.id}"}' style="background:color-mix(in oklab,var(--signal) ${Math.min(i,44)}%,var(--surface))"><b>${pc(w.p)}</b><small>${pc(w.bas)} à ${pc(w.haut)}, ${w.n} rép.</small></a></td>`}).join('')}</tr>`).join('');
   const rangs=ms.map(m=>{const v=valides(choisir({m:m.id,...f}));return[m,v.length,[0,1,2,3].map(i=>v.filter(x=>{const j=x.ordre.indexOf('norvane');return i===3?j>=3:j===i}).length),v.filter(x=>!cite(x)).length]});
   return tete('Analytics','La présence se lit moteur par moteur. Ils ne travaillent pas dans les mêmes conditions, les additionner n\'aurait pas de sens.')+filtres()+
-  `<div class="cols" style="--n:${ms.length}">${ms.map(m=>`<section><div class="entete"><h2>${m.nom}</h2><p>présence en %, bande à 95 %</p></div><div class="graphe" data-courbe data-m="${m.id}" data-h="220"></div></section>`).join('')}</div>
+  `<div ${cols(ms.length)}>${ms.map(m=>`<section><div class="entete"><h2>${m.nom}</h2><p>présence en %, bande à 95 %</p></div><div class="graphe" data-courbe data-m="${m.id}" data-h="220"></div></section>`).join('')}</div>
   ${bouge(ms)}
   <section class="zone"><div class="entete"><div><h2>Par type de prompt</h2><p>Plus la case est soutenue, plus la marque est présente.</p></div></div><div class="scroll"><table class="matrice" style="min-width:${180+ms.length*170}px"><thead><tr><th></th>${ms.map(m=>`<th scope="col">${m.nom}</th>`).join('')}</tr></thead><tbody>${cases}</tbody></table></div></section>
   <section class="zone"><div class="entete"><div><h2>À quel rang la marque apparaît</h2><p>Nombre de réponses selon l'ordre d'apparition parmi les marques suivies.</p></div></div><div class="scroll"><table class="egal" style="min-width:560px"><thead><tr><th>Moteur</th>${['1re','2e','3e','4e ou après','Absente','Réponses valides'].map(t=>`<th class="num">${t}</th>`).join('')}</tr></thead><tbody>${rangs.map(([m,n,r,a])=>`<tr><td><b>${m.nom}</b></td>${[...r,a,n].map(v=>`<td class="num">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
-  <section class="zone"><div class="entete"><h2>Valeurs par lancement</h2><p>Les mêmes chiffres que les courbes.</p></div><div class="scroll"><table style="min-width:640px"><thead><tr><th>Lancement</th>${ms.map(m=>`<th class="num">${m.nom}</th><th class="num">Intervalle</th>`).join('')}</tr></thead><tbody>${Array.from({length:E.periode},(_,i)=>fin()-i).map(r=>`<tr><td>${jour(LANCEMENTS[r],1)}</td>${ms.map(m=>{const w=presence(choisir({m:m.id,de:r,a:r}));return`<td class="num"><b>${pc(w.p)}</b></td><td class="num doux">${pc(w.bas)} à ${pc(w.haut)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>
+  <section class="zone"><div class="entete"><h2>Valeurs par lancement</h2><p>Les mêmes chiffres que les courbes.</p></div><div class="scroll" tabindex="0" role="region" aria-label="Valeurs par lancement"><table style="min-width:640px"><thead><tr><th>Lancement</th>${ms.map(m=>`<th class="num">${m.nom}</th><th class="num">Intervalle</th>`).join('')}</tr></thead><tbody>${Array.from({length:E.periode},(_,i)=>fin()-i).map(r=>`<tr><td>${jour(LANCEMENTS[r],1)}</td>${ms.map(m=>{const w=presence(choisir({m:m.id,de:r,a:r}));return`<td class="num"><b>${pc(w.p)}</b></td><td class="num doux">${pc(w.bas)} à ${pc(w.haut)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>
   <section class="zone"><h2>Ce que ces chiffres ne disent pas</h2><ul class="doux" style="margin-top:8px;max-width:80ch;display:grid;gap:6px"><li>L'intervalle vaut pour les prompts suivis, pas pour toutes les questions qu'un client pourrait poser.</li><li>Une réponse d'API n'est pas la réponse exacte de l'application grand public.</li><li>Une marque que vous n'avez pas saisie n'est pas détectée.</li></ul></section>`}
 
 /* ---------- concurrents ---------- */
@@ -298,7 +344,7 @@ function composeur(){
   return`<div class="duo"><div class="pile"><fieldset class="moteurs"><legend class="vh">Moteurs</legend>${MOTEURS.map(m=>`<label><input type="checkbox" id="lm-${m.id}" data-lm="${m.id}" ${E.lance.m.has(m.id)?'checked':''}><b>${m.nom}</b><span class="code pale">${m.modele}</span><small>${m.web?'Avec recherche web, sources enregistrées.':'Sans recherche web : ce que le modèle sait déjà de vous.'}</small></label>`).join('')}</fieldset>
   <label class="champ" for="reps">Répétitions par prompt : ${k}<input type="range" id="reps" min="1" max="10" value="${k}"><small>Une IA ne répond pas deux fois pareil. Plus vous répétez, plus la marge se resserre.</small></label></div>
   <div class="pile"><div><h3>Marge attendue sur un lancement</h3><p class="aide">Par moteur, au plus large, sur ${pl(no,'prompt')} hors marque.</p><div id="marge" style="margin-top:14px">${intervalle(w,{l:Math.min(420,innerWidth-40)})}</div></div>
-  <dl class="bilan"><div><dt>Marge</dt><dd>± ${Math.round((w.haut-w.bas)*50)} pts</dd></div><div><dt>Appels</dt><dd>${nb(appels)}</dd></div><div><dt>Coût estimé</dt><dd>${prix.toLocaleString('fr-FR',{style:'currency',currency:'USD'})}</dd></div></dl>
+  <dl class="bilan"><div><dt>Marge</dt><dd>± ${Math.round((w.haut-w.bas)*50)} pts</dd></div><div><dt>Appels</dt><dd>${nb(appels)}</dd></div><div><dt>Coût estimé</dt><dd>${prix.toLocaleString('fr-FR',{style:'currency',currency:'USD'})}</dd></div></dl>${ms.some(m=>m.entree==null)?`<p class="aide">Hors ${liste(ms.filter(m=>m.entree==null).map(m=>m.nom))} : tarif à vérifier avant de les brancher.</p>`:''}
   <p class="aide">Prix publics des modèles, avec 4 000 tokens lus et 800 écrits par réponse. Le coût réel s'affiche après le lancement.</p>
   <div><button class="btn fort" type="button" id="lancer" ${appels?'':'disabled'}>Lancer ${pl(appels,'appel')}</button></div></div></div><div id="direct" class="direct" aria-live="polite"></div>`}
 function moniteurs(){
@@ -360,6 +406,7 @@ document.addEventListener('click',e=>{
   if(b=c('[data-moteur]'))E.moteur=b.dataset.moteur;
   if(c('.saut')){e.preventDefault();$('#contenu').focus()}
   if(b=c('[data-seg]')){const{seg:k,v}=b.dataset;if(k==='periode')E.periode=+v;else if(k==='etat')E.rep.etat=v;else if(k==='rmoteur')E.rep.moteur=v;else if(k==='mesure')E.comp.mesure=v;else if(k==='contre')E.comp.b=v;else E[k]=v;rendre(true)}
+  if(b=c('[data-plus]')){const k=b.dataset.plus;E.plus.has(k)?E.plus.delete(k):E.plus.add(k);rendre(true);$(`[data-plus="${k}"]`)?.focus({preventScroll:true})}
   if(b=c('[data-rep]'))choisirReponse(+b.dataset.rep);
   if(c('[data-raz]')){vers('{}');rendre()}
   if(b=c('[data-etape]')){E.etape=+b.dataset.etape;rendre();scrollTo(0,0)}
@@ -383,7 +430,8 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='rp'){E.rep.p=t.value;rendre(true)}
   if(t.dataset.actif){PROMPTS[t.dataset.actif].actif=t.checked;rendre(true)}
   if(t.dataset.prompt)PROMPTS[t.dataset.prompt].texte=t.value.trim()||PROMPTS[t.dataset.prompt].texte;
-  if(t.name==='version'){version(t.value);rendre()}});
+  if(t.name==='version'){version(t.value);rendre()}
+  if(t.name==='echelle'){echelle(+t.value);rendre()}});
 document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='falias'){const v=$('#nalias').value.trim();if(v&&/^[\p{L}\d .'-]+$/u.test(v)&&!MOI.alias.includes(v)){MOI.alias.push(v.replace(/\./g,'\\.'));rendre();$('#nalias').focus()}}
   if(e.target.id==='fsite'){E.etape=1;rendre();scrollTo(0,0)}});
@@ -420,6 +468,8 @@ function theme(t){if(t){document.documentElement.dataset.theme=t;garder('theme',
 new MutationObserver(()=>theme()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 theme(lire('theme')||document.documentElement.dataset.theme||'dark');
 function version(v){E.version=document.documentElement.dataset.version=v;garder('version',v);$(`[name=version][value="${v}"]`).checked=true}
+function echelle(n){generer(n);E.plus.clear();trace=null;if(!moteur(E.moteur))E.moteur='';vers('{}');E.lance.m=new Set(MOTEURS.map(m=>m.id));garder('echelle',n);$(`[name=echelle][value="${n}"]`).checked=true}
+if(lire('echelle')==='7')echelle(7);
 version(lire('version')==='actuel'?'actuel':'proposition');
 let larg=innerWidth;addEventListener('resize',()=>{if(innerWidth===larg)return;larg=innerWidth;if(['dashboard','analytics','concurrents'].includes(ici))rendre(true)});
 aller();document.fonts?.ready.then(()=>{$$('[data-courbe]').forEach(courbe);$$('[data-duel]').forEach(duel);$$('[data-grande]').forEach(grande)});
