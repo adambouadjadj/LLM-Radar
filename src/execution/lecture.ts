@@ -44,6 +44,10 @@ export const listerEchecs = (lancement: number) => tous<Echec>(
 // Tant qu'aucune réponse n'est arrivée, le projet est encore en création.
 export const aDesReponses = (projet: number) => Boolean(un("SELECT 1 FROM reponses WHERE projet_id=? AND statut='ok' LIMIT 1", projet));
 
+// Date de la dernière mesure qui a rendu quelque chose, pour dire où la retrouver quand la période est vide.
+export const derniereMesure = (projet: number) => un<{ cree_le: string }>(
+  "SELECT max(l.cree_le) cree_le FROM lancements l WHERE l.projet_id=? AND EXISTS (SELECT 1 FROM reponses r WHERE r.lancement_id=l.id AND r.statut IN ('ok','erreur'))", projet)?.cree_le ?? null;
+
 // Un nombre est le rang de la marque : 1 et plus si elle est citée, 0 si elle est absente.
 export type EtatCase = number | 'attente' | 'en_cours' | 'erreur' | 'annule';
 export type SuiviMoteur = { moteur: Moteur; cases: { id: number; etat: EtatCase }[]; recues: number; enCours: number; erreurs: number; durees: number[] };

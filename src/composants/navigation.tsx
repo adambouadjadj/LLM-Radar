@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { peutPartir } from './quitter';
 import { ECRANS } from './ecrans';
 
 export type MesureMenu = { statut: 'en_cours' | 'interrompu'; recues: number; total: number };
@@ -35,7 +36,7 @@ export function Navigation({ projet, projets, mesure, creation }: { projet?: num
       <button type="button" id="menu" aria-expanded={ouvert} aria-controls="nav" onClick={() => setOuvert(!ouvert)}>Menu</button>
       <nav id="nav" aria-label="Écrans" className={ouvert ? 'ouvert' : undefined}>
         {projet && projets.length > 1 && (
-          <select className="projets" aria-label="Marque suivie" value={projet} onChange={(e) => router.push(`/p/${e.target.value}`)}>
+          <select className="projets" aria-label="Marque suivie" value={projet} onChange={(e) => { const vers = `/p/${e.target.value}`; if (peutPartir(vers)) router.push(vers); }}>
             {projets.map((p) => <option key={p.id} value={p.id}>{p.nom}{p.demo ? ' (démo)' : ''}</option>)}
           </select>
         )}

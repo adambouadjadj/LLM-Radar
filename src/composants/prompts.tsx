@@ -1,12 +1,17 @@
 'use client';
-import { useActionState, useRef, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { actionPrompt, corrigerDatesAction, enregistrerPromptAction } from '@/actions';
 import type { Prompt } from '@/base/types';
 import { Envoyer, Formulaire, Message } from './formulaire';
+import { annoncer } from './quitter';
 import { Croix } from './signes';
 
+const suivre = annoncer(actionPrompt);
+const enregistrer = annoncer(enregistrerPromptAction);
+const corriger = annoncer(corrigerDatesAction);
+
 export function SuiviPrompt({ projet, prompt }: { projet: number; prompt: Prompt }) {
-  const [etat, envoyer] = useActionState(actionPrompt, null);
+  const [etat, envoyer] = useActionState(suivre, null);
   const actif = prompt.statut === 'actif';
   return (
     <form action={envoyer}>
@@ -21,16 +26,18 @@ export function SuiviPrompt({ projet, prompt }: { projet: number; prompt: Prompt
 // Un clic dans le texte suffit pour le modifier. Entrée ou « Enregistrer » valide, Échap annule.
 export type Perime = { vise: string; propose: string | null };
 export function TextePrompt({ projet, prompt, perime }: { projet: number; prompt: Prompt; perime?: Perime }) {
-  const [etat, envoyer] = useActionState(enregistrerPromptAction, null);
+  const [etat, envoyer] = useActionState(enregistrer, null);
   const [change, setChange] = useState(false);
   const [corrige, setCorrige] = useState(false);
   const champ = useRef<HTMLTextAreaElement>(null);
+  // Le bouton reste tant que le nouveau texte n'est pas revenu du serveur : un refus ne le fait pas disparaître.
+  useEffect(() => { setChange(false); setCorrige(false); }, [prompt.texte]);
   return (
-    <form action={envoyer} onReset={(e) => e.preventDefault()} onSubmit={() => { setChange(false); setCorrige(false); }}>
+    <form action={envoyer} onReset={(e) => e.preventDefault()}>
       <input type="hidden" name="projet" value={projet} /><input type="hidden" name="prompt" value={prompt.id} /><input type="hidden" name="type" value={prompt.type} />
       <div className="rangee">
         <textarea ref={champ} name="texte" className="nue" rows={1} defaultValue={prompt.texte} aria-label="Texte du prompt" maxLength={1000} required
-          onChange={(e) => setChange(e.target.value !== prompt.texte)}
+          onChange={(e) => setChange(e.target.value.trim() !== prompt.texte)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') { champ.current!.value = prompt.texte; setChange(false); setCorrige(false); }
             if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.form!.requestSubmit(); }
@@ -55,7 +62,9 @@ export function CorrigerDates({ projet, prompts }: { projet: number; prompts: { 
   const [ouvert, setOuvert] = useState(false);
   if (!ouvert) return <button type="button" className="btn fort" onClick={() => setOuvert(true)}>Proposer {prompts.length} corrections</button>;
   return (
-    <Formulaire action={corrigerDatesAction} className="pile corrections">
+    <Formulaire action={corriger} className="pile corrections">
+      {/* Ouvertes et pas encore enregistrées : quitter l'écran le rappelle, même sans rien avoir retapé. */}
+      <span data-non-enregistre hidden />
       <input type="hidden" name="projet" value={projet} />
       <ul>{prompts.map((p) => (
         <li key={p.id}>
@@ -69,7 +78,7 @@ export function CorrigerDates({ projet, prompts }: { projet: number; prompts: { 
 }
 
 export function RetirerPrompt({ projet, prompt }: { projet: number; prompt: Prompt }) {
-  const [etat, envoyer] = useActionState(actionPrompt, null);
+  const [etat, envoyer] = useActionState(suivre, null);
   return (
     <form action={envoyer} onSubmit={(e) => { if (!window.confirm('Retirer ce prompt du suivi ? Ses réponses déjà reçues sont gardées.')) e.preventDefault(); }}>
       <input type="hidden" name="projet" value={projet} /><input type="hidden" name="prompt" value={prompt.id} /><input type="hidden" name="quoi" value="retirer" />

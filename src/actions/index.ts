@@ -201,14 +201,16 @@ function ecrirePrompt(projet: number, prompt: number | null, saisie: unknown, vo
   const type = nomme ? 'marque' : voulu;
   if (prompt) d.modifierPrompt(projet, prompt, type, t);
   else d.creerPrompt(projet, type, t);
-  return type === voulu ? '' : ` Il nomme ${cible.nom} : classé en « Marque », hors du taux de présence.`;
+  // Un prompt déjà mesuré est remplacé par un nouveau : le dire, sinon il semble avoir disparu de sa ligne.
+  const deplace = prompt && !d.lirePrompt(projet, prompt) ? ' Elle repart de zéro, en bas de sa catégorie.' : '';
+  return type === voulu ? deplace : `${deplace} Elle nomme ${cible.nom} : classé en « Marque », hors du taux de présence.`;
 }
 export async function enregistrerPromptAction(_: Etat, f: FormData): Promise<Etat> {
   return essayer(() => {
     const projet = id.parse(f.get('projet'));
     const avis = ecrirePrompt(projet, f.get('prompt') ? id.parse(f.get('prompt')) : null, f.get('texte'), z.enum(TYPES_PROMPT).parse(f.get('type')));
     rafraichir(projet);
-    return `Prompt enregistré.${avis}`;
+    return `Votre question est à jour.${avis}`;
   });
 }
 // Corrections relues à l'écran. Tout passe ou rien : une erreur sur l'une n'en laisse pas la moitié enregistrée.
@@ -250,7 +252,7 @@ export async function actionPrompt(_: Etat, f: FormData): Promise<Etat> {
     if (quoi === 'retirer') d.retirerPrompt(projet, prompt);
     else d.changerStatutPrompt(projet, prompt, quoi);
     rafraichir(projet);
-    return quoi === 'retirer' ? 'Prompt retiré.' : '';
+    return { retirer: 'Prompt retiré du suivi.', actif: 'Prompt suivi : il partira à la prochaine mesure.', pause: 'Prompt en pause : il ne partira plus.' }[quoi];
   });
 }
 export async function genererPromptsAction(_: Etat, f: FormData): Promise<Etat> {

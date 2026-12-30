@@ -9,6 +9,7 @@ import { pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { CorrigerDates, RetirerPrompt, SuiviPrompt, TextePrompt } from '@/composants/prompts';
+import { Garde } from '@/composants/quitter';
 import { assistantDisponible } from '@/generation/assistant';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -34,7 +35,8 @@ export default async function Prompts({ params }: PropsPage) {
   const horsMarque = prompts.some((p) => p.prompt.statut === 'actif' && p.prompt.type !== 'marque');
   return (
     <>
-      <Tete titre="Prompts" outils={suite}>{suivis === 1 ? '1 prompt suivi' : `${suivis} prompts suivis`}. Cliquez sur un texte pour le modifier. Il part tel quel au moteur, sans consigne ajoutée.{aRevoir > 0 && <b> {pluriel(aRevoir, 'prompt')} {aRevoir > 1 ? 'visent' : 'vise'} une date passée, à corriger avant la prochaine mesure.</b>}</Tete>
+      <Garde />
+      <Tete titre="Prompts" outils={suite}>{suivis === 1 ? '1 prompt suivi' : `${suivis} prompts suivis`}. Cliquez sur un texte pour le modifier, puis sur « Enregistrer ». Il part tel quel au moteur, sans consigne ajoutée.{aRevoir > 0 && <b> {pluriel(aRevoir, 'prompt')} {aRevoir > 1 ? 'visent' : 'vise'} une date passée, à corriger avant la prochaine mesure.</b>}</Tete>
       {v.vide && <Etapes ici={2} chemin={projet.chemin} />}
       {corriges.length > 1 && <Zone titre="Dates passées" note="La même question, avancée à la prochaine période. Relisez avant d'enregistrer : la nouvelle question repart de zéro, les réponses déjà reçues restent avec l'ancienne.">
         <CorrigerDates key={corriges.map((p) => p.id).join()} projet={projet.id} prompts={corriges} />

@@ -1,25 +1,21 @@
 import type { Metadata } from 'next';
-import { appartientA } from '@/analyse/domaines';
-import { trouver } from '@/analyse/mentions';
-import { NOM_TYPE, type TypePrompt } from '@/base/types';
+import { NOM_TYPE } from '@/base/types';
 import { adresse, lireEntier, lireFiltre, lireJours, lirePage } from '@/composants/adresse';
 import { Lien, Seg, Tete, Vide, Filtres } from '@/composants/base';
-import { dateHeure, dec, dollars, enListe, jourCourt, nb, pluriel, rang, typo } from '@/composants/format';
+import { Fiche, verdict } from '@/composants/fiche-reponse';
+import { jourCourt, pluriel, rang, typo } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { ChoixPrompt, Liste } from '@/composants/reponses';
-import { Croix, ERREUR, Picto } from '@/composants/signes';
-import { Texte } from '@/composants/texte';
-import { lireReponse, type ReponseLue } from '@/execution/lecture';
-import { filtrer } from '@/kpi/filtre';
-import { chargerDetails } from '@/kpi/sources';
-import { vue, type Vue } from '@/kpi/vue';
+import { ERREUR, Picto } from '@/composants/signes';
+import { lireReponse } from '@/execution/lecture';
+import { chercher } from '@/kpi/chercher';
+import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
 export const metadata: Metadata = { title: 'Réponses' };
 const PAR_PAGE = 100;
 const USAGE = { citee: 'citée en source', consultee: 'consultée sans être citée', '': 'citée ou consultée' };
 const court = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
-const verdict = (r: { erreur: boolean; rang: number | null; citees: number }) => (r.erreur ? 'Erreur' : r.rang ? `Citée, ${rang(r.rang)} sur ${r.citees}` : 'Absente');
 
 export default async function Reponses({ params, searchParams }: PropsPage) {
   const projet = await projetDe(params);
@@ -27,7 +23,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const f = lireFiltre(sp);
   const v = vue(projet.id, lireJours(sp));
   const chemin = `${projet.chemin}/reponses`;
-  const trouvees = filtrer(v.lignes, v.erreurs, v.cible.id, f, f.url || f.requete ? chargerDetails(v.lignes.filter((x) => !f.moteur || x.moteur === f.moteur), { pages: Boolean(f.url), requetes: Boolean(f.requete) }) : undefined);
+  const trouvees = chercher(v, f);
   const choisie = trouvees.findIndex((x) => x.id === lireEntier(sp, 'r'));
   const pages = Math.max(1, Math.ceil(trouvees.length / PAR_PAGE));
   const page = Math.min(pages, sp.page ? lirePage(sp) : Math.floor(Math.max(0, choisie) / PAR_PAGE) + 1);
@@ -85,50 +81,5 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
         </div>
       )}
     </>
-  );
-}
-
-function Fiche({ r, v, verdict: resultat, chemin }: { r: ReponseLue; v: Vue; verdict: string; chemin: string }) {
-  const m = CATALOGUE[r.moteur];
-  const ordre = r.texte ? [...new Set(trouver(r.texte, v.marques).map((t) => t.id))] : [];
-  // Une marque nommée dans la question revient presque toujours dans la réponse : sa place n'y prouve rien.
-  const soufflees = new Set(trouver(r.prompt, v.marques).map((t) => t.id));
-  const citees = r.sources.filter((s) => s.citee);
-  const consultees = r.sources.filter((s) => !s.citee);
-  const source = (s: ReponseLue['sources'][number], i: number) => (
-    <li key={s.id} className={appartientA(s.domaine, v.cible.domaine) ? 'moi' : undefined}><b>{s.numero ?? i + 1}</b>
-      <a href={s.url} target="_blank" rel="noopener noreferrer">{s.domaine}{s.titre && s.titre !== s.domaine && <small className="pale" style={{ display: 'block', fontWeight: 400 }}>{s.titre}</small>}</a></li>
-  );
-  return (
-    <article className="fiche">
-      <p className="doux" style={{ marginBottom: 6 }}>Prompt {NOM_TYPE[r.type as TypePrompt].toLowerCase()}, envoyé tel quel</p>
-      <h2>{typo(r.prompt)}</h2>
-      <dl className="meta">
-        <div><dt>Résultat</dt><dd>{resultat}</dd></div>
-        <div><dt>Moteur</dt><dd>{m.nom}</dd></div>
-        <div><dt>Modèle</dt><dd className="code">{r.modele}</dd></div>
-        <div><dt>Recherche web</dt><dd>{r.statut === 'erreur' ? 'inconnue' : r.recherche_web ? 'oui' : 'non'}</dd></div>
-        <div><dt>Reçue</dt><dd>{dateHeure(r.recu_le)}</dd></div>
-        <div><dt>Essai</dt><dd>{r.repetition}</dd></div>
-        {r.duree_ms !== null && <div><dt>Durée</dt><dd>{dec(r.duree_ms / 1000)} s</dd></div>}
-        {r.cout !== null && <div><dt>Coût</dt><dd>{dollars(r.cout)}</dd></div>}
-      </dl>
-      {r.statut === 'erreur' ? (
-        <><p className="etat err" style={{ fontSize: '1rem', whiteSpace: 'normal' }}><Croix />{r.erreur}</p>
-          <p className="doux" style={{ margin: '10px 0 16px', maxWidth: '60ch' }}>Cette réponse ne compte pas comme une absence, elle est exclue des taux.</p></>
-      ) : (
-        <div className="corps">
-          <Texte texte={r.texte ?? ''} marques={v.marques} cible={v.cible.id} sources={citees} />
-          <div className="pile">
-            <div><h3>Ordre d&apos;apparition</h3>{ordre.length ? <ol className="ordre">{ordre.map((id, i) => <li key={id} className={id === v.cible.id ? 'moi' : undefined}><b>{i + 1}</b><span>{v.marques.find((x) => x.id === id)!.nom}{soufflees.has(id) && <small>nommée dans la question</small>}</span></li>)}</ol> : <p className="doux">Aucune marque suivie dans cette réponse.</p>}
-              <p className="aide">Seules vos marques suivies sont classées. Une marque nommée pour être déconseillée compte aussi. {soufflees.size > 0 && `Cette question nomme ${enListe(v.marques.filter((x) => soufflees.has(x.id)).map((x) => x.nom))} : elle ne compte ni dans la position moyenne, ni dans la part de voix. `}<Lien href={`${chemin.replace(/reponses$/, 'concurrents')}#suivis`}>Suivre une autre marque</Lien></p></div>
-            <div><h3>Sources citées</h3>{citees.length ? <ol className="ordre">{citees.map(source)}</ol> : <p className="doux">{m.rechercheWeb ? 'Aucune source citée dans cette réponse.' : 'Ce moteur est interrogé sans recherche web.'}</p>}
-            {consultees.length > 0 && <details><summary>{nb(consultees.length)} {consultees.length > 1 ? 'pages consultées' : 'page consultée'} sans être citée{consultees.length > 1 && 's'}</summary><ol className="ordre">{consultees.map(source)}</ol></details>}</div>
-            {r.requetes.length > 0 && <div><h3>Recherches faites par le moteur</h3><ul className="ordre">{r.requetes.map((q, i) => <li key={i}>{q}</li>)}</ul></div>}
-          </div>
-        </div>
-      )}
-      <p style={{ marginTop: 24 }}><Lien href={adresse(chemin, { jours: v.jours, prompt: r.prompt_id, lancement: r.lancement_id })}>Toutes les réponses à ce prompt dans cette mesure</Lien></p>
-    </article>
   );
 }

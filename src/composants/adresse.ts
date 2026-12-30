@@ -4,6 +4,7 @@ import type { Filtre } from '@/kpi/filtre';
 
 export type Params = Record<string, string | string[] | undefined>;
 export const PERIODES = [7, 30, 90, 365] as const;
+export const NOMS_PERIODE: Record<number, string> = { 7: '7 jours', 30: '30 jours', 90: '90 jours', 365: '1 an' };
 
 const texte = (p: Params, cle: string) => (typeof p[cle] === 'string' && p[cle] ? (p[cle] as string) : undefined);
 const entier = (p: Params, cle: string) => { const v = Number(texte(p, cle)); return Number.isInteger(v) && v > 0 ? v : undefined; };

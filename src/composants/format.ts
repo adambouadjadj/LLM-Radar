@@ -1,5 +1,5 @@
 import type { Classement } from '@/kpi/calcul';
-import { tauxDifferents, type Taux } from '@/kpi/stats';
+import type { Taux } from '@/kpi/stats';
 
 // Espaces insécables du français, posées à l'affichage seulement : « 2 500 » et « ? » ne passent plus seuls à la ligne.
 // Même longueur que l'original : les positions des marques restent justes.
@@ -27,28 +27,11 @@ export const poids = (octets: number) => (octets >= 1e9 ? `${dec(octets / 1e9)}\
 export const rang = (n: number) => (n === 1 ? '1re' : `${n}e`);
 export const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
-// Résume la présence, moteurs triés du plus au moins cité. À égalité une fois arrondi, on ne désigne pas de gagnant.
 const liste = new Intl.ListFormat('fr', { type: 'conjunction' });
 export const enListe = (l: string[]) => liste.format(l);
 export const MIN_COMPARER = 10; // En dessous, un taux tient à une ou deux réponses : le comparer ferait passer le hasard pour un écart.
-export function comparer(tous: { nom: string; presence: Taux }[]): string {
-  const l = tous.length > 1 ? tous.filter((x) => x.presence.n >= MIN_COMPARER) : tous;
-  const peu = tous.filter((x) => !l.includes(x));
-  if (peu.length && !l.length) return `Trop peu de réponses pour comparer les moteurs : il en faut au moins ${MIN_COMPARER} chacun.`;
-  return classerMoteurs(l) + (peu.length ? ` Trop peu de réponses pour comparer ${enListe(peu.map((x) => `${x.nom} (${nb(x.presence.n)})`))}.` : '');
-}
-function classerMoteurs(l: { nom: string; presence: Taux }[]): string {
-  const [haut, bas] = [l[0], l.at(-1)];
-  if (!haut || !bas) return 'Aucune réponse valide sur cette période.';
-  if (l.length === 1) return `${pluriel(haut.presence.n, 'réponse')} chez ${haut.nom}, dont ${nb(haut.presence.oui)} où vous êtes cité.`;
-  const a = (t: Taux) => pct(t.taux);
-  const noms = (t: Taux) => enListe(l.filter((x) => a(x.presence) === a(t)).map((x) => x.nom));
-  if (haut.presence.oui === 0) return `Jamais cité chez ${noms(haut.presence)}.`;
-  if (a(haut.presence) === a(bas.presence)) return `Cité aussi souvent chez ${noms(haut.presence)} (${a(haut.presence)}).`;
-  // Le premier et le dernier ne se distinguent pas du hasard : on donne les taux, sans désigner de gagnant.
-  if (!tauxDifferents(haut.presence, bas.presence)) return `Cité chez ${enListe(l.map((x) => `${x.nom} (${a(x.presence)})`))} : écart trop petit pour les départager.`;
-  return `Le plus souvent cité chez ${noms(haut.presence)} (${a(haut.presence)}), le moins chez ${noms(bas.presence)} (${a(bas.presence)}).`;
-}
+// Sous ce seuil, un pourcentage donnerait une précision qui n'existe pas : le compte est écrit à sa place.
+export const tauxOuCompte = (t: Taux) => (t.n < MIN_COMPARER ? `${nb(t.oui)} sur ${nb(t.n)}` : pct(t.taux));
 
 // Le rang ne dit « derrière » ou « devant » que si l'écart est net, sinon « proche de ».
 export function phraseRang(c: Classement, nom: (id: number) => string): string {

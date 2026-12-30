@@ -2,6 +2,7 @@
 // Pièces globales : infobulle, recherche rapide, thème, rafraîchissement pendant une mesure.
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { peutPartir } from './quitter';
 
 // Tout élément portant data-tip="titre|ligne|ligne" a une infobulle, à la souris comme au clavier.
 export function Bulle() {
@@ -58,7 +59,7 @@ export function Recherche({ destinations }: { destinations: Destination[] }) {
   const [vise, setVise] = useState(0);
   const trouves = destinations.filter((d) => plier(d.nom).includes(plier(q))).slice(0, 12);
   const ouvrir = () => { setQ(''); setVise(0); if (!ref.current?.open) ref.current?.showModal(); };
-  const aller = (d?: Destination) => { if (d) { ref.current?.close(); router.push(d.href); } };
+  const aller = (d?: Destination) => { if (d && peutPartir(d.href)) { ref.current?.close(); router.push(d.href); } };
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ouvrir(); } };
     document.addEventListener('keydown', f);

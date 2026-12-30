@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { Moteur } from '@/base/types';
 import type { Ecart } from '@/kpi/stats';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { adresse, PERIODES } from './adresse';
+import { adresse, NOMS_PERIODE, PERIODES } from './adresse';
 import { nb, pluriel } from './format';
 
 // Sans préchargement : une page peut porter des centaines de liens vers des vues calculées.
@@ -35,8 +35,6 @@ export const Seg = ({ nom, options, valeur, vers }: { nom: string; options: read
   </div>
 );
 
-const NOMS_PERIODE: Record<number, string> = { 7: '7 jours', 30: '30 jours', 90: '90 jours', 365: '1 an' };
-
 export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = {}, children }: {
   chemin: string; jours: number; moteur?: Moteur; moteurs: Moteur[]; tous?: boolean; params?: Record<string, string | number | undefined>; children?: ReactNode;
 }) {
@@ -53,7 +51,7 @@ export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = 
 // Un écart n'est dit net que si son intervalle à 95 % ne contient pas zéro. Ni vert ni rouge.
 // `peu` : trop peu de réponses pour qu'un écart puisse être net, même total.
 export function Evolution({ e, peu = false }: { e: Pick<Ecart, 'points' | 'net'> | null; peu?: boolean }) {
-  if (!e) return <>{'\u2013'} <small className="sous">sans période d&apos;avant</small></>;
+  if (!e) return <>{'\u2013'} <small className="sous">pas de période d&apos;avant</small></>;
   const p = Math.round(e.points * 100);
   return <>{p > 0 ? '+' : p < 0 ? '\u2212' : ''}{Math.abs(p)}&nbsp;pts <small className="sous">{e.net ? 'écart net' : peu ? 'trop peu de réponses' : 'dans la marge'}</small></>;
 }
