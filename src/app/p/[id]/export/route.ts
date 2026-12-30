@@ -18,11 +18,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     'SELECT m.reponse_id, m.marque_id, m.rang FROM mentions m JOIN reponses r ON r.id = m.reponse_id WHERE r.projet_id = ?', id).map((m) => [`${m.reponse_id}|${m.marque_id}`, m.rang]));
   const lignes = tous<Record<string, string | number | null>>(
     `SELECT r.id, r.recu_le, r.lancement_id, p.texte prompt, r.type, r.moteur, r.modele, r.repetition, r.statut, r.recherche_web, r.cout, r.erreur, r.texte,
-       (SELECT group_concat(domaine, ' ') FROM (SELECT DISTINCT domaine FROM sources WHERE reponse_id = r.id AND citee = 1)) domaines
+       (SELECT group_concat(domaine, ' ') FROM (SELECT DISTINCT domaine FROM sources WHERE reponse_id = r.id AND citee = 1)) domaines,
+       (SELECT group_concat(domaine, ' ') FROM (SELECT domaine FROM sources WHERE reponse_id = r.id GROUP BY domaine HAVING MAX(citee) = 0)) consultes
      FROM reponses r JOIN prompts p ON p.id = r.prompt_id WHERE r.projet_id = ? AND r.statut IN ('ok','erreur') ORDER BY r.id`, id);
-  const entetes = ['id', 'recue_le', 'mesure', 'prompt', 'categorie', 'moteur', 'modele', 'essai', 'statut', 'recherche_web', 'cout_dollars', 'erreur', 'domaines_cites', ...marques.map((m) => `rang ${m.nom}`), 'reponse'];
+  const entetes = ['id', 'recue_le', 'mesure', 'prompt', 'categorie', 'moteur', 'modele', 'essai', 'statut', 'recherche_web', 'cout_dollars', 'erreur', 'domaines_cites', 'domaines_consultes', ...marques.map((m) => `rang ${m.nom}`), 'reponse'];
   const corps = lignes.map((l) => [
-    l.id, l.recu_le, l.lancement_id, l.prompt, NOM_TYPE[l.type as TypePrompt], l.moteur, l.modele, l.repetition, l.statut, l.statut === 'ok' ? (l.recherche_web ? 'oui' : 'non') : '', l.cout, l.erreur, l.domaines,
+    l.id, l.recu_le, l.lancement_id, l.prompt, NOM_TYPE[l.type as TypePrompt], l.moteur, l.modele, l.repetition, l.statut, l.statut === 'ok' ? (l.recherche_web ? 'oui' : 'non') : '', l.cout, l.erreur, l.domaines, l.consultes,
     // Vide : marque absente. Une réponse en erreur n'a ni rang ni absence.
     ...marques.map((m) => rangs.get(`${l.id}|${m.id}`) ?? null), l.texte,
   ]);

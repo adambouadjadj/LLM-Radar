@@ -92,7 +92,7 @@ describe('lancement', () => {
     expect(gemini).toMatchObject({ siteCite: null, domaines: [], consultes: [] });
     const domaine = openai!.domaines[0]!;
     // Le chiffre affiché et la liste ouverte derrière lui donnent le même compte.
-    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: 'openai', base: 'organique', source: domaine.domaine })).toHaveLength(domaine.reponses);
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { moteur: 'openai', base: 'organique', site: domaine.domaine, usage: 'citee' })).toHaveLength(domaine.reponses);
   });
 
   it('relance vraiment un prompt déjà interrogé', async () => {
@@ -155,8 +155,8 @@ describe('lancement', () => {
       siteCite: { oui: 0, n: 1 }, domaines: [{ domaine: 'autre.example', reponses: 1 }],
       consultes: [{ domaine: 'escale-bleue.example', reponses: 1 }, { domaine: 'media.example', reponses: 1 }],
     });
-    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { base: 'organique', consulte: 'media.example' })).toHaveLength(1);
-    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { consulte: 'autre.example' })).toHaveLength(0);
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { base: 'organique', site: 'media.example', usage: 'consultee' })).toHaveLength(1);
+    expect(filtrer(v.lignes, v.erreurs, v.cible.id, { site: 'autre.example', usage: 'consultee' })).toHaveLength(0);
   });
 
   it('compte le coût d une réponse tronquée', async () => {

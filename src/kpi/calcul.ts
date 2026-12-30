@@ -15,6 +15,8 @@ export type Ligne = {
 export const organiques = (l: Ligne[]) => l.filter((x) => x.type !== 'marque');
 export const nomme = (l: Ligne, marque: number) => l.mentions.some((m) => m.marque_id === marque);
 
+export const concurrentSansVous = (l: Ligne, cible: number) => l.mentions.length > 0 && !nomme(l, cible);
+
 export const rangDe = (l: Ligne, marque: number) => l.mentions.find((m) => m.marque_id === marque)?.rang ?? null;
 
 export const nonSoufflee = (l: Ligne[], marque: number) => l.filter((x) => !x.nommees.includes(marque));

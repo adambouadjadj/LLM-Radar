@@ -120,6 +120,7 @@ svg text{font:400 12px var(--texte);fill:var(--encre-3)}
 .barres .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .barres .piste{height:10px}.barres .piste i{display:block;height:100%;background:var(--neutre);border-radius:0 3px 3px 0;min-width:2px}
 .moi{font-weight:650}.moi .piste i{background:var(--signal)}
+td.source{min-width:260px;overflow-wrap:anywhere}td.source small{display:block;color:var(--encre-3);font-weight:400}
 .scroll{overflow-x:auto;position:relative}
 table{border-collapse:collapse;width:100%}
 th{font-weight:450;color:var(--encre-3);font-size:var(--t-1);text-align:left;vertical-align:bottom;padding:6px 14px 8px 0;border-bottom:1px solid var(--bord)}

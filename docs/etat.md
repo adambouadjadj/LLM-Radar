@@ -13,7 +13,7 @@ Mis à jour le 2026-12-30.
 | Quoi | Qui |
 | --- | --- |
 | Essai avec une vraie clé OpenAI, puis Gemini | Adam |
-| Essayer les sites consultés, sur `travail/sites-consultes`, pas encore fusionnée | Adam |
+| Essayer l'écran Sources, sur `travail/ecran-sources`, pas encore fusionnée | Adam |
 | Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |
 | Retours sur le design | Adam |
-| Donner son accord pour fusionner `travail/interface` dans `master` | Adam |
+| Fusionner dans `master` : `travail/sites-consultes` contient `travail/interface`, `travail/ecran-sources` contient les deux | Adam |

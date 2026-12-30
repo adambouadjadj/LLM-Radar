@@ -37,10 +37,11 @@ Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affi
 | Réponses | Le texte exact de chaque réponse, les marques repérées, les sources, les recherches faites par le moteur |
 | Analytics | Courbes, présence par type de prompt, rang d'apparition |
 | Concurrents | Classement, évolution face aux autres et prompts où un concurrent vous devance |
+| Sources | Sites et pages cités ou consultés, ceux qui reviennent quand un concurrent est nommé sans vous, recherches faites par le moteur |
 | Prompts, Moniteurs | Questions suivies, lancements, relances programmées, historique |
 | Brand book, Personas | Ce que l'outil cherche, et pour qui les questions sont écrites |
 
-La présence, la part de voix, les rangs et les domaines s'ouvrent sur les réponses comptées. L'évolution, la position moyenne et le site cité sont des calculs sans lien direct. L'export CSV donne toutes les réponses.
+La présence, la part de voix, les rangs et les sources s'ouvrent sur les réponses comptées. L'évolution, la position moyenne et le site cité sont des calculs sans lien direct. L'export CSV donne toutes les réponses.
 
 ## Lire les chiffres
 
@@ -58,7 +59,8 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 - Les relances programmées partent seulement si l'application est ouverte. Un passage manqué est rattrapé une fois à la réouverture.
 - La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
 - Seul Perplexity a été essayé avec une vraie clé, sur 3 appels. OpenAI et Gemini n'ont pas encore été essayés avec une vraie clé, seulement avec des réponses simulées.
-- Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les sites consultés sont comptés à part sur le dashboard.
+- Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les sites consultés sont comptés à part, sur le dashboard et dans Sources.
+- Une source présente quand un concurrent est nommé n'est pas forcément la page qui parle de lui. Les sources de l'API peuvent aussi être très différentes de celles de l'application du moteur.
 
 ## Données et sécurité
 

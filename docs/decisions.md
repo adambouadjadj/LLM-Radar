@@ -4,6 +4,9 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Écran Sources, un moteur à la fois, en trois vues : domaines, pages, recherches | Voir quels sites nourrissent les réponses et où un concurrent passe sans la marque | Adam pour l'écran, détail à valider |
+| 2026-12-30 | « Vous nommé » et « Concurrent sans vous » comptés sur les prompts neutres seulement | Un prompt qui nomme un concurrent le ferait apparaître dans presque toutes les réponses | Relecture, à valider |
+| 2026-12-30 | Pages regroupées à la lecture, sans toucher aux adresses enregistrées | La règle peut changer sans recalculer la base | Relecture, à valider |
 | 2026-12-30 | Perplexity : un lien écrit ne compte comme cité que si son site figure dans les résultats de recherche de la réponse | Un lien peut être inventé ou servir d'exemple | Relecture, à valider |
 | 2026-12-30 | Quand la lecture des sources change, l'historique est recalculé une fois au démarrage, depuis les réponses brutes | Sinon anciennes et nouvelles réponses ne se comparent pas. Aucun appel payant | Agent, à valider |
 | 2026-12-30 | Sites consultés affichés sur le dashboard, à part des domaines cités | Pendant l'essai réel, 2 réponses Perplexity sur 3 ne citaient rien malgré 15 et 30 pages consultées. Mélanger les deux gonflerait « Site cité » | Agent, à valider |

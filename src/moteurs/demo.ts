@@ -21,6 +21,7 @@ export function hasard(graine: string): () => number {
 }
 
 const MEDIAS = ['guide-croisiere.example', 'forum-marins.example', 'comparatif-voyages.example', 'mag-evasion.example'];
+const DOSSIERS = [['dossier-croisieres', 'Dossier croisières'], ['avis-voyageurs', 'Avis de voyageurs'], ['comparatif-prix', 'Comparatif des prix']] as const;
 const ATOUTS = [
   'des départs depuis Marseille et Le Havre', 'des cabines familiales bien pensées', 'un service client joignable le week-end',
   'des tarifs affichés sans supplément caché', 'des itinéraires courts pour une première croisière', 'des excursions en petit groupe',
@@ -48,12 +49,15 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
   const citees = marques.filter((m) => alea() < chance(m)).map((m) => ({ m, ordre: alea() - (m.cible ? 0 : 0.25) })).sort((a, b) => a.ordre - b.ordre).map((x) => x.m);
 
   const web = t.moteur !== 'gemini';
+  // Tirage à part : ajouter des pages ne change ni les textes ni les marques nommées.
+  const autre = hasard(`pages|${prompt}|${t.moteur}|${t.repetition}|${date.toISOString()}`);
+  const page = (d: string) => { const [adresse, titre] = DOSSIERS[Math.floor(autre() * DOSSIERS.length)]!; return { url: `https://www.${d}/${adresse}`, titre: `${titre}, ${d}` }; };
   const sources = web ? [
     ...citees.filter((m) => m.domaine && alea() < 0.55).map((m) => ({ url: `https://www.${m.domaine}/`, titre: m.nom })),
-    ...MEDIAS.filter(() => alea() < 0.5).map((d) => ({ url: `https://www.${d}/dossier-croisieres`, titre: `Dossier croisières, ${d}` })),
+    ...MEDIAS.filter(() => alea() < 0.5).map(page),
   ] : [];
-  // Les médias non cités servent de pages consultées.
-  const consultees = web ? MEDIAS.filter((d) => !sources.some((s) => s.url.includes(`www.${d}/`))).map((d) => ({ url: `https://www.${d}/dossier-croisieres`, titre: `Dossier croisières, ${d}` })) : [];
+  // Une partie des médias non cités servent de pages consultées.
+  const consultees = web ? MEDIAS.filter((d) => !sources.some((s) => s.url.includes(`www.${d}/`)) && autre() < 0.6).map(page) : [];
   const choix = <T,>(l: T[]) => l[Math.floor(alea() * l.length)]!;
   const marqueur = (i: number) => {
     const s = sources[i];
@@ -65,7 +69,7 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
     : ['- Compare le prix total, taxes de port comprises.', '- Regarde la taille du navire et la durée des escales.'];
   const reste = sources.slice(points.length).map((_, i) => marqueur(points.length + i)).join('');
   const texte = `${choix(INTROS)}\n\n${points.join('\n')}\n\nAvant de réserver, vérifie les conditions d'annulation.${reste}`;
-  const requetes = web ? [prompt.replace(/[?]/g, '').trim().toLowerCase().slice(0, 70), 'croisière avis comparatif'] : [];
+  const requetes = web ? [prompt.replace(/[?]/g, '').trim().toLowerCase(), 'croisière avis comparatif'] : [];
 
   let r: Resultat;
   if (t.moteur === 'openai') {

@@ -11,11 +11,14 @@ import { Croix, ERREUR, Picto } from '@/composants/signes';
 import { Texte } from '@/composants/texte';
 import { lireReponse, type ReponseLue } from '@/execution/lecture';
 import { filtrer } from '@/kpi/filtre';
+import { chargerDetails } from '@/kpi/sources';
 import { vue, type Vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
 export const metadata: Metadata = { title: 'Réponses' };
 const PAR_PAGE = 100;
+const USAGE = { citee: 'citée en source', consultee: 'consultée sans être citée', '': 'citée ou consultée' };
+const court = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
 const verdict = (r: { erreur: boolean; rang: number | null; citees: number }) => (r.erreur ? 'Erreur' : r.rang ? `Citée, ${rang(r.rang)} sur ${r.citees}` : 'Absente');
 
 export default async function Reponses({ params, searchParams }: PropsPage) {
@@ -24,7 +27,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const f = lireFiltre(sp);
   const v = vue(projet.id, lireJours(sp));
   const chemin = `${projet.chemin}/reponses`;
-  const trouvees = filtrer(v.lignes, v.erreurs, v.cible.id, f);
+  const trouvees = filtrer(v.lignes, v.erreurs, v.cible.id, f, f.url || f.requete ? chargerDetails(projet.id) : undefined);
   const choisie = trouvees.findIndex((x) => x.id === lireEntier(sp, 'r'));
   const pages = Math.max(1, Math.ceil(trouvees.length / PAR_PAGE));
   const page = Math.min(pages, sp.page ? lirePage(sp) : Math.floor(Math.max(0, choisie) / PAR_PAGE) + 1);
@@ -40,7 +43,9 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
     f.etat === 'valide' && 'Hors appels en erreur',
     f.base === 'organique' && 'Hors prompts qui nomment votre marque', f.base === 'neutre' && 'Prompts qui ne nomment aucune marque suivie',
     autre && `Marque : ${autre}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
-    f.source && `Source : ${f.source}`, f.consulte && `Site consulté sans être cité : ${f.consulte}`, f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
+    f.etat === 'sans-vous' && 'Un concurrent nommé, pas vous', f.web && 'Avec recherche web',
+    f.site && `Source ${USAGE[f.usage ?? '']} : ${f.site}`, f.url && `Page ${USAGE[f.usage ?? '']} : ${court(f.url)}`, f.requete && `Recherche : ${court(f.requete)}`,
+    f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
   ].filter(Boolean).join(', ');
   const base = new URLSearchParams(Object.entries(etat).filter(([k, x]) => x !== undefined && k !== 'prompt').map(([k, x]) => [k, String(x)])).toString();
 
@@ -52,7 +57,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
       <Filtres chemin={chemin} jours={v.jours} moteur={f.moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ ...f, moteur: undefined }}>
         <Seg nom="Résultat" valeur={f.etat ?? ''} options={[['', 'Toutes'], ['citee', 'Citée'], ['absente', 'Absente'], ['erreur', 'Erreur']]} vers={(x) => adresse(chemin, { ...etat, etat: x })} />
         <ChoixPrompt prompts={v.prompts.map(({ prompt }) => ({ id: prompt.id, texte: prompt.texte }))} valeur={f.prompt} base={base} />
-        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre || f.etat === 'valide' ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
+        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre || f.etat === 'valide' || f.etat === 'sans-vous' ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
       </Filtres>
       {!detail || !lue ? (
         <Vide titre={v.vide ? "Aucune réponse pour l'instant" : 'Aucune réponse avec ces filtres'}>

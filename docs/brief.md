@@ -15,7 +15,7 @@ Une personne qui suit la présence de sa marque dans les LLM, sur sa machine, av
 
 ## Écrans
 
-Dashboard, Brand book, Concurrents, Personas, Prompts, Moniteurs, Réponses, Analytics, Réglages.
+Dashboard, Brand book, Concurrents, Sources, Personas, Prompts, Moniteurs, Réponses, Analytics, Réglages.
 
 ## KPI
 
@@ -33,6 +33,11 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Évolution face aux autres | présence, part de voix ou position de chaque marque, jour par jour, sur les prompts neutres et le modèle le plus récent. Prompts de référence : ceux mesurés au moins un jour sur deux, à poids égal. Un jour qui en a moins des deux tiers est écarté. Un prompt sans réponse un jour gardé y prend sa moyenne des autres jours gardés, et l'écran dit combien de prompts ont répondu |
 | Domaines cités | nombre de réponses qui citent le domaine comme source, une fois par réponse |
 | Sites consultés | nombre de réponses où la recherche du moteur a renvoyé le domaine sans que la réponse le cite, une fois par réponse. Affiché à part, jamais compté dans « Site cité ». Rien pour un moteur qui ne donne pas cette liste |
+| Écran Sources, base | réponses organiques valides, avec recherche web, d'un seul moteur. Une source compte une fois par réponse, citée l'emporte sur consultée, au niveau affiché : domaine ou page |
+| Vous nommé | parmi les réponses aux prompts neutres où la source est citée ou consultée, celles qui nomment la marque |
+| Concurrent sans vous | même base, celles qui nomment au moins un concurrent suivi et pas la marque. « Là où vous manquez » garde les sources où ce nombre vaut au moins 1, hors sites de la marque et des concurrents |
+| Page | adresse sans ancre, sans barre finale et sans `gclid`, `fbclid`, `srsltid`, `msclkid`. Regroupement à la lecture, la base garde l'adresse reçue |
+| Recherches | requêtes du moteur, regroupées si elles sont identiques une fois en minuscules et les espaces réduits |
 | Site cité | part des réponses avec recherche web qui citent le domaine de la marque |
 | Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |
 
@@ -44,6 +49,8 @@ Chaque réponse garde l'indication « avec ou sans recherche web ». La recherch
 
 - Intervalle de Wilson à 95 %. Pour les prompts suivis, il est plutôt trop large que trop étroit : il traite toutes les réponses comme un seul tirage, alors que chaque prompt a son propre taux. Il ne dit rien des questions non suivies : pour elles, il serait trop étroit.
 - Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).
+- Une source présente quand un concurrent est nommé n'est pas forcément la page qui parle de lui.
+- Les sources lues par l'API peuvent être très différentes de celles affichées dans l'application du moteur.
 - La détection cherche le nom et les alias saisis. Une marque non saisie n'est pas vue.
 
 ## Hors périmètre pour l'instant

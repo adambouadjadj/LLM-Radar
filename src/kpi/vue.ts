@@ -2,7 +2,7 @@
 import { listerMarques, listerPrompts } from '@/base/donnees';
 import { MOTEURS, type Marque, type Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, neutres, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
+import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, neutres, nonSoufflee, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
 import { chargerErreurs, chargerLignes, jourLocal, type Erreur } from './lignes';
 
 
@@ -33,8 +33,8 @@ function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreu
     sansRecherche: CATALOGUE[moteur].rechercheWeb ? l.filter((x) => !x.recherche_web).length : 0,
     position: position(l, cible.id),
     siteCite: siteCite(l),
-    domaines: domainesCites(l),
-    consultes: domainesConsultes(l),
+    domaines: domainesCites(nonSoufflee(l, cible.id)),
+    consultes: domainesConsultes(nonSoufflee(l, cible.id)),
     marques: partDeVoix(l, marques.map((m) => m.id)).map((p) => ({
       ...p, marque: marques.find((m) => m.id === p.marque_id)!, position: position(l, p.marque_id), duel: duel(l, cible.id, p.marque_id),
     })),

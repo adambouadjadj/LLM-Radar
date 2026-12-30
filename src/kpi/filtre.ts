@@ -1,17 +1,21 @@
 // Retrouve les réponses derrière un chiffre, avec les mêmes règles que le calcul : le compte est donc le même.
 import type { Moteur, TypePrompt } from '@/base/types';
-import { neutres, nomme, nonSoufflee, organiques, rangDe, type Ligne } from './calcul';
+import { concurrentSansVous, neutres, nomme, nonSoufflee, organiques, rangDe, type Ligne } from './calcul';
 import type { Erreur } from './lignes';
+import type { Details } from './sources';
 
 export type Filtre = {
-  etat?: 'citee' | 'absente' | 'erreur' | 'valide'; // valide : toutes sauf les erreurs
-  moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; source?: string; consulte?: string;
+  etat?: 'citee' | 'absente' | 'erreur' | 'valide' | 'sans-vous'; // valide : toutes sauf les erreurs. sans-vous : un concurrent nommé, pas la marque
+  moteur?: Moteur; prompt?: number; lancement?: number; jour?: string; type?: TypePrompt; 
+  // Site ou page web, cité ou seulement consulté. Sans usage : l'un ou l'autre.
+  site?: string; url?: string; usage?: 'citee' | 'consultee'; requete?: string; web?: 'oui';
+ 
   // organique : hors prompts qui nomment la marque. neutre : prompts qui ne nomment aucune marque suivie.
   base?: 'organique' | 'neutre'; marque?: number; rang?: number;
 };
 export type Trouvee = { id: number; prompt_id: number; lancement_id: number; repetition: number; moteur: Moteur; jour: string; erreur: boolean; rang: number | null; citees: number };
 
-export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Filtre): Trouvee[] {
+export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Filtre, details: Details = new Map()): Trouvee[] {
   const marque = f.marque ?? cible;
   const commun = (x: Erreur) => (!f.moteur || x.moteur === f.moteur) && (!f.prompt || x.prompt_id === f.prompt)
     && (!f.lancement || x.lancement_id === f.lancement) && (!f.type || x.type === f.type) && (!f.jour || x.jour === f.jour);
@@ -21,12 +25,15 @@ export function filtrer(lignes: Ligne[], erreurs: Erreur[], cible: number, f: Fi
   if (f.base === 'neutre') l = neutres(organiques(l));
   if (f.etat === 'citee') l = l.filter((x) => nomme(x, marque));
   if (f.etat === 'absente') l = l.filter((x) => !nomme(x, marque));
-  if (f.source) l = l.filter((x) => x.domaines.includes(f.source!));
-  if (f.consulte) l = l.filter((x) => x.consultes.includes(f.consulte!));
+  if (f.etat === 'sans-vous') l = l.filter((x) => concurrentSansVous(x, cible));
+  if (f.web) l = l.filter((x) => x.recherche_web);
+  if (f.site) l = l.filter((x) => (f.usage !== 'consultee' && x.domaines.includes(f.site!)) || (f.usage !== 'citee' && x.consultes.includes(f.site!)));
+  if (f.url) l = l.filter((x) => details.get(x.id)?.pages.some((p) => p.cle === f.url && (!f.usage || p.citee === (f.usage === 'citee'))));
+  if (f.requete) l = l.filter((x) => details.get(x.id)?.requetes.includes(f.requete!));
   if (f.rang) l = l.filter((x) => { const r = rangDe(x, marque); return r !== null && (f.rang === 4 ? r >= 4 : r === f.rang); });
 
   // Une erreur n'a ni marque, ni source, ni rang : elle ne sort que sans ces filtres.
-  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.source && !f.consulte && !f.rang && !f.marque);
+  const avecErreurs = f.etat === 'erreur' || (!f.etat && !f.base && !f.site && !f.url && !f.requete && !f.web && !f.rang && !f.marque);
   const e = avecErreurs ? erreurs.filter(commun) : [];
   const ligne = (x: Erreur) => ({ id: x.id, prompt_id: x.prompt_id, lancement_id: x.lancement_id, repetition: x.repetition, moteur: x.moteur, jour: x.jour });
   return [
