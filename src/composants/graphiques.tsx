@@ -264,7 +264,7 @@ function Grille({ lignes, colonnes, reponses, jours }: Pick<PropsEcho, 'lignes' 
   const groupes = usePlis(lignes);
   const large = colonnes.length + 1;
   return (
-    <table className={`matrice grille ${colonnes.length > 4 ? 'serree' : ''}`}>
+    <div className="cadre-grille"><table className={`matrice grille ${colonnes.length > 4 ? 'serree' : ''}`} style={{ '--m': colonnes.length } as React.CSSProperties}>
       <thead><tr><th scope="col">Prompt</th>{colonnes.map((m) => <th scope="col" key={m.cle} className="num">{m.nom}</th>)}</tr></thead>
       {groupes.map((g) => (
         <tbody key={g.cat}>
@@ -283,7 +283,7 @@ function Grille({ lignes, colonnes, reponses, jours }: Pick<PropsEcho, 'lignes' 
           {g.bouton && <tr><td colSpan={large}>{g.bouton}</td></tr>}
         </tbody>
       ))}
-    </table>
+    </table></div>
   );
 }
 

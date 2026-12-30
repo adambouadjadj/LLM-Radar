@@ -366,7 +366,8 @@ progress::-webkit-progress-bar{background:var(--creux)}progress::-webkit-progres
 .iv b{position:absolute;top:0;width:3px;height:14px;margin-left:-1.5px;background:var(--neutre)}
 .iv.soi i,.iv.soi b{background:var(--signal)}
 /* Prompt par moteur */
-.grille{table-layout:fixed}.grille thead th:not(:first-child){width:104px;padding-right:12px;white-space:nowrap}.grille.serree thead th:not(:first-child){width:80px}
+/* La question garde 270 px au moins : les moteurs se partagent le reste, de 1 à 10. */
+.cadre-grille{container-type:inline-size}.grille{table-layout:fixed}.grille thead th:not(:first-child){width:clamp(52px,calc((100cqw - 270px)/var(--m)),var(--large,104px));padding-right:12px}.grille.serree thead th{vertical-align:bottom}.grille.serree thead th:not(:first-child){white-space:normal;font-stretch:78%;padding-inline:4px 10px;line-height:1.2}
 .grille tbody th{border:0;color:var(--encre);font-stretch:92%;padding-block:4px;line-height:1.3}.grille .case{padding:8px 10px;text-align:right;white-space:nowrap}
 .grille .tcat th{color:var(--encre-3);font-size:var(--t-1);padding-top:16px;border-bottom:1px solid var(--trait)}.grille tr:hover td{background:none}.grille td a:hover{box-shadow:inset 0 0 0 1px var(--encre-2)}
 .grille .case small{display:none}
@@ -410,7 +411,7 @@ progress::-webkit-progress-bar{background:var(--creux)}progress::-webkit-progres
 #volet .page{flex:1;overflow:auto}#volet .page:focus-visible{outline-offset:-3px}#volet .page>p{padding:22px var(--e-5);white-space:normal}
 #volet .fiche{padding:22px var(--e-5) 40px;max-width:none}#volet .corps{grid-template-columns:1fr;gap:28px}
 #volet .corps>.pile{display:grid;grid-template-columns:1fr 1fr;gap:28px;border-top:1px solid var(--trait);padding-top:20px}
-@media(min-width:1800px){.foyer,.appui{--cote:440px}.rangs li>*{grid-template-columns:140px minmax(0,1fr) 62px 52px}.phrase{max-width:none}.grille thead th:not(:first-child),.grille.serree thead th:not(:first-child){width:clamp(104px,6vw,180px)}}
+@media(min-width:1800px){.foyer,.appui{--cote:440px}.rangs li>*{grid-template-columns:140px minmax(0,1fr) 62px 52px}.phrase{max-width:none}.grille{--large:180px}}
 @media(max-width:1239px){
   .ens .l3{display:none}.reste small{display:block;margin:0}.reste>div{padding-inline:16px}
   .foyer{--cote:340px}.appui{grid-template-columns:1fr}.appui>aside{border:0;border-top:1px solid var(--trait);display:grid;grid-template-columns:1fr 1fr}
