@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>LLM Radar, maquette</title>
+<meta name="claude:search" content="Maquette interactive de LLM Radar, un outil local qui suit la présence d'une marque dans les réponses des IA. On parcourt le dashboard, les réponses, les prompts, les concurrents et les réglages, sur des marques fictives. Interface dense à filets fins, en gris minéral avec une seule couleur vive pour la marque suivie.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="jetons.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<div id="demo" role="note">
+  <span><b>Maquette.</b> Marques, sites et réponses fictifs.</span>
+  <fieldset><legend>Couleur du signal</legend>
+    <label><input type="radio" name="signal" value="rose" checked><i style="background:light-dark(#CF0F6A,#FF5AA5)"></i>Rose</label>
+    <label><input type="radio" name="signal" value="cyan"><i style="background:light-dark(#00708C,#3CC8E8)"></i>Cyan</label>
+    <label><input type="radio" name="signal" value="citron"><i style="background:light-dark(#5C6B00,#CFE33A)"></i>Citron</label>
+  </fieldset>
+  <button type="button" id="theme">Passer en clair</button>
+</div>
+<div id="app">
+  <header id="rail">
+    <a class="logo" href="#dashboard" aria-label="LLM Radar, retour au dashboard">
+      <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true"><rect x="0" y="0" width="5" height="22" fill="var(--signal)"/><rect x="8" y="7" width="5" height="15" fill="var(--signal)"/><rect x="16" y="13" width="5" height="9" fill="var(--signal)"/><rect x="24" y="19" width="5" height="3" fill="var(--encre-3)"/></svg>
+      <span>LLM Radar</span></a>
+    <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" aria-label="Écrans"></nav>
+  </header>
+  <main id="contenu" tabindex="-1"></main>
+</div>
+<div id="bulle" role="status" hidden></div>
+<dialog id="palette" aria-label="Aller à"><input id="cherche" type="search" placeholder="Écran, prompt, concurrent" aria-label="Rechercher un écran, un prompt ou un concurrent" autocomplete="off"><ul id="trouve"></ul></dialog>
+<script src="donnees.js"></script>
+<script src="calculs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

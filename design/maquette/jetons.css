@@ -1,0 +1,36 @@
+/* Jetons de LLM Radar. Seul fichier à toucher pour changer couleurs, polices, espacements.
+   Règle de couleur : --signal désigne TOUJOURS la marque suivie. Rien d'autre ne le porte,
+   sauf l'action principale. Concurrents, moteurs et axes restent neutres. */
+@font-face{font-family:"Martian Grotesk";src:url(polices/martian-grotesk.woff2) format("woff2");font-weight:100 1000;font-stretch:75% 112.5%;font-display:swap}
+@font-face{font-family:"Martian Mono";src:url(polices/martian-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
+:root{
+  color-scheme:light dark;
+  --fond:light-dark(#E4E9E5,#0E1412);
+  --surface:light-dark(#F5F8F5,#151C1A);
+  --haut:light-dark(#FFFFFF,#1F2926);
+  --trait:light-dark(#C9D1CC,#2C3733);
+  --bord:light-dark(#7C8983,#66756F);      /* bord de champ, 3:1 mini */
+  --encre:light-dark(#101815,#EEF3F0);
+  --encre-2:light-dark(#46544E,#AEBBB5);
+  --encre-3:light-dark(#5C6A64,#87968F);
+  --neutre:light-dark(#7D8B84,#74837C);    /* concurrents dans les graphiques */
+  --creux:light-dark(#B4BFB9,#3E4B46);     /* absence, piste vide */
+  --alerte:light-dark(#8A5A00,#F2B53C);    /* erreur d'appel, toujours avec un mot */
+  --signal:light-dark(#CF0F6A,#FF5AA5);
+  --sur-signal:light-dark(#FFFFFF,#22030F);
+  --lavis:color-mix(in oklab,var(--signal) 20%,transparent);
+
+  --texte:"Martian Grotesk",system-ui,sans-serif;
+  --code:"Martian Mono",ui-monospace,monospace;
+  /* Martian Grotesk a un oeil large : 12px s'y lit comme 13px ailleurs. Rien en dessous. */
+  --t-1:.75rem; --t-2:.8125rem; --t-3:.9375rem; --t-4:1.1875rem; --t-5:1.625rem; --t-6:2.625rem;
+  --e-1:4px; --e-2:8px; --e-3:12px; --e-4:16px; --e-5:24px; --e-6:32px; --e-7:48px;
+  --rayon:3px;
+  --rail:196px;
+  --vif:140ms cubic-bezier(.2,.7,.2,1);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+/* Variantes à comparer dans la maquette. La recommandée est la rose, par défaut. */
+:root[data-signal=cyan]{--signal:light-dark(#00708C,#3CC8E8);--sur-signal:light-dark(#FFFFFF,#02181F)}
+:root[data-signal=citron]{--signal:light-dark(#5C6B00,#CFE33A);--sur-signal:light-dark(#FFFFFF,#161A02)}
