@@ -4,6 +4,17 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Concurrents ajoutés par leur site : la page d'accueil est lue sans modèle, le nom et ses écritures sont préremplis, plusieurs à la fois | Taper le site suffit, rien n'est facturé, et un site illisible n'empêche pas la saisie à la main | Adam pour le besoin, forme à valider |
+| 2026-12-30 | Étape « Votre marque » : ce que la page a donné, ce qui manque et à quoi ça sert, en tête de fiche | On ne voyait pas ce qui restait à remplir | Adam pour le besoin, forme à valider |
+| 2026-12-30 | Un prompt qui vise une période passée, ou finie dans moins de 15 jours, est signalé. L'assistant reçoit la date du jour et ses propositions périmées sont retirées | Première mesure réelle : le moteur répondait d'abord que la date était passée | Agent, à valider |
+| 2026-12-30 | « x sur n » : x ouvre les réponses comptées, n les ouvre toutes. Un taux ouvre les réponses qui citent la marque | Adam attendait les 2 réponses qui le citent, pas les 27 | Adam |
+| 2026-12-30 | Une marque nommée dans la question est signalée dans l'ordre d'apparition | Sa première place vient de la question, pas du moteur. Ces prompts étaient déjà hors position moyenne et part de voix | Adam pour le besoin, forme à valider |
+| 2026-12-30 | Tableaux, listes et italique des réponses mis en forme à l'affichage seulement | Le texte enregistré et la détection ne changent pas. Pas de dépendance : un découpage par positions suffit | Agent, à valider |
+| 2026-12-30 | Un moteur avec moins de 10 réponses n'est pas comparé en tête de dashboard | Un taux sur 3 réponses passait pour le meilleur score | Agent, à valider |
+| 2026-12-30 | Fin de mesure annoncée sur tous les écrans, jusqu'à l'ouverture des résultats ou la fermeture du message | Une mesure finie pendant l'absence passait inaperçue | Adam pour le besoin, forme à valider |
+| 2026-12-30 | Relance des seuls appels en échec de la dernière mesure, avec le modèle choisi au moment de la relance. Le coût des échecs reste compté | Ne pas repayer les réponses déjà reçues | Agent, à valider |
+| 2026-12-30 | Un moteur qui ne répond plus à 6 appels de suite est arrêté pour cette mesure. Un refus de quota dit si c'est le crédit, le jour ou la minute | Chaque appel muet attendait 3 minutes, et la cause ne se voyait pas | Agent, à valider |
+| 2026-12-30 | Coût OpenAI calculé avec le prix des tokens relus en cache. Estimations recalées sur la première mesure réelle, anciens coûts recalculés une fois | Le coût affiché dépassait le coût réel, l'estimation était trop basse | Agent, à valider |
 | 2026-12-30 | Création guidée jusqu'à la première mesure : étapes en tête, barre en bas avec un seul gros bouton et la raison du blocage | Retour du premier parcours réel : on ne voyait pas quand passer à la suite | Adam pour le besoin, forme à valider |
 | 2026-12-30 | Mesure en cours : un trait par appel, puis la mesure finie reste affichée une heure avec le lien vers les résultats | Montrer que ça travaille avec le signe de l'outil, sans indicateur générique | Adam pour le besoin, forme à valider |
 | 2026-12-30 | Temps restant affiché après 3 réponses par moteur, d'après les durées reçues | Avant, ce serait une invention | Agent, à valider |

@@ -2,7 +2,7 @@
 type: fait
 certitude: verifie
 verifie_le: 2026-12-30
-source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/docs (lus le 2026-12-30). Perplexity essayé avec une vraie clé le 2026-12-30, 3 appels. OpenAI et Gemini : aucun appel réel.
+source: developers.openai.com/api/docs, docs.perplexity.ai, aistudio.google.com/docs (lus le 2026-12-30). Constats sur une première mesure réelle le 2026-12-30, 36 appels par moteur.
 ---
 # API des moteurs
 
@@ -26,6 +26,20 @@ Prix en dollars par million de tokens (entrée / sortie) : `gpt-6.2-sol` 2 / 10,
 - Une ou deux séries de recherches par réponse, malgré `tool_choice: required` : la boucle s'arrête bien avant 3 étapes.
 - Coût total 0,0198 $, pour 0,02 $ estimé. Le cache de lecture est déjà inclus dans `total_cost`.
 - Réponses de 294 à 519 tokens, loin du plafond, en 5 à 7 secondes.
+
+## Constaté sur la première mesure réelle, 36 appels par moteur
+
+| | OpenAI | Perplexity | Gemini |
+| --- | --- | --- | --- |
+| Réponses reçues | 36 | 36 | 4 |
+| Coût moyen par réponse | environ 0,056 $ | 0,0095 $ | 0,0068 $ |
+| Estimation d'avant | 0,036 $ | 0,007 $ | 0,0057 $ |
+
+- Les 72 réponses d'OpenAI et de Perplexity sont complètes, avec un texte identique à celui de l'API : 71 à 459 mots, 155 en médiane.
+- Gemini : 12 appels sans réponse pendant 3 minutes, puis un refus de quota. Cause probable, non confirmée : la limite du palier gratuit. Le détail du refus n'était pas enregistré, il l'est maintenant.
+- Un refus 429 de Gemini peut venir du crédit, d'une limite par jour ou par minute : `quotaId` et `retryDelay` le disent.
+- OpenAI facture moins cher les tokens relus en cache (par million : 0,10 $, 0,05 $ et 0,01 $ pour `gpt-6.2-sol`, `gpt-6.1-terra` et `gpt-6-luna`). Leur écriture en cache coûte 25 % de plus.
+- Perplexity laisse parfois dans son texte un repère de citation interne, en caractères privés Unicode. Il est masqué à l'affichage.
 
 ## Pourquoi
 

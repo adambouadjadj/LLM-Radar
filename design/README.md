@@ -44,6 +44,9 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 - **Guide de création** : quatre étapes en tête d'écran et une barre en bas, avec un seul gros bouton qui nomme la suite et la raison quand il est bloqué. Elle suit aussi dans Prompts, Moniteurs et Réglages jusqu'à la première mesure.
 - **Mesure en cours** (Moniteurs) : un trait par appel, un mur par moteur, à la place d'un indicateur d'attente générique. Le temps restant n'apparaît qu'une fois calculé.
 - **Lancer une mesure** : bouton distinct sous Moniteurs. Il montre l'avancement depuis tous les écrans.
+- **Fin de mesure** : une bande en tête de tous les écrans, avec les comptes, la cause des erreurs et quoi faire. Elle part quand les résultats sont ouverts ou le message fermé.
+- **Bilan de la fiche** (étape 2) : trouvé, à compléter, facultatif. Chaque manque mène à son champ.
+- **Ajout de concurrents** : un seul champ pour un ou plusieurs sites, puis une ligne à corriger par concurrent.
 
 ## Interdits
 
