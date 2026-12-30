@@ -15,7 +15,7 @@ export type Projet = {
   points_forts: string[]; pays: string; demo: boolean; cree_le: string;
 };
 export type Marque = {
-  id: number; projet_id: number; nom: string; alias: string[]; domaine: string; sensible_casse: boolean; cible: boolean;
+  id: number; projet_id: number; nom: string; alias: string[]; domaine: string; sensible_casse: boolean; exclusions: string[]; cible: boolean;
 };
 export type Persona = { id: number; projet_id: number; nom: string; age: string; profil: string; objectifs: string };
 export type Prompt = {

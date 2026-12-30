@@ -1,5 +1,5 @@
 // Appel HTTP commun : délai maximal, nouvelles tentatives, messages sans secret.
-import { ErreurMoteur, PanneMoteur } from './types';
+import { ErreurMoteur, LimiteMoteur, PanneMoteur } from './types';
 
 const DELAI_MS = 180_000;
 const TENTATIVES = 4;
@@ -24,7 +24,7 @@ export function lireLimite(texte: string): { genre: 'credit' | 'jour' | 'minute'
   const delai = Number(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(texte)?.[1]);
   const pause = delai > 0 ? Math.min(delai, 60) * 1000 : null;
   if (/insufficient_quota/i.test(texte)) return { genre: 'credit', pause };
-  if (/PerDay/.test(texte)) return { genre: 'jour', pause };
+  if (/PerDay|(?:requests|tokens) per day|\((?:RPD|TPD)\)/i.test(texte)) return { genre: 'jour', pause };
   if (/PerMinute/.test(texte) || pause) return { genre: 'minute', pause };
   return { genre: /exceeded your current quota/i.test(texte) ? 'inconnu' : 'minute', pause };
 }
@@ -80,6 +80,7 @@ export async function appeler(url: string, entetes: Record<string, string>, corp
     const detail = masquer(messageApi(texte), cle).slice(0, 300);
     // Le refus complet est gardé, sans la clé : c'est lui qui dit quelle limite a été atteinte.
     const refus = masquer(texte, cle).slice(0, 4000);
+    if (/unsupported_country|(?:country|region|territory|location)[^"]{0,60} (?:is )?not supported/i.test(texte)) throw new ErreurMoteur('Pays non pris en charge par ce fournisseur, d\'après votre connexion.', true, refus);
     if (statut === 401 || statut === 403 || /API_KEY_INVALID|API key not valid/i.test(texte)) throw new ErreurMoteur(`Clé refusée (${statut}). Vérifiez-la dans les réglages.`, true, refus);
     const limite = statut === 429 ? lireLimite(texte) : null;
     if (statut === 402 || limite?.genre === 'credit') throw new ErreurMoteur('Crédit épuisé ou facturation non activée chez ce fournisseur.', true, refus);
@@ -87,10 +88,11 @@ export async function appeler(url: string, entetes: Record<string, string>, corp
     if (limite?.genre === 'inconnu') throw new ErreurMoteur("Quota atteint chez ce fournisseur : limite d'appels ou crédit.", true, refus);
     if (statut === 404) throw new ErreurMoteur(`Modèle introuvable ou non accessible avec cette clé. ${detail}`.trim(), true, refus);
     if (!A_RETENTER.has(statut) || essai >= TENTATIVES) {
-      if (limite) throw new ErreurMoteur(`Trop d'appels par minute pour votre offre. ${detail}`.trim(), false, refus);
+      if (limite) throw new LimiteMoteur(`Trop d'appels par minute pour votre offre. ${detail}`.trim(), false, refus);
       throw new (statut >= 500 ? PanneMoteur : ErreurMoteur)(`Erreur ${statut}. ${detail}`.trim(), false, refus);
     }
-    await attendre(pause ?? limite?.pause ?? 1000 * 2 ** (essai - 1) * (0.75 + Math.random() / 2), signal);
+    // Sans délai annoncé, les trois attentes d'une limite par minute couvrent un peu plus d'une minute.
+    await attendre(pause ?? limite?.pause ?? (limite ? [5, 20, 40][essai - 1]! * 1000 : 1000 * 2 ** (essai - 1) * (0.75 + Math.random() / 2)), signal);
   }
 }
 

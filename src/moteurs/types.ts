@@ -24,3 +24,7 @@ export class ErreurMoteur extends Error {
 }
 // Le moteur ne répond pas : délai dépassé, surcharge, réseau. Plusieurs de suite et on cesse d'insister.
 export class PanneMoteur extends ErreurMoteur {}
+// Limite par minute encore atteinte après avoir attendu : compte double, les prochains appels attendraient pour rien.
+export class LimiteMoteur extends PanneMoteur {}
+// Le moteur refuse de répondre : ce n'est ni une réponse, ni une absence de la marque.
+export class RefusMoteur extends ErreurMoteur {}

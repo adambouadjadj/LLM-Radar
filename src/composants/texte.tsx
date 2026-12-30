@@ -1,13 +1,13 @@
 // Affiche une réponse : marques surlignées, citations cliquables. Seule la mise en forme Markdown est rendue, le texte enregistré n'est jamais changé.
 import type { ReactNode } from 'react';
 import { nettoyerUrl } from '@/analyse/domaines';
-import { trouver, type Entite } from '@/analyse/mentions';
+import { LIEN, trouver, type Entite } from '@/analyse/mentions';
 import { decouper, type Zone } from './blocs';
 import { typo } from './format';
 
 type Numerotee = { numero: number | null; url: string; domaine: string };
 // Dernier cas : repère de citation interne que Perplexity laisse parfois dans son texte, illisible à l'écran.
-const JETONS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)[^)\n]*\)|\[(?:web:)?(\d{1,3})\]|\*\*([^*\n]+)\*\*|https?:\/\/[^\s)\]>"'`]+|(?<![\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\w*])|\ue200[^\ue201\n]*\ue201/g;
+const JETONS = new RegExp(`${LIEN}|${/\[(?:web:)?(\d{1,3})\]|\*\*([^*\n]+)\*\*|https?:\/\/[^\s)\]>"'`]+|(?<![\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\w*])|\ue200[^\ue201\n]*\ue201/.source}`, 'g');
 
 const Externe = ({ href, children, nom }: { href: string; children: ReactNode; nom?: string }) => {
   const url = nettoyerUrl(href);

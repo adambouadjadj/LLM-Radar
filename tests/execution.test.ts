@@ -10,12 +10,14 @@ import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
 import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
-import { annuler, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
-import { aDesReponses, finNonVue, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
+import { annuler, attente, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
+import { aDesReponses, finNonVue, listerEchecs, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
 import { filtrer, type Filtre } from '@/kpi/filtre';
+import { jourLocal } from '@/kpi/lignes';
 import { vue } from '@/kpi/vue';
+import { resumerEchecs } from '@/moteurs/causes';
 
 type Recu = { chemin: string; entetes: Record<string, unknown>; corps: Record<string, unknown> };
 let serveur: Server;
@@ -36,6 +38,7 @@ const ok = (texte: string) => (r: Recu) => ({
 
 beforeAll(async () => {
   process.env.LLM_RADAR_DATA = dossier;
+  attente.demo = 0;
   serveur = createServer((q, s) => {
     let t = '';
     q.on('data', (m) => (t += m));
@@ -225,6 +228,42 @@ describe('lancement', () => {
     expect(un("SELECT count(*) n FROM reponses WHERE erreur LIKE 'Appel non envoyé%'")).toEqual({ n: expect.any(Number) });
   });
 
+  it('arrête un moteur bloqué par sa limite par minute, sans épuiser les essais de chaque appel', async () => {
+    repondre = () => ({ statut: 429, corps: { error: { message: 'Rate limit reached on requests per min (RPM)' } }, entetes: { 'retry-after': '0.01' } });
+    const id = creerLancement(projet, { moteurs: ['gemini'], repetitions: 10, origine: 'manuel' });
+    await executerLancement(id);
+    expect(statuts()).toEqual({ erreur: 20 });
+    expect(recus.length).toBeLessThanOrEqual(4 * 5);
+    expect(resumerEchecs(listerEchecs(id))[0]!.quoi).toBe("Gemini : 20 pour trop d'appels par minute.");
+  });
+
+  it('arrête OpenAI sur une limite par jour ou un pays refusé, avec la bonne cause', async () => {
+    for (const [statut, corps, dit] of [
+      [429, { error: { code: 'rate_limit_exceeded', message: 'Rate limit reached for gpt-x on requests per day (RPD): Limit 200, Used 200, Requested 1.' } }, /^Limite du jour/],
+      [403, { error: { code: 'unsupported_country_region_territory', message: 'Country, region, or territory not supported' } }, /^Pays non pris en charge/],
+    ] as const) {
+      recus = [];
+      repondre = () => ({ statut, corps });
+      const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 5, origine: 'manuel' });
+      await executerLancement(id);
+      expect(recus.length).toBeLessThanOrEqual(3);
+      expect(listerEchecs(id)).toEqual([{ moteur: 'openai', n: 10, erreur: expect.stringMatching(dit) }]);
+    }
+  });
+
+  it('garde la date de la mesure pour un échec relancé plus tard', async () => {
+    repondre = (r) => (String(r.corps.input).includes('choisir') ? { statut: 400, corps: {} } : ok('Escale Bleue')(r));
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    await executerLancement(id);
+    const avant = new Date(Date.now() - 3 * 86_400_000);
+    executer('UPDATE lancements SET cree_le=? WHERE id=?', avant.toISOString(), id);
+    expect(vue(projet, 7).erreurs.map((e) => e.jour)).toEqual([jourLocal(avant)]);
+    repondre = ok('Escale Bleue');
+    relancerEchecs(id);
+    await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
+    expect(vue(projet, 7).lignes.map((l) => l.jour)).toEqual([jourLocal(avant), jourLocal(avant)]);
+  });
+
   it('annonce la fin, puis ne relance que les échecs et garde leur coût', async () => {
     const tronquee = { statut: 200, corps: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [], usage: { cost: { total_cost: 0.07 } } } };
     repondre = (r) => (r.chemin.includes('perplexity') ? tronquee : ok('Escale Bleue')(r));
@@ -273,6 +312,14 @@ describe('lancement', () => {
     await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
     expect(recus).toHaveLength(1);
   });
+  it('une réponse brute illisible après une coupure ne bloque pas la mesure', () => {
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    executer("UPDATE reponses SET statut='en_cours', brut='{\"output\":' WHERE id=1");
+    executer("UPDATE lancements SET battement='2020-01-01T00:00:00.000Z'");
+    nettoyerOrphelins();
+    expect(lireLancement(id)!.statut).toBe('interrompu');
+    expect(statuts()).toEqual({ erreur: 1, attente: 1 });
+  });
   it('un lancement orphelin ne bloque ni l annulation ni un nouveau lancement', () => {
     const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
     annuler(id);
@@ -291,6 +338,18 @@ describe('lancement', () => {
 });
 
 describe('historique', () => {
+  it('sort des taux un refus déjà enregistré comme réponse, et retire les messages intermédiaires', async () => {
+    repondre = ok('Cap Horizon');
+    await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+    const brut = (output: object[]) => JSON.stringify({ status: 'completed', output });
+    executer('UPDATE reponses SET brut=? WHERE id=1', brut([{ type: 'message', content: [{ type: 'refusal', refusal: 'Non.' }] }]));
+    executer('UPDATE reponses SET brut=? WHERE id=2', brut([{ type: 'message', phase: 'commentary', content: [{ type: 'output_text', text: 'Je regarde Cap Horizon.' }] },
+      { type: 'message', phase: 'final_answer', content: [{ type: 'output_text', text: 'Escale Bleue' }] }]));
+    executer("DELETE FROM reglages WHERE cle='lecture.sources'");
+    relireSources();
+    expect(tous('SELECT statut, erreur FROM reponses ORDER BY id')).toEqual([{ statut: 'erreur', erreur: 'Refus de répondre du moteur.' }, { statut: 'ok', erreur: null }]);
+    expect(tous('SELECT reponse_id, marque_id, rang FROM mentions')).toEqual([{ reponse_id: 2, marque_id: listerMarques(projet).find((m) => m.cible)!.id, rang: 1 }]);
+  });
   it('recalcule les mentions quand un alias change, sans rappeler les moteurs', async () => {
     repondre = ok('Essaie EB Voyages');
     await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));

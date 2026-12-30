@@ -21,7 +21,7 @@ beforeEach(() => {
   for (const [nom, cible] of [['Escale', 1], ['Nautivoile', 0]] as const) executer('INSERT INTO marques (projet_id, nom, domaine, cible) VALUES (?,?,?,?)', projet, nom, `${nom.toLowerCase()}.example`, cible);
   for (const [cle, type, texte] of [['neutre', 'info', 'Quelle croisière ?'], ['rival', 'concurrent', 'Alternatives à Nautivoile ?'], ['marque', 'marque', 'Que vaut Escale ?'], ['mal', 'info', 'Escale ou une autre ?']] as const)
     prompts[cle] = executer("INSERT INTO prompts (projet_id, type, texte, cree_le) VALUES (?,?,?,'')", projet, type, texte).id;
-  lancement = executer("INSERT INTO lancements (projet_id, origine, statut, battement, cree_le) VALUES (?,'manuel','termine','','')", projet).id;
+  lancement = executer("INSERT INTO lancements (projet_id, origine, statut, battement, cree_le) VALUES (?,'manuel','termine','',?)", projet, new Date().toISOString()).id;
 });
 
 function repondre(prompt: string, texte: string, sources: Src[], x: { statut?: string; web?: number; requetes?: string[]; moteur?: string } = {}) {

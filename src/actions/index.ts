@@ -101,7 +101,7 @@ export async function creerProjetAction(_: Etat, f: FormData): Promise<Etat> {
     sansDouble(concurrents.map((c) => c.nom), [p.nom]);
     const persona = texte(100).parse(f.get('persona_nom') ?? '');
     projet = transaction(() => {
-      const n = d.creerProjet({ ...p, cible: { nom: p.nom, alias, domaine: domaineDe(p.url), sensible_casse: f.get('sensible_casse') === 'on' }, concurrents });
+      const n = d.creerProjet({ ...p, cible: { nom: p.nom, alias, domaine: domaineDe(p.url), sensible_casse: f.get('sensible_casse') === 'on', exclusions: lignes.parse(f.get('exclusions') ?? '') }, concurrents });
       if (persona) d.enregistrerPersona(n, null, { nom: persona, age: texte(50).parse(f.get('persona_age') ?? ''), profil: texte(1000).parse(f.get('persona_profil') ?? ''), objectifs: texte(1000).parse(f.get('persona_objectifs') ?? '') });
       // Sans clé, des questions types évitent la page blanche. Avec une clé, l'assistant en propose de meilleures à la demande.
       if (!assistantDisponible()) for (const q of promptsSansIA(d.lireProjet(n)!, d.listerMarques(n))) d.creerPrompt(n, q.type, q.texte);
@@ -127,7 +127,7 @@ export async function modifierFicheAction(_: Etat, f: FormData): Promise<Etat> {
     const cible = d.listerMarques(projet).find((m) => m.cible)!;
     transaction(() => {
       d.modifierProjet(projet, p);
-      d.modifierMarque(projet, cible.id, { nom: p.nom, alias: lignes.parse(f.get('alias') ?? ''), domaine: domaineDe(p.url), sensible_casse: f.get('sensible_casse') === 'on' });
+      d.modifierMarque(projet, cible.id, { nom: p.nom, alias: lignes.parse(f.get('alias') ?? ''), domaine: domaineDe(p.url), sensible_casse: f.get('sensible_casse') === 'on', exclusions: lignes.parse(f.get('exclusions') ?? '') });
     });
     const n = reanalyser(projet);
     rafraichir(projet);
@@ -150,7 +150,7 @@ export async function ajouterConcurrentsAction(_: Etat, f: FormData): Promise<Et
 export async function enregistrerConcurrentAction(_: Etat, f: FormData): Promise<Etat> {
   return essayer(() => {
     const projet = id.parse(f.get('projet'));
-    const m = { nom: requis('Nom', 100).parse(f.get('nom')), alias: lignes.parse(f.get('alias') ?? ''), domaine: domaine.parse(f.get('domaine') ?? ''), sensible_casse: f.get('sensible_casse') === 'on' };
+    const m = { nom: requis('Nom', 100).parse(f.get('nom')), alias: lignes.parse(f.get('alias') ?? ''), domaine: domaine.parse(f.get('domaine') ?? ''), sensible_casse: f.get('sensible_casse') === 'on', exclusions: lignes.parse(f.get('exclusions') ?? '') };
     const marque = f.get('marque') ? id.parse(f.get('marque')) : null;
     const pareil = d.listerMarques(projet).find((x) => x.id !== marque && x.nom.toLowerCase() === m.nom.toLowerCase());
     if (pareil) throw new Error(`${pareil.nom} est déjà suivi.`);

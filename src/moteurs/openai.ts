@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { coutTokens, CATALOGUE, trouverModele } from './catalogue';
 import { appeler, lireJson } from './http';
-import { ErreurMoteur, MAX_SORTIE, PLAFOND_ATTEINT, type Demande, type Resultat, type Source } from './types';
+import { ErreurMoteur, MAX_SORTIE, PLAFOND_ATTEINT, RefusMoteur, type Demande, type Resultat, type Source } from './types';
 
 const Annotation = z.looseObject({ type: z.string(), url: z.string().optional(), title: z.string().nullish() });
 const Reponse = z.looseObject({
@@ -10,6 +10,8 @@ const Reponse = z.looseObject({
   incomplete_details: z.looseObject({ reason: z.string().nullish() }).nullish(),
   output: z.array(z.looseObject({
     type: z.string(),
+    // commentary : ce que le modèle dit pendant qu'il cherche, avant sa réponse.
+    phase: z.string().nullish(),
     action: z.looseObject({
       type: z.string().optional(),
       query: z.string().nullish(),
@@ -47,10 +49,10 @@ export function lireReponseOpenAI(brut: string, modele: string): Resultat {
       requetes.push(...q);
       for (const s of e.action?.sources ?? []) if (s.url && !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: '', citee: false });
     }
-    if (e.type !== 'message') continue;
+    if (e.type !== 'message' || e.phase === 'commentary') continue;
     for (const c of e.content ?? []) {
+      if (c.type === 'refusal' || c.refusal) throw new RefusMoteur('Refus de répondre du moteur.', false, brut, cout);
       if (c.text) textes.push(c.text);
-      else if (c.refusal) textes.push(c.refusal);
       for (const a of c.annotations ?? []) if (a.type === 'url_citation' && a.url) sources.set(a.url, { url: a.url, titre: a.title ?? '', citee: true });
     }
   }

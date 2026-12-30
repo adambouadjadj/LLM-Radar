@@ -4,7 +4,7 @@ import { lireReponseGemini } from '@/moteurs/gemini';
 import { lireReponseOpenAI } from '@/moteurs/openai';
 import { lireReponsePerplexity, liensCites, numerosCites } from '@/moteurs/perplexity';
 import { coutTokens, trouverModele } from '@/moteurs/catalogue';
-import { resumerEchecs } from '@/moteurs/causes';
+import { peutEtreFactures, resumerEchecs } from '@/moteurs/causes';
 import { lireLimite, masquer } from '@/moteurs/http';
 
 const openai = (extra: object = {}) => JSON.stringify({
@@ -24,6 +24,13 @@ describe('OpenAI', () => {
     expect(r).toMatchObject({ texte: 'Bonjour', requetes: ['croisière'], rechercheWeb: true });
     expect(r.sources).toEqual([{ url: 'https://a.example', titre: 'A', citee: true }, { url: 'https://b.example', titre: '', citee: false }]);
     expect(r.cout).toBeCloseTo(3.01, 6); // 2 $ + 1 $ + une recherche ; ouvrir une page n'en est pas une
+  });
+  it('traite un refus en erreur et ignore un message intermédiaire', () => {
+    const message = (phase: string | undefined, c: object) => ({ type: 'message', ...(phase && { phase }), content: [c] });
+    const lire = (...output: object[]) => lireReponseOpenAI(JSON.stringify({ status: 'completed', output }), 'x');
+    expect(() => lire(message(undefined, { type: 'refusal', refusal: 'Je ne peux pas.' }))).toThrow(/^Refus de répondre/);
+    expect(lire(message('commentary', { type: 'output_text', text: 'Je cherche.', annotations: [{ type: 'url_citation', url: 'https://a.example' }] }), message('final_answer', { type: 'output_text', text: 'Voilà.' })))
+      .toMatchObject({ texte: 'Voilà.', sources: [] });
   });
   it('refuse une réponse tronquée ou vide en gardant le brut', () => {
     expect(() => lireReponseOpenAI(openai({ status: 'incomplete' }), 'x')).toThrow(/incomplète/);
@@ -50,6 +57,14 @@ it('garde le coût d une réponse tronquée', () => {
 describe('Perplexity', () => {
   it('reconnaît les marqueurs de citation', () => {
     expect([...numerosCites('a [1][web:3] b [4, 5] c [2024 fut] [6](x)')]).toEqual([1, 3, 4, 5, 6]);
+    expect([...numerosCites('a [1-3] [5\u20136] [web:8-web:9, 12] [2024-2026] [10-900]')].filter((n) => n < 13)).toEqual([1, 2, 3, 5, 6, 8, 9, 12, 10, 11]);
+  });
+  it('garde une réponse dont un résultat a un numéro en texte ou pas d adresse', () => {
+    const r = lireReponsePerplexity(JSON.stringify({ output: [
+      { type: 'search_results', results: [{ id: '1', url: 'https://a.example' }, { id: 'web:2', url: 'https://b.example' }, { id: 3, title: 'Sans adresse' }, { url: 'https://c.example' }] },
+      { type: 'message', content: [{ type: 'output_text', text: 'Oui [1-3].' }] },
+    ] }));
+    expect(r.sources).toEqual([{ url: 'https://a.example', titre: '', citee: true, numero: 1 }, { url: 'https://b.example', titre: '', citee: true, numero: 2 }, { url: 'https://c.example', titre: '', citee: false }]);
   });
   it('sépare sources citées et consultées, prend le coût fourni', () => {
     const r = lireReponsePerplexity(JSON.stringify({
@@ -114,6 +129,7 @@ it('distingue limite par minute, limite du jour et crédit', () => {
   expect(lireLimite(google('GenerateRequestsPerMinutePerProjectPerModel-FreeTier', '31.5s'))).toEqual({ genre: 'minute', pause: 31_500 });
   expect(lireLimite(google('x')).genre).toBe('inconnu');
   expect(lireLimite('{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}').genre).toBe('credit');
+  expect(lireLimite('Rate limit reached on tokens per min (TPM)').genre).toBe('minute');
   expect(lireLimite('')).toEqual({ genre: 'minute', pause: null });
 });
 
@@ -138,4 +154,9 @@ it('dit les échecs en une phrase par moteur, et quoi faire', () => {
 it('masque une clé dans un message d erreur', () => {
   const m = masquer('Incorrect key: maCleSecrete, sk-ab***yz', 'maCleSecrete');
   expect(m).toBe('Incorrect key: [clé], [clé]');
+});
+
+it('compte les appels sans réponse qui ont pu être facturés', () => {
+  const l = ['Pas de réponse après 3 minutes.', 'Erreur 504.', 'Appel non envoyé : le moteur ne répondait plus.', 'Erreur 503.', null].map((erreur) => ({ moteur: 'gemini' as const, erreur, n: 2 }));
+  expect(peutEtreFactures(l)).toBe(4);
 });

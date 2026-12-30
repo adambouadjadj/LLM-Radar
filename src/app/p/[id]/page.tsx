@@ -26,7 +26,7 @@ function Releve({ m, v, chemin, seul }: { m: Mesure; v: Vue; chemin: string; seu
       {!p ? <p className="doux" style={{ marginTop: 10 }}>Aucune réponse valide sur la période.</p> : (
         <>
           <div className="lecture">
-            <Lien className="grand" href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} aria-label={`${pct(p.taux)} de présence chez ${nom}, voir les réponses`}>{pct(p.taux)}</Lien>
+            <Lien className="grand" href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} aria-label={`${pct(p.taux)} de présence chez ${nom}, voir les réponses`}>{pct(p.taux).split(/(?<=de) /).map((x, i, t) => (i < t.length - 1 ? <small key={x}>{x}</small> : x))}</Lien>
             <div>{intervalle(p)}<br /><Compte n={p.oui} href={adresse(reponses, { ...base, base: 'organique', etat: 'citee' })} quoi={`${v.cible.nom} nommée par ${nom}`} /> sur <Lien href={adresse(reponses, { ...base, base: 'organique' })} aria-label={`Les ${pluriel(p.n, 'réponse')} de ${nom}`}>{pluriel(p.n, 'réponse')}</Lien>
               {m.classement && <><br /><Lien href={adresse(`${chemin}/concurrents`, base)}>{m.neutres < MIN_COMPARER ? `Trop peu de réponses pour un rang (${nb(m.neutres)} aux prompts sans marque)` : phraseRang(m.classement, (id) => v.marques.find((x) => x.id === id)!.nom)}</Lien></>}</div>
           </div>
@@ -112,6 +112,7 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
       <div className="cols" style={{ '--n': montres.length } as React.CSSProperties}>
         {montres.map((m) => <Releve key={m.moteur} m={m} v={v} chemin={projet.chemin} seul={montres.length === 1} />)}
       </div>
+      <p className="aide note-taux">Être cité ne veut pas dire être recommandé : une réponse qui vous déconseille compte aussi.</p>
       {echo.lignes.length > 0 && (
         <div className="large">
           <div>

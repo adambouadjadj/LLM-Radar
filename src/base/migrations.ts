@@ -109,4 +109,8 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE lancements ADD COLUMN vue INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE lancements ADD COLUMN cout_echecs REAL NOT NULL DEFAULT 0;
   `,
+  `
+  -- Expressions où le nom de la marque désigne autre chose, en JSON.
+  ALTER TABLE marques ADD COLUMN exclusions TEXT NOT NULL DEFAULT '[]';
+  `,
 ];

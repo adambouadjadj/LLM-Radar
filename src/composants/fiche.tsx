@@ -1,6 +1,6 @@
 // Champs de la fiche de marque, communs à la création et au Brand book.
 export type ValeursFiche = {
-  nom?: string; url?: string; alias?: string[]; offre?: string; description_courte?: string; description_longue?: string; points_forts?: string[]; pays?: string; sensible_casse?: boolean;
+  nom?: string; url?: string; alias?: string[]; offre?: string; description_courte?: string; description_longue?: string; points_forts?: string[]; pays?: string; sensible_casse?: boolean; exclusions?: string[];
 };
 export const ChampsFiche = ({ v = {}, guide = false }: { v?: ValeursFiche; guide?: boolean }) => (
   <>
@@ -8,6 +8,8 @@ export const ChampsFiche = ({ v = {}, guide = false }: { v?: ValeursFiche; guide
     <label className={guide ? 'champ relief' : 'champ'}>Autres écritures du nom<small>Une par ligne. Sans elles, une mention écrite autrement ne serait pas comptée.{guide && ' Pensez au nom avec ou sans espace, au sigle, à l\'ancien nom. Exemple : Escale Bleue et EscaleBleue. Accents et majuscules sont déjà gérés.'}</small>
       <textarea name="alias" defaultValue={v.alias?.join('\n')} style={{ minHeight: 64 }} /></label>
     <label className="choix"><input type="checkbox" name="sensible_casse" defaultChecked={v.sensible_casse} />Respecter les majuscules, si le nom est aussi un mot courant</label>
+    <label className="champ">Expressions à ignorer<small>Une par ligne, si le nom sert aussi à dire autre chose. Exemple : Costa Rica pour la marque Costa.</small>
+      <textarea name="exclusions" defaultValue={v.exclusions?.join('\n')} style={{ minHeight: 64 }} /></label>
     <label className="champ">Site<input name="url" required maxLength={300} defaultValue={v.url} /></label>
     <div className="ligne-form">
       <label className="champ" style={{ flexGrow: 3 }}>Ce que vous vendez<small>Au pluriel, en quelques mots : croisières, logiciels de paie.</small><input name="offre" maxLength={100} defaultValue={v.offre} /></label>

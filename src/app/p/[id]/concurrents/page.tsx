@@ -22,6 +22,7 @@ const Champs = ({ projet, m }: { projet: number; m: Marque }) => (
       <label className="champ">Nom<input name="nom" required maxLength={100} defaultValue={m.nom} /></label>
       <label className="champ">Site<input name="domaine" maxLength={300} defaultValue={m.domaine} placeholder="exemple.fr" /></label>
       <label className="champ">Autres écritures<small>Une par ligne.</small><textarea name="alias" rows={2} style={{ minHeight: 60 }} defaultValue={m.alias.join('\n')} /></label>
+      <label className="champ">Expressions à ignorer<small>Une par ligne. Costa Rica pour Costa.</small><textarea name="exclusions" rows={2} style={{ minHeight: 60 }} defaultValue={m.exclusions.join('\n')} /></label>
       <label className="choix"><input type="checkbox" name="sensible_casse" defaultChecked={m.sensible_casse} />Respecter les majuscules</label>
       <Envoyer className="btn">Enregistrer</Envoyer>
     </div>

@@ -20,7 +20,7 @@ export default async function Marque({ params }: PropsPage) {
         <div className="duo">
           <Formulaire action={modifierFicheAction} className="pile">
             <input type="hidden" name="projet" value={projet.id} />
-            <ChampsFiche v={{ ...projet, nom: cible.nom, alias: cible.alias, sensible_casse: cible.sensible_casse }} />
+            <ChampsFiche v={{ ...projet, nom: cible.nom, alias: cible.alias, sensible_casse: cible.sensible_casse, exclusions: cible.exclusions }} />
             <div><Envoyer>Enregistrer la fiche</Envoyer></div>
             <p className="aide">Changer le nom, ses écritures ou le site recalcule tout l&apos;historique, sans nouvel appel aux moteurs.</p>
           </Formulaire>

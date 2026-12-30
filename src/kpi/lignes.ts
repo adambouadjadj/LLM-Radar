@@ -11,6 +11,7 @@ export function jourLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// Une réponse compte à la date de sa mesure : un échec relancé trois jours plus tard ne crée pas un nouveau point.
 export function chargerLignes(projet: number): Ligne[] {
   const marques = listerMarques(projet);
   const cible = marques.find((m) => m.cible);
@@ -26,13 +27,13 @@ export function chargerLignes(projet: number): Ligne[] {
   const sour = parReponse(tous<{ reponse_id: number; domaine: string; citee: number }>(
     'SELECT s.reponse_id, s.domaine, MAX(s.citee) citee FROM sources s JOIN reponses r ON r.id = s.reponse_id WHERE r.projet_id = ? GROUP BY s.reponse_id, s.domaine', projet));
 
-  return tous<{ id: number; prompt_id: number; lancement_id: number; repetition: number; type: TypePrompt; moteur: Moteur; modele: string; recu_le: string; recherche_web: number }>(
-    "SELECT id, prompt_id, lancement_id, repetition, type, moteur, modele, recu_le, recherche_web FROM reponses WHERE projet_id = ? AND statut = 'ok' ORDER BY recu_le", projet)
+  return tous<{ id: number; prompt_id: number; lancement_id: number; repetition: number; type: TypePrompt; moteur: Moteur; modele: string; cree_le: string; recherche_web: number }>(
+    "SELECT r.id, r.prompt_id, r.lancement_id, r.repetition, r.type, r.moteur, r.modele, l.cree_le, r.recherche_web FROM reponses r JOIN lancements l ON l.id = r.lancement_id WHERE r.projet_id = ? AND r.statut = 'ok' ORDER BY l.cree_le, r.id", projet)
     .map((r) => {
       const vus = sour.get(r.id) ?? [];
       const domaines = vus.filter((s) => s.citee).map((s) => s.domaine);
       return {
-        id: r.id, prompt_id: r.prompt_id, lancement_id: r.lancement_id, repetition: r.repetition, type: r.type, moteur: r.moteur, modele: r.modele, jour: jourLocal(new Date(r.recu_le)), recherche_web: Boolean(r.recherche_web),
+        id: r.id, prompt_id: r.prompt_id, lancement_id: r.lancement_id, repetition: r.repetition, type: r.type, moteur: r.moteur, modele: r.modele, jour: jourLocal(new Date(r.cree_le)), recherche_web: Boolean(r.recherche_web),
         nommees: nommees.get(r.prompt_id) ?? [],
         mentions: (ment.get(r.id) ?? []).map((m) => ({ marque_id: m.marque_id, rang: m.rang })),
         domaines,
@@ -45,6 +46,6 @@ export function chargerLignes(projet: number): Ligne[] {
 // Appels en erreur : jamais dans un taux, mais toujours visibles.
 export type Erreur = Pick<Ligne, 'id' | 'prompt_id' | 'lancement_id' | 'repetition' | 'type' | 'moteur' | 'modele' | 'jour'>;
 export const chargerErreurs = (projet: number): Erreur[] =>
-  tous<Omit<Erreur, 'jour'> & { recu_le: string }>(
-    "SELECT id, prompt_id, lancement_id, repetition, type, moteur, modele, recu_le FROM reponses WHERE projet_id = ? AND statut = 'erreur' AND recu_le IS NOT NULL ORDER BY recu_le", projet)
-    .map(({ recu_le, ...r }) => ({ ...r, jour: jourLocal(new Date(recu_le)) }));
+  tous<Omit<Erreur, 'jour'> & { cree_le: string }>(
+    "SELECT r.id, r.prompt_id, r.lancement_id, r.repetition, r.type, r.moteur, r.modele, l.cree_le FROM reponses r JOIN lancements l ON l.id = r.lancement_id WHERE r.projet_id = ? AND r.statut = 'erreur' ORDER BY l.cree_le, r.id", projet)
+    .map(({ cree_le, ...r }) => ({ ...r, jour: jourLocal(new Date(cree_le)) }));

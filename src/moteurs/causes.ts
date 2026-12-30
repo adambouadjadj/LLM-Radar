@@ -4,14 +4,19 @@ import { CATALOGUE } from './catalogue';
 
 // De la plus bloquante à la moins bloquante : la première présente donne le conseil.
 const CAUSES: { motif: RegExp; pour: string; faire: (nom: string) => string }[] = [
+  { motif: /^Pays non/, pour: 'pour pays non pris en charge', faire: (n) => `${n} refuse les appels depuis votre pays ou votre VPN.` },
   { motif: /^Clé /, pour: 'pour clé refusée ou manquante', faire: (n) => `Vérifiez la clé ${n} dans les réglages avant de relancer.` },
   { motif: /^Limite du jour/, pour: 'pour limite du jour atteinte', faire: (n) => `Relancez demain, ou activez la facturation chez ${n}.` },
   { motif: /^(Crédit|Quota)/, pour: 'pour quota ou crédit épuisé', faire: (n) => `Vérifiez l'offre et la facturation chez ${n} avant de relancer.` },
   { motif: /^Modèle introuvable/, pour: 'pour modèle introuvable', faire: (n) => `Choisissez un autre modèle ${n} dans les réglages, puis relancez.` },
-  { motif: /^(Trop d'appels|Erreur 429)/, pour: 'pour trop d\'appels par minute', faire: () => 'Attendez une minute, puis relancez.' },
+  { motif: /^(Trop d'appels|Erreur 429)/, pour: 'pour trop d\'appels par minute', faire: (n) => `Attendez une minute, puis relancez. Si cela se répète, l'offre ${n} est trop juste.` },
+  { motif: /^Refus de répondre/, pour: 'pour refus de répondre', faire: () => 'Le moteur ne veut pas traiter cette question : reformulez le prompt.' },
   { motif: /^(Pas de réponse|Appel non envoyé|Erreur 5|Connexion)/, pour: 'sans réponse', faire: (n) => `${n} était lent ou injoignable : relancez plus tard.` },
 ];
 const AUTRE = { pour: 'pour une cause non reconnue', faire: () => 'Le détail est dans les réponses en erreur.' };
+
+// Le moteur a pu travailler, donc facturer, sans que la réponse arrive.
+export const peutEtreFactures = (l: Echec[]) => l.reduce((a, e) => a + (/^(Pas de réponse|Erreur (408|504|52\d))/.test(e.erreur ?? '') ? e.n : 0), 0);
 
 export type Echec = { moteur: Moteur; erreur: string | null; n: number };
 

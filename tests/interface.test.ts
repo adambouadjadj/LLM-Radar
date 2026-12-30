@@ -1,7 +1,7 @@
 // Phrases du dashboard et barrière d'entrée de l'application.
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { comparer, typo } from '@/composants/format';
+import { comparer, typo, pct } from '@/composants/format';
 import { wilson } from '@/kpi/stats';
 import { proxy } from '@/proxy';
 
@@ -46,4 +46,8 @@ describe('proxy', () => {
     for (const e of [{}, { origin: 'null' }, { origin: 'http://site.example' }, { origin: 'http://127.0.0.1:9999' }]) expect(statut('POST', e as Record<string, string>)).toBe(403);
     expect(statut('GET', { host: 'site.example' })).toBe(403);
   });
+});
+
+it('ne montre pas 0 % ou 100 % quand ce n est pas exact', () => {
+  expect([0, 1 / 300, 0.006, 0.5, 0.99, 299 / 300, 1].map(pct).map((t) => t.replace(/\u00a0/g, ' '))).toEqual(['0 %', 'moins de 1 %', '1 %', '50 %', '99 %', 'plus de 99 %', '100 %']);
 });

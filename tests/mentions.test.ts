@@ -34,8 +34,41 @@ describe('détection des marques', () => {
   it('ne compte pas une source citée, mais garde un libellé de lien', () => {
     expect(nb('Bon plan ([escale-bleue.example](https://www.escale-bleue.example/a?utm_source=openai)).', eb)).toBe(0);
     expect(nb('Regarde [Escale Bleue](https://www.escale-bleue.example/a).', eb)).toBe(1);
-    expect(nb('Regarde https://www.escale-bleue.example/promo', eb)).toBe(1);
+    expect(nb('Regarde https://www.escale-bleue.example/promo', eb)).toBe(0);
+    expect(nb('Regarde [https://www.escale-bleue.example](https://www.escale-bleue.example)', eb)).toBe(0);
     expect(nb('Lis https://presse.example/escale-bleue', eb)).toBe(0);
+  });
+  it('compte un domaine en lien quand il nomme la marque, pas quand il cite une source', () => {
+    const L = '[escale-bleue.example](https://www.escale-bleue.example/a)';
+    const M = '[media.example](https://media.example/b)';
+    const nomme = [`1. ${L}`, `- **${L}** : large choix.`, `### 2. ${L}`, `Réservez sur ${L}.`, `${L} est une agence.`, `| Agence | ${L} |`, `Une agence (comme ${L}) suffit.`,
+      `C'est bien. ${L} propose aussi des fjords.`, `Sources fiables\n\n${L}`];
+    for (const t of nomme) expect([t, nb(t, eb)]).toEqual([t, 1]);
+    const source = [`Bon plan (${L}).`, `Bon plan. (${M}, ${L})`, `Bon plan (source : ${L} et ${M})`, `Bon plan. ${L}`, `- Bon plan. ${M} ${L}.`, `Sources : ${M}, ${L}`, `Bon plan.\n\n## Sources\n\n- ${M}\n- ${L}`];
+    for (const t of source) expect([t, nb(t, eb)]).toEqual([t, 0]);
+  });
+  it('lit un nom malgré un caractère invisible ou insécable', () => {
+    for (const x of ['Escale\u2011Bleue', 'Escale\u2013Bleue', 'Escale\u200bBleue', 'Es\u00adcale Bleue', 'Escale\u00a0Bleue', 'Escale \u200bBleue']) expect([x, nb(`Chez ${x}, oui`, eb)]).toEqual([x, 1]);
+    const t = 'Chez Es\u00adcale Bleue ici';
+    expect(trouver(t, [eb]).map((x) => t.slice(x.debut, x.fin))).toEqual(['Es\u00adcale Bleue']);
+    expect(nb('Le port\u2014escale-bleue.example', eb)).toBe(1);
+  });
+  it('ne relie pas deux mots séparés par une fin de phrase ou un autre signe', () => {
+    const ok = e(1, 'OK Voile');
+    for (const t of ['Tarif ok. Voile levée', 'ok\n- voile', 'ok\nVoile', 'OK & Voile', 'OK, voile', 'c\'est ok - voile']) expect([t, nb(t, ok)]).toEqual([t, 0]);
+    expect(nb('OK Voile, OK-Voile, OKVoile et OK.Voile', ok)).toBe(4);
+    expect(nb('Voile & Vent, Voile Vent, Voile &  Vent', e(1, 'Voile & Vent'))).toBe(3);
+    expect(nb('chez Voile+Vent', e(1, 'Voile+Vent'))).toBe(1);
+  });
+  it('ignore les expressions exclues pour une marque', () => {
+    const c = { ...e(1, 'Costa'), exclusions: ['Costa Rica'] };
+    expect(nb('Au Costa Rica, puis chez Costa', c)).toBe(1);
+    expect(mentions('Costa Rica Tours', [c, e(2, 'Costa Rica Tours')]).map((x) => x.id)).toEqual([2]);
+  });
+  it('reste rapide sur un texte piégé', () => {
+    const debut = performance.now();
+    for (const x of ['[a](https:// ', '[a](https://b ', '[', '(', '[a.fr](https://a.fr) ', '([a.fr](https://a.fr) ', '. ', '*', 'a.', '![a](']) trouver(x.repeat(8000), [eb]);
+    expect(performance.now() - debut).toBeLessThan(3000);
   });
   it('ne trouve pas un nom dans le domaine de quelqu un d autre', () => {
     expect(nb('Voir ma-croisia.example', e(1, 'Croisia'))).toBe(0);

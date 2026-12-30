@@ -10,8 +10,11 @@ const un = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFra
 const monnaie = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const nb = (n: number) => nombre.format(n);
 export const dec = (n: number) => un.format(n);
-export const pct = (t: number) => `${Math.round(t * 100)}\u00a0%`;
-export const intervalle = (t: Taux) => `entre ${pct(t.bas)} et ${pct(t.haut)}`;
+const entier = (t: number) => `${Math.round(t * 100)}\u00a0%`;
+// 1 sur 300 n'est pas zéro, 299 sur 300 n'est pas tout. Les bornes d'une marge, elles, restent arrondies.
+export const pct = (t: number) => (t > 0 && t < 0.005 ? 'moins de 1\u00a0%' : t < 1 && t >= 0.995 ? 'plus de 99\u00a0%' : entier(t));
+export const bornesPct = (t: Taux) => [entier(t.bas), entier(t.haut)] as const;
+export const intervalle = (t: Taux) => `entre ${entier(t.bas)} et ${entier(t.haut)}`;
 export const marge = (t: Taux) => `\u00b1\u00a0${Math.round((t.haut - t.bas) * 50)}\u00a0pts`;
 export const dollars = (n: number) => (n > 0 && n < 0.01 ? 'moins de 0,01\u00a0$' : `${monnaie.format(n)}\u00a0$`);
 export const dateHeure = (iso: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));

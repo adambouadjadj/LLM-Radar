@@ -16,7 +16,7 @@ import { listerEchecs, listerLancements, mesureActive, resteEstime, suivreMesure
 import { organiques, presence } from '@/kpi/calcul';
 import { chargerLignes } from '@/kpi/lignes';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { resumerEchecs } from '@/moteurs/causes';
+import { peutEtreFactures, resumerEchecs } from '@/moteurs/causes';
 
 export const metadata: Metadata = { title: 'Moniteurs' };
 const STATUTS = { en_cours: 'En cours', termine: 'Terminée', interrompu: 'Interrompue', annule: 'Arrêtée' };
@@ -45,7 +45,8 @@ export default async function Moniteurs({ params }: PropsPage) {
   const titre = tourne ? 'Mesure en cours' : active ? 'Mesure interrompue' : finie?.statut === 'annule' ? 'Mesure arrêtée' : finie?.valides ? 'Mesure terminée' : 'Mesure terminée sans réponse';
   const echecs = montree?.erreurs ? listerEchecs(montree.id) : [];
   const prixEchecs = echecs.reduce((a, e) => a + e.n * coutUnitaire(e.moteur).dollars, 0);
-  const facture = projet.demo ? 'Simulé, rien ne sera facturé.' : `Environ ${dollars(prixEchecs)}, facturés sur vos clés.`;
+  const muets = peutEtreFactures(echecs);
+  const facture = projet.demo ? 'Simulé, rien ne sera facturé.' : `Environ ${dollars(prixEchecs)}, facturés sur vos clés.${muets ? ` ${pluriel(muets, 'appel')} sans réponse ${muets > 1 ? 'ont' : 'a'} déjà pu être ${muets > 1 ? 'facturés' : 'facturé'} : relancer peut faire payer deux fois.` : ''}`;
   const piloter = (quoi: 'arreter' | 'reprendre' | 'relancer', texte: string, classe: string, confirmer?: string) => (
     <Formulaire action={piloterLancementAction} confirmer={confirmer}>
       <input type="hidden" name="projet" value={projet.id} /><input type="hidden" name="lancement" value={montree!.id} /><input type="hidden" name="quoi" value={quoi} /><Envoyer className={classe}>{texte}</Envoyer>

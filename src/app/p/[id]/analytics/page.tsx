@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
-import { jourLong, nb, pct, pluriel, typo } from '@/composants/format';
+import { bornesPct, jourLong, nb, pct, pluriel, typo } from '@/composants/format';
 import { Courbe } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { comparerPeriodes } from '@/kpi/ecarts';
@@ -68,7 +68,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
             <tr key={type}><th scope="row">{NOM_TYPE[type]}</th>{ms.map((m) => {
               const p = m.parType.find((x) => x.type === type)!.presence;
               return <td key={m.moteur}>{p ? <Lien className="case" href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', type })}
-                style={{ background: `color-mix(in oklab, var(--signal) ${Math.min(Math.round(p.taux * 78), 44)}%, var(--surface))` }}><b>{pct(p.taux)}</b><small>{pct(p.bas)} à {pct(p.haut)}, {p.n} rép.</small></Lien> : <span className="case pale">aucune réponse</span>}</td>;
+                style={{ background: `color-mix(in oklab, var(--signal) ${Math.min(Math.round(p.taux * 78), 44)}%, var(--surface))` }}><b>{pct(p.taux)}</b><small>{bornesPct(p).join(' à ')}, {p.n} rép.</small></Lien> : <span className="case pale">aucune réponse</span>}</td>;
             })}</tr>
           ))}</tbody>
         </table></div>
@@ -87,7 +87,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
           <thead><tr><th>Jour</th>{ms.map((m) => [<th key={m.moteur} className="num">{nom(m)}</th>, <th key={`${m.moteur}i`} className="num">Intervalle</th>])}</tr></thead>
           <tbody>{jours.map((j) => <tr key={j}><td>{jourLong(j)}</td>{ms.map((m) => {
             const p = m.serie.find((s) => s.jour === j)?.presence;
-            return p ? [<td key={m.moteur} className="num"><Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', jour: j })}><b>{pct(p.taux)}</b></Lien></td>, <td key={`${m.moteur}i`} className="num doux">{pct(p.bas)} à {pct(p.haut)}</td>]
+            return p ? [<td key={m.moteur} className="num"><Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', jour: j })}><b>{pct(p.taux)}</b></Lien></td>, <td key={`${m.moteur}i`} className="num doux">{bornesPct(p).join(' à ')}</td>]
               : [<td key={m.moteur} className="num pale">{'\u2013'}</td>, <td key={`${m.moteur}i`} />];
           })}</tr>)}</tbody>
         </table></div>

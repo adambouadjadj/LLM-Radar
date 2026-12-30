@@ -7,7 +7,7 @@ type Brut<T> = { [K in keyof T]: T[K] extends string[] ? string : T[K] extends b
 
 const versProjet = (l: Brut<Projet>): Projet => ({ ...l, points_forts: JSON.parse(l.points_forts) as string[], demo: Boolean(l.demo) });
 const versMarque = (l: Brut<Marque>): Marque => ({
-  ...l, alias: JSON.parse(l.alias) as string[], sensible_casse: Boolean(l.sensible_casse), cible: Boolean(l.cible),
+  ...l, alias: JSON.parse(l.alias) as string[], exclusions: JSON.parse(l.exclusions) as string[], sensible_casse: Boolean(l.sensible_casse), cible: Boolean(l.cible),
 });
 type BrutMoniteur = Omit<Moniteur, 'moteurs' | 'actif'> & { moteurs: string; actif: number };
 const versMoniteur = (l: BrutMoniteur): Moniteur => ({ ...l, moteurs: JSON.parse(l.moteurs) as Moniteur['moteurs'], actif: Boolean(l.actif) });
@@ -28,7 +28,7 @@ export const lireMoniteur = (id: number) => {
 };
 export const lireLancement = (id: number) => un<Lancement>('SELECT * FROM lancements WHERE id = ?', id);
 
-export type NouvelleMarque = { nom: string; alias: string[]; domaine: string; sensible_casse?: boolean };
+export type NouvelleMarque = { nom: string; alias: string[]; domaine: string; sensible_casse?: boolean; exclusions?: string[] };
 export type NouveauProjet = {
   nom: string; url: string; offre: string; description_courte: string; description_longue: string; points_forts: string[]; pays: string;
   demo?: boolean; cible: NouvelleMarque; concurrents: NouvelleMarque[];
@@ -52,11 +52,11 @@ export function modifierProjet(id: number, p: Omit<NouveauProjet, 'demo' | 'cibl
 export const supprimerProjet = (id: number) => executer('DELETE FROM projets WHERE id = ?', id);
 
 export const creerMarque = (projet: number, m: NouvelleMarque, cible = false) =>
-  executer('INSERT INTO marques (projet_id, nom, alias, domaine, sensible_casse, cible) VALUES (?,?,?,?,?,?)',
-    projet, m.nom, JSON.stringify(m.alias), m.domaine, m.sensible_casse ? 1 : 0, cible ? 1 : 0).id;
+  executer('INSERT INTO marques (projet_id, nom, alias, domaine, sensible_casse, exclusions, cible) VALUES (?,?,?,?,?,?,?)',
+    projet, m.nom, JSON.stringify(m.alias), m.domaine, m.sensible_casse ? 1 : 0, JSON.stringify(m.exclusions ?? []), cible ? 1 : 0).id;
 export const modifierMarque = (projet: number, id: number, m: NouvelleMarque) =>
-  executer('UPDATE marques SET nom=?, alias=?, domaine=?, sensible_casse=? WHERE id=? AND projet_id=?',
-    m.nom, JSON.stringify(m.alias), m.domaine, m.sensible_casse ? 1 : 0, id, projet);
+  executer('UPDATE marques SET nom=?, alias=?, domaine=?, sensible_casse=?, exclusions=? WHERE id=? AND projet_id=?',
+    m.nom, JSON.stringify(m.alias), m.domaine, m.sensible_casse ? 1 : 0, JSON.stringify(m.exclusions ?? []), id, projet);
 export const supprimerConcurrent = (projet: number, id: number) => executer('DELETE FROM marques WHERE id=? AND projet_id=? AND cible=0', id, projet);
 
 export function enregistrerPersona(projet: number, id: number | null, p: Omit<Persona, 'id' | 'projet_id'>): number {

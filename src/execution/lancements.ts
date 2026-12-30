@@ -7,12 +7,12 @@ import { enregistrerMentions, enregistrerSources } from '@/analyse/analyser';
 import { INTERROGER, RELIRE } from '@/moteurs';
 import { CATALOGUE, estimationParDefaut, trouverModele } from '@/moteurs/catalogue';
 import { simuler } from '@/moteurs/demo';
-import { ErreurMoteur, PanneMoteur, type Resultat } from '@/moteurs/types';
+import { ErreurMoteur, LimiteMoteur, PanneMoteur, type Resultat } from '@/moteurs/types';
 
 export const MAX_REPONSES = 500;
 export const PARALLELE = 3; // appels simultanés par moteur
 const PANNES_MAX = 2 * PARALLELE; // sans réponse de suite, avant d'arrêter un moteur
-const DEMO_MS = 900;
+export const attente = { demo: 900 }; // durée moyenne d'une réponse simulée, en ms. Les tests la mettent à zéro.
 const BATTEMENT_MS = 10_000;
 const PERIME_MS = 60_000; // sans battement depuis ce délai, le lancement est orphelin
 
@@ -74,7 +74,7 @@ async function traiter(t: Tache, projet: Projet, texte: string, signal: AbortSig
   try {
     if (projet.demo) {
       // Une réponse réelle prend du temps : la démo montre aussi une mesure qui avance.
-      await new Promise((fin) => setTimeout(fin, DEMO_MS * (0.5 + Math.random())));
+      await new Promise((fin) => setTimeout(fin, attente.demo * (0.5 + Math.random())));
       r = simuler(projet, t, texte, new Date());
     }
     else {
@@ -129,11 +129,11 @@ export async function executerLancement(id: number): Promise<void> {
           const t = prendre(id, m);
           if (!t) return;
           const e = await traiter(t, projet, textes.get(t.prompt_id)!, controle.signal);
-          pannes = e instanceof PanneMoteur ? pannes + 1 : 0;
+          pannes = e instanceof PanneMoteur ? pannes + (e instanceof LimiteMoteur ? 2 : 1) : 0;
           if (e?.fatale || (e && pannes >= PANNES_MAX)) {
             // Clé refusée, crédit épuisé ou moteur muet : on n'insiste pas. Les échecs se relancent ensuite.
             arret = true;
-            executer("UPDATE reponses SET statut='erreur', erreur=?, recu_le=? WHERE lancement_id=? AND moteur=? AND statut='attente'", e.fatale ? e.message : 'Appel non envoyé : le moteur ne répondait plus.', new Date().toISOString(), id, m);
+            executer("UPDATE reponses SET statut='erreur', erreur=?, recu_le=? WHERE lancement_id=? AND moteur=? AND statut='attente'", e.fatale ? e.message : e instanceof LimiteMoteur ? "Trop d'appels par minute pour votre offre. Appel non envoyé." : 'Appel non envoyé : le moteur ne répondait plus.', new Date().toISOString(), id, m);
           }
         }
       }));
@@ -173,7 +173,14 @@ function marquerInterrompu(id: number) {
   // Une réponse déjà reçue, donc payée, est analysée depuis son brut au lieu d'être redemandée.
   const recues = tous<{ id: number; projet_id: number; moteur: Moteur; modele: string; brut: string }>(
     "SELECT id, projet_id, moteur, modele, brut FROM reponses WHERE lancement_id=? AND statut='en_cours' AND brut IS NOT NULL", id);
-  for (const r of recues) valider(r.id, r.projet_id, RELIRE[r.moteur](r.brut, r.modele));
+  for (const r of recues) {
+    try {
+      valider(r.id, r.projet_id, RELIRE[r.moteur](r.brut, r.modele));
+    } catch (err) {
+      // Une seule réponse illisible ne doit pas bloquer la reprise de la mesure.
+      executer("UPDATE reponses SET statut='erreur', erreur=? WHERE id=?", err instanceof ErreurMoteur ? err.message : 'Réponse reçue, analyse impossible.', r.id);
+    }
+  }
   transaction(() => {
     executer("UPDATE reponses SET statut='attente' WHERE lancement_id=? AND statut='en_cours'", id);
     executer("UPDATE lancements SET statut='interrompu' WHERE id=? AND statut='en_cours'", id);
