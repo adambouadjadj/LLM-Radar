@@ -240,10 +240,11 @@ kbd{font:inherit;font-size:var(--t-1);color:var(--encre-3)}
 .tl{width:16px;height:0;border-top:2px solid var(--encre-2);align-self:center}.tl.soi{border-color:var(--signal);border-width:3px}
 .colr{display:grid;grid-template-columns:56px 52px;gap:10px;font-size:var(--t-1);color:var(--encre-3);text-align:right;line-height:1.2;align-items:end}
 .rangs li>*{display:grid;grid-template-columns:92px minmax(0,1fr) 46px 52px;gap:10px;align-items:center;width:calc(100% + 16px);margin-inline:-8px;padding:0 8px;min-height:42px;border:0;border-radius:var(--rayon);background:none;text-align:left}
-.rangs .moi{font-weight:600}.rangs .nom{white-space:nowrap}
+.rangs .moi{font-weight:600}.rangs .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rangs button:hover{background:var(--haut)}.rangs button[aria-pressed=true]{background:var(--haut)}
 .rangs button[aria-pressed=true] .iv b,.rangs button[aria-pressed=true] .iv i{background:var(--encre-2)}
 .rangs+.aide{margin-top:10px}
+.phrase+.foyer{border-top:1px solid var(--trait)}
 .reste{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--trait)}
 .reste>div{padding:13px var(--e-5) 14px;border-left:1px solid var(--trait)}.reste>:first-child{border:0;padding-left:var(--e-6)}
 .reste dt{font-size:var(--t-1);color:var(--encre-3)}.reste dd{font-size:var(--t-4);font-weight:600;letter-spacing:-.01em}

@@ -8,7 +8,7 @@ Ce que le produit doit faire : [docs/brief.md](docs/brief.md) fait référence. 
 
 ## Stack
 
-- Next.js (App Router) et React, TypeScript strict, Tailwind CSS 4.
+- Next.js (App Router) et React, TypeScript strict. CSS écrit à la main, jetons dans `src/app/jetons.css`, règles dans `design/README.md`.
 - SQLite par `node:sqlite`, intégré à Node : aucun module natif à compiler. Node 24 ou plus.
 - Graphiques en SVG maison. Aucune ressource chargée depuis un serveur tiers par l'interface.
 
