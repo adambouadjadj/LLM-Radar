@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "PowerShell(git push *)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./data/cles.json)"
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node scripts/sync.mjs ligne",
+    "refreshInterval": 30
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/sync.mjs", "demarrage", "--hook"],
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/suivi.mjs", "reprise"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/sync.mjs", "fin"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

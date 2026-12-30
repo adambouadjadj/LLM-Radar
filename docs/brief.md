@@ -1,0 +1,44 @@
+# Brief produit
+
+## Pour qui
+
+Une personne qui suit la présence de sa marque dans les LLM, sur sa machine, avec ses propres clés API.
+
+## Parcours
+
+1. Donner l'URL du site.
+2. Vérifier la fiche de marque, les concurrents et les personas.
+3. Obtenir des prompts dans les 4 catégories (informationnel, transactionnel, marque, concurrent), les modifier.
+4. Lancer sur un ou plusieurs moteurs, avec répétitions. Le nombre d'appels et le coût estimé s'affichent avant.
+5. Lire les résultats par prompt et par réponse, puis suivre l'évolution dans le dashboard.
+6. Planifier des relances quotidiennes ou hebdomadaires. Elles tournent tant que l'application est ouverte.
+
+## Écrans
+
+Dashboard, Brand book, Concurrents, Personas, Prompts, Moniteurs, Réponses, Analytics, Réglages.
+
+## KPI
+
+Sauf mention contraire, un KPI porte sur la période choisie et sur les réponses **organiques** : prompts informationnels, transactionnels et concurrents. Les prompts de type marque contiennent déjà le nom suivi, ils sont comptés à part.
+
+| KPI | Calcul |
+| --- | --- |
+| Réponses valides | réponses reçues sans erreur. Une erreur n'est jamais comptée comme une absence |
+| Mentions organiques | nombre de réponses organiques où la marque est nommée au moins une fois |
+| Taux de présence | mentions organiques / réponses organiques valides |
+| Marge d'erreur | intervalle de Wilson à 95 % sur ce taux |
+| Part de voix | réponses nommant la marque / somme, sur la marque et chaque concurrent suivi, des réponses qui les nomment |
+| Position | rang de la première apparition de la marque parmi les marques suivies présentes dans la réponse, moyenne sur les réponses où elle apparaît |
+| Domaines cités | nombre de réponses qui citent le domaine comme source, une fois par réponse |
+| Site cité | part des réponses avec recherche web qui citent le domaine de la marque |
+| Évolution | écart en points avec la période précédente de même durée, affiché seulement si les deux périodes ont des réponses |
+
+## Limites à dire à l'écran
+
+- L'intervalle de confiance vaut pour les prompts suivis, pas pour toutes les questions qu'un client pourrait poser.
+- Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).
+- La détection cherche le nom et les alias saisis. Une marque non saisie n'est pas vue.
+
+## Hors périmètre pour l'instant
+
+Multi-utilisateur, connexion, hébergement, analyse de sentiment, découverte automatique de concurrents dans les réponses.
