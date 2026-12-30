@@ -38,7 +38,7 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Concurrent sans vous | même base, celles qui nomment au moins un concurrent suivi et pas la marque. « Là où vous manquez » garde les sources où ce nombre vaut au moins 1, hors sites de la marque et des concurrents |
 | Page | adresse sans ancre, sans barre finale et sans `gclid`, `fbclid`, `srsltid`, `msclkid`. Regroupement à la lecture, la base garde l'adresse reçue |
 | Recherches | requêtes du moteur, regroupées si elles sont identiques une fois en minuscules et les espaces réduits |
-| Site cité | part des réponses avec recherche web qui citent le domaine de la marque |
+| Site cité | part des réponses avec recherche web qui citent le domaine de la marque, hors prompts qui contiennent déjà son nom |
 | Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Signalé comme net seulement si son intervalle à 95 % ne contient pas zéro |
 
 Le taux de présence se lit **par moteur**. Gemini répond sans recherche web : il n'est jamais fondu avec OpenAI et Perplexity. Tous les autres KPI se lisent aussi moteur par moteur.

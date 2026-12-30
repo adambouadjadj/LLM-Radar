@@ -13,10 +13,12 @@ Session menée par Claude Code en autonomie, sur la branche `travail/ecran-sourc
 - Chaque nombre ouvre les réponses comptées. Vérifié par un test sur toute la démo, et dans l'application sur 3 réponses Perplexity réelles déjà enregistrées.
 - Export CSV : colonne `domaines_consultes`. Lien « Toutes les sources » sur le dashboard.
 - Démo : plusieurs pages par site, et des sites parfois absents. Une démo déjà créée garde ses anciennes sources.
+- Barre « qui est nommé » par source, avec repère, à partir de 10 réponses neutres. Sur mobile, toutes les colonnes se lisent sans défilement horizontal.
+- « Site cité » exclut lui aussi un prompt qui contient le nom suivi sans être classé « Marque », comme les domaines.
 
 ## Décidé
 
-Voir [decisions.md](../decisions.md), les trois premières lignes.
+Voir [decisions.md](../decisions.md), les quatre premières lignes.
 
 ## Inconnues
 

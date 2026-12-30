@@ -19,7 +19,7 @@ beforeEach(() => {
   utiliserBase(ouvrir(':memory:'));
   projet = executer("INSERT INTO projets (nom, url, cree_le) VALUES ('Escale','https://escale.example','')").id;
   for (const [nom, cible] of [['Escale', 1], ['Nautivoile', 0]] as const) executer('INSERT INTO marques (projet_id, nom, domaine, cible) VALUES (?,?,?,?)', projet, nom, `${nom.toLowerCase()}.example`, cible);
-  for (const [cle, type, texte] of [['neutre', 'info', 'Quelle croisière ?'], ['rival', 'concurrent', 'Alternatives à Nautivoile ?'], ['marque', 'marque', 'Que vaut Escale ?']] as const)
+  for (const [cle, type, texte] of [['neutre', 'info', 'Quelle croisière ?'], ['rival', 'concurrent', 'Alternatives à Nautivoile ?'], ['marque', 'marque', 'Que vaut Escale ?'], ['mal', 'info', 'Escale ou une autre ?']] as const)
     prompts[cle] = executer("INSERT INTO prompts (projet_id, type, texte, cree_le) VALUES (?,?,?,'')", projet, type, texte).id;
   lancement = executer("INSERT INTO lancements (projet_id, origine, statut, battement, cree_le) VALUES (?,'manuel','termine','','')", projet).id;
 });
@@ -54,6 +54,13 @@ describe('sources', () => {
     const { lignes, base, v } = lire();
     expect(lignes).toMatchObject([{ cle: 'media.example', citee: 3, consultee: 1, neutres: 3, vous: 1, sansVous: 1 }]);
     expect(presenceNeutre(base, v.cible.id)).toMatchObject({ oui: 1, n: 3 });
+  });
+  it('écarte partout un prompt qui nomme la marque sans être classé « Marque »', () => {
+    repondre('mal', 'Escale', [['https://escale.example/', true], ['https://media.example/', false]]);
+    repondre('neutre', 'x', [['https://a.example/', true]]);
+    const { v, lignes } = lire();
+    expect(v.moteurs[0]).toMatchObject({ siteCite: { oui: 0, n: 1 }, presence: { oui: 0, n: 1 }, domaines: [{ domaine: 'a.example', reponses: 1 }], consultes: [] });
+    expect(lignes.map((l) => l.cle)).toEqual(['a.example']);
   });
   it('compte une fois un domaine cité et consulté dans la même réponse', () => {
     repondre('neutre', 'Nautivoile', [['https://media.example/a', true], ['https://media.example/b', false], ['https://media.example/b#bas', false]]);

@@ -32,7 +32,7 @@ function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreu
     // Perplexity ou OpenAI peuvent répondre sans chercher : on le dit au lieu de le cacher.
     sansRecherche: CATALOGUE[moteur].rechercheWeb ? l.filter((x) => !x.recherche_web).length : 0,
     position: position(l, cible.id),
-    siteCite: siteCite(l),
+    siteCite: siteCite(nonSoufflee(l, cible.id)),
     domaines: domainesCites(nonSoufflee(l, cible.id)),
     consultes: domainesConsultes(nonSoufflee(l, cible.id)),
     marques: partDeVoix(l, marques.map((m) => m.id)).map((p) => ({

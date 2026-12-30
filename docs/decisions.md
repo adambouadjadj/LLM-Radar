@@ -4,6 +4,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Sources : barre en trois parts avec la présence moyenne en repère, seulement à partir de 10 réponses neutres | Sans repère, les sites les plus fréquents semblent être ceux où la marque manque le plus | Relecture, à valider |
 | 2026-12-30 | Écran Sources, un moteur à la fois, en trois vues : domaines, pages, recherches | Voir quels sites nourrissent les réponses et où un concurrent passe sans la marque | Adam pour l'écran, détail à valider |
 | 2026-12-30 | « Vous nommé » et « Concurrent sans vous » comptés sur les prompts neutres seulement | Un prompt qui nomme un concurrent le ferait apparaître dans presque toutes les réponses | Relecture, à valider |
 | 2026-12-30 | Pages regroupées à la lecture, sans toucher aux adresses enregistrées | La règle peut changer sans recalculer la base | Relecture, à valider |
