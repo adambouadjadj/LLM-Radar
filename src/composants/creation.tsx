@@ -1,11 +1,13 @@
 'use client';
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { creerProjetAction, lireSiteAction } from '@/actions';
+import { domaineDe } from '@/analyse/domaines';
 import type { Fiche } from '@/generation/assistant';
 import { Zone } from './base';
 import { Etapes, Suite } from './etapes';
 import { ChampsFiche } from './fiche';
-import { enListe } from './format';
+import { ChampsConcurrents } from './concurrents';
+import { enListe, pluriel } from './format';
 import { Envoyer } from './formulaire';
 
 type Depart = Partial<Fiche> & { url: string };
@@ -27,7 +29,7 @@ export function Creation({ assistant, children }: { assistant: string | null; ch
   });
   const aLaMain = () => ouvrir({ url: adresse });
 
-  if (fiche) return <FicheMarque fiche={fiche} avis={avis} retour={() => setFiche(null)} />;
+  if (fiche) return <FicheMarque fiche={fiche} avis={avis} aide={avecIA ? assistant : null} retour={() => setFiche(null)} />;
   const pret = adresse.trim() !== '';
   return (
     <>
@@ -58,11 +60,38 @@ export function Creation({ assistant, children }: { assistant: string | null; ch
   );
 }
 
+// Champs que la lecture du site peut remplir, et ce que chacun apporte quand il reste vide.
+const CHAMPS = [
+  ['nom', 'nom', ''], ['alias', 'autres écritures du nom', 'sans elles, des mentions peuvent être manquées'], ['offre', 'ce que vous vendez', 'sert à écrire vos questions'],
+  ['description_courte', 'description courte', ''], ['description_longue', 'description détaillée', ''], ['points_forts', 'points forts', ''], ['persona_nom', 'client type', ''],
+] as const;
+
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+// Ce que la page a donné, ce qui manque encore. Se met à jour pendant la saisie, chaque manque mène à son champ.
+function Bilan({ site, aide, trouves, remplis, proposes, suivis }: { site: string; aide: string | null; trouves: string[]; remplis: string[]; proposes: number; suivis: number }) {
+  const lus = [...CHAMPS.filter(([k]) => trouves.includes(k)).map(([, nom]) => nom), ...(proposes ? [pluriel(proposes, 'concurrent')] : [])];
+  const vides = CHAMPS.filter(([k]) => !remplis.includes(k));
+  const utiles = [...vides.filter(([k, , role]) => role || k === 'nom'), ...(suivis ? [] : [['concurrents', 'concurrents', 'sans eux, pas de part de voix'] as const])];
+  const autres = vides.filter(([k, , role]) => !role && k !== 'nom');
+  const aller = (k: string) => { const c = document.querySelector<HTMLElement>(k === 'concurrents' ? '.concurrents textarea' : `[name=${k}]`); c?.scrollIntoView({ block: 'center' }); c?.focus({ preventScroll: true }); };
+  const lien = ([k, nom, role]: readonly [string, string, string]) => <li key={k}><button type="button" className="lien" onClick={() => aller(k)}>{majuscule(nom)}</button>{role && `, ${role}`}</li>;
+  return (
+    <div className="bilan">
+      {site && <div><h2>Trouvé sur {site}</h2><p>{lus.length ? <>{majuscule(enListe(lus))}. Relisez avant de continuer.</> : 'Rien d\'exploitable sur la page.'}</p>{aide && <p className="aide">{aide} a complété à partir de la page : ses propositions sont à vérifier.</p>}</div>}
+      <div><h2>À compléter</h2>{utiles.length ? <ul>{utiles.map(lien)}</ul> : <p>L&apos;essentiel est rempli.</p>}</div>
+      {autres.length > 0 && <div><h2>Facultatif</h2><ul>{autres.map(lien)}</ul></div>}
+    </div>
+  );
+}
+
 type Saisie = { nom: string; url: string; pays: string; alias: string };
 
-function FicheMarque({ fiche, avis, retour }: { fiche: Depart; avis: string; retour: () => void }) {
+function FicheMarque({ fiche, avis, aide, retour }: { fiche: Depart; avis: string; aide: string | null; retour: () => void }) {
   const [etat, envoyer] = useActionState(creerProjetAction, null);
+  const trouves = CHAMPS.filter(([k]) => (k === 'persona_nom' ? fiche.persona?.nom : fiche[k]?.length)).map(([k]) => k);
   const [saisie, setSaisie] = useState<Saisie>({ nom: fiche.nom ?? '', url: fiche.url, pays: 'FR', alias: fiche.alias?.join('\n') ?? '' });
+  const [remplis, setRemplis] = useState<string[]>(trouves);
+  const [suivis, setSuivis] = useState(fiche.concurrents?.length ?? 0);
   const [vu, setVu] = useState<typeof etat>(null);
   const ref = useRef<HTMLFormElement>(null);
   // Le bouton de l'étape 1 a disparu : la lecture reprend au titre de l'étape 2, au clavier aussi.
@@ -78,16 +107,17 @@ function FicheMarque({ fiche, avis, retour }: { fiche: Depart; avis: string; ret
         const f = new FormData(e.currentTarget);
         const lu = (k: keyof Saisie) => String(f.get(k) ?? '');
         setSaisie({ nom: lu('nom'), url: lu('url'), pays: lu('pays'), alias: lu('alias') });
+        setRemplis(CHAMPS.filter(([k]) => String(f.get(k) ?? '').trim()).map(([k]) => k));
         setVu(etat);
       }}>
         <Zone>
           {avis && <p role="status" className="message err" style={{ marginBottom: 16 }}>{avis}</p>}
+          <Bilan site={fiche.nom === undefined ? '' : domaineDe(fiche.url)} aide={aide} trouves={trouves} remplis={remplis} proposes={fiche.concurrents?.length ?? 0} suivis={suivis} />
           <div className="duo">
             <div className="pile"><h2 ref={titre} tabIndex={-1}>Votre marque</h2><ChampsFiche v={fiche} guide /></div>
             <div className="pile">
               <div><h2>Concurrents à suivre</h2><p className="aide">Ils servent à calculer la part de voix et la position.</p></div>
-              <label className="champ">Un par ligne<small>Nom, puis un point-virgule et le site si vous le connaissez : Exemple ; exemple.fr</small>
-                <textarea name="concurrents" style={{ minHeight: 130 }} defaultValue={fiche.concurrents?.map((c) => (c.domaine ? `${c.nom} ; ${c.domaine}` : c.nom)).join('\n')} /></label>
+              <ChampsConcurrents depart={fiche.concurrents} change={setSuivis} />
               <div><h2>Un client type</h2><p className="aide">Facultatif. Il aide à écrire des questions réalistes.</p></div>
               <div className="ligne-form">
                 <label className="champ" style={{ flexGrow: 3 }}>Nom<input name="persona_nom" maxLength={100} defaultValue={fiche.persona?.nom} /></label>

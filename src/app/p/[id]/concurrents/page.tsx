@@ -3,6 +3,7 @@ import { enregistrerConcurrentAction, supprimerConcurrentAction } from '@/action
 import type { Marque } from '@/base/types';
 import { adresse, lireEntier, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Seg, Tete, Zone } from '@/composants/base';
+import { AjoutConcurrents } from '@/composants/concurrents';
 import { dec, enListe, nb, pct, pluriel } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
 import { FaceAuxAutres, type MesureMarque } from '@/composants/graphiques';
@@ -14,15 +15,15 @@ import { CATALOGUE } from '@/moteurs/catalogue';
 
 export const metadata: Metadata = { title: 'Concurrents' };
 
-const Champs = ({ projet, m }: { projet: number; m?: Marque }) => (
+const Champs = ({ projet, m }: { projet: number; m: Marque }) => (
   <>
-    <input type="hidden" name="projet" value={projet} />{m && <input type="hidden" name="marque" value={m.id} />}
+    <input type="hidden" name="projet" value={projet} /><input type="hidden" name="marque" value={m.id} />
     <div className="ligne-form">
-      <label className="champ">Nom<input name="nom" required maxLength={100} defaultValue={m?.nom} /></label>
-      <label className="champ">Site<input name="domaine" maxLength={300} defaultValue={m?.domaine} placeholder="exemple.fr" /></label>
-      <label className="champ">Autres écritures<small>Une par ligne.</small><textarea name="alias" rows={2} style={{ minHeight: 60 }} defaultValue={m?.alias.join('\n')} /></label>
-      <label className="choix"><input type="checkbox" name="sensible_casse" defaultChecked={m?.sensible_casse} />Respecter les majuscules</label>
-      <Envoyer className="btn">{m ? 'Enregistrer' : 'Ajouter'}</Envoyer>
+      <label className="champ">Nom<input name="nom" required maxLength={100} defaultValue={m.nom} /></label>
+      <label className="champ">Site<input name="domaine" maxLength={300} defaultValue={m.domaine} placeholder="exemple.fr" /></label>
+      <label className="champ">Autres écritures<small>Une par ligne.</small><textarea name="alias" rows={2} style={{ minHeight: 60 }} defaultValue={m.alias.join('\n')} /></label>
+      <label className="choix"><input type="checkbox" name="sensible_casse" defaultChecked={m.sensible_casse} />Respecter les majuscules</label>
+      <Envoyer className="btn">Enregistrer</Envoyer>
     </div>
   </>
 );
@@ -131,8 +132,8 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
               </li>
             ))}
           </ul>
-          <h3 style={{ margin: '24px 0 12px' }}>Ajouter un concurrent</h3>
-          <Formulaire action={enregistrerConcurrentAction} vider><Champs projet={projet.id} /></Formulaire>
+          <h3 style={{ margin: '24px 0 12px' }}>Ajouter des concurrents</h3>
+          <AjoutConcurrents projet={projet.id} deja={v.marques.flatMap((x) => [x.domaine, x.nom.toLowerCase()]).filter(Boolean)} />
         </Zone>
       </div>
     </>
