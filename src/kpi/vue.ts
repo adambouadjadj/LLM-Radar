@@ -3,7 +3,7 @@ import { base, etatBase } from '@/base/connexion';
 import { listerMarques, listerPrompts } from '@/base/donnees';
 import type { Marque, Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
-import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, neutres, nonSoufflee, organiques, parJour, partDeVoix, position, presence, rangDe, siteCite, type Ligne } from './calcul';
+import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, nonSoufflee, noter, organiques, parJour, partDeVoix, position, presence, quatreCas, rangDe, siteCite, type Ligne } from './calcul';
 import { chargerErreurs, chargerLignes, jourLocal, moteursVus, type Erreur } from './lignes';
 
 
@@ -19,24 +19,23 @@ export function bornes(jours: number, maintenant = new Date()) {
 
 function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreur[], marques: Marque[], cible: Marque) {
   const l = organiques(toutes);
-  const base = neutres(l);
+  const base = nonSoufflee(l, cible.id);
   const rangs = base.map((x) => rangDe(x, cible.id));
   return {
     moteur,
     reponses: toutes.length,
     organiques: l.length,
-    neutres: base.length,
     erreurs: erreurs.length,
     presence: presence(l, cible.id),
     evolution: evolution(organiques(avant), l, cible.id),
     // Perplexity ou OpenAI peuvent répondre sans chercher : on le dit au lieu de le cacher.
     sansRecherche: CATALOGUE[moteur].rechercheWeb ? l.filter((x) => !x.recherche_web).length : 0,
     position: position(l, cible.id),
-    siteCite: siteCite(nonSoufflee(l, cible.id)),
+    siteCite: siteCite(nonSoufflee(l, cible.id), cible.id),
     domaines: domainesCites(nonSoufflee(l, cible.id)),
     consultes: domainesConsultes(nonSoufflee(l, cible.id)),
     marques: partDeVoix(l, marques.map((m) => m.id)).map((p) => ({
-      ...p, marque: marques.find((m) => m.id === p.marque_id)!, position: position(l, p.marque_id), duel: duel(l, cible.id, p.marque_id),
+      ...p, marque: marques.find((m) => m.id === p.marque_id)!, position: position(l, p.marque_id), duel: duel(l, cible.id, p.marque_id), note: noter(l, p.marque_id), source: quatreCas(l, p.marque_id),
     })),
     classement: classer(l, marques.map((m) => m.id), cible.id),
     parJour: parJour(l, marques.map((m) => m.id)),

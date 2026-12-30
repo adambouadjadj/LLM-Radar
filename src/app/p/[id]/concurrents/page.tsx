@@ -4,11 +4,13 @@ import type { Marque } from '@/base/types';
 import { adresse, lireEntier, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Seg, Tete, Zone } from '@/composants/base';
 import { AjoutConcurrents } from '@/composants/concurrents';
-import { dec, enListe, nb, pct, pluriel, typo } from '@/composants/format';
+import { dec, enListe, MIN_COMPARER, nb, NOMS_CAS, pct, pluriel, REGLE, typo } from '@/composants/format';
 import { Envoyer, Formulaire } from '@/composants/formulaire';
+import { bareme, CaseNote, sourceLisible } from '@/composants/notation';
 import { FaceAuxAutres, type MesureMarque } from '@/composants/graphiques';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { Intervalle } from '@/composants/signes';
+import { CAS } from '@/kpi/calcul';
 import { croiser } from '@/kpi/ecarts';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -40,7 +42,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
   const m = v.moteurs.find((x) => x.moteur === lireMoteur(sp)) ?? v.moteurs[0];
   const reponses = `${projet.chemin}/reponses`;
   const concurrents = v.marques.filter((x) => !x.cible);
-  const filtre = { jours: v.jours, moteur: m?.moteur, base: 'neutre' };
+  const filtre = { jours: v.jours, moteur: m?.moteur, base: 'organique' };
 
   const mesure = MESURES.find(([x]) => x === sp.mesure) ?? MESURES[0]!;
   // Par défaut, face au concurrent le plus cité.
@@ -55,19 +57,20 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
   return (
     <>
       <Tete titre="Concurrents" outils={<a className="btn" href="#suivis">Gérer les concurrents</a>}>
-        {m ? `Ce que ${CATALOGUE[m.moteur].nom} répond quand on ne lui souffle aucune des marques suivies.` : 'Les marques comparées à la vôtre dans chaque réponse.'}
+        {m ? `Ce que ${CATALOGUE[m.moteur].nom} répond sur votre marque et sur celles que vous suivez.` : 'Les marques comparées à la vôtre dans chaque réponse.'}
       </Tete>
       {m && (
         <>
           <Filtres chemin={`${projet.chemin}/concurrents`} jours={v.jours} moteur={m.moteur} moteurs={v.moteurs.map((x) => x.moteur)} tous={false} params={{ mesure: typeof sp.mesure === 'string' ? sp.mesure : undefined, contre: lireEntier(sp, 'contre') }} />
-          <Zone titre="Classement" note={`${pluriel(m.neutres, 'réponse')} à des prompts qui ne nomment aucune marque suivie. La présence y diffère donc de celle du dashboard.`}>
-            <div className="scroll"><table style={{ minWidth: 720 }}>
-              <thead><tr><th>Marque</th><th className="num">Présence</th><th>Intervalle à 95 %, de 0 à 100</th><th className="num">Part de voix</th><th className="num">Position</th><th className="num">Devant vous</th></tr></thead>
+          <Zone titre="Classement" note={`${REGLE} Note sur 100 : la place d'une marque quand elle est nommée, sur ses propres réponses. Barème : ${bareme()}. Elle ne dit pas qui est le plus présent.`}>
+            <div className="scroll" role="group" aria-label="Classement des marques" tabIndex={0}><table className="classement" style={{ minWidth: 860 }}>
+              <thead><tr><th>Marque</th><th className="num">Présence</th><th className="num">Note</th><th>Intervalle à 95 %</th><th className="num">Part de voix</th><th className="num">Position</th><th className="num">Devant vous</th></tr></thead>
               <tbody>{m.marques.map((x) => (
                 <tr key={x.marque_id} className={x.marque.cible ? 'moi' : undefined}>
                   <td>{x.marque.nom}{x.marque.cible && ' (vous)'}</td>
                   <td className="num">{x.presence ? <Lien href={adresse(reponses, { ...filtre, etat: 'citee', marque: x.marque_id })}>{pct(x.presence.taux)}</Lien> : '\u2013'}</td>
-                  <td><Intervalle t={x.presence} moi={x.marque.cible} l={240} /></td>
+                  <td className="num">{x.presence ? <CaseNote x={x} reponses={reponses} ici={{ jours: v.jours, moteur: m.moteur }} /> : '\u2013'}</td>
+                  <td><Intervalle t={x.presence} moi={x.marque.cible} l={200} /></td>
                   <td className="num">{x.part === null ? '\u2013' : pct(x.part)}</td>
                   <td className="num">{x.position === null ? '\u2013' : dec(x.position)}</td>
                   <td className="num">{x.marque.cible ? '' : x.duel.n ? <><Compte n={x.duel.devant} href={adresse(reponses, { ...filtre, etat: 'devant-vous', marque: x.marque_id })} quoi={`${x.marque.nom} nommée avant vous`} /> fois sur <Compte n={x.duel.n} href={adresse(reponses, { ...filtre, etat: 'ensemble', marque: x.marque_id })} quoi={`${x.marque.nom} et vous nommés ensemble`} /></> : 'jamais ensemble'}</td>
@@ -75,14 +78,30 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
               ))}</tbody>
             </table></div>
           </Zone>
+          {m.presence && (!CATALOGUE[m.moteur].rechercheWeb ? (
+            <Zone titre="Nommé, source, ou les deux"><p className="doux">Source : sans objet, {CATALOGUE[m.moteur].nom} est interrogé sans recherche web. La présence et la note disent déjà tout.</p></Zone>
+          ) : (
+            <Zone titre="Nommé, source, ou les deux" note={['Réponses avec recherche web, aux questions qui ne nomment pas la marque. Pour chaque marque, une réponse tombe dans un seul cas.',
+              v.marques.some((x) => !x.domaine) && "Ajoutez le site d'une marque pour voir s'il sert de source."].filter(Boolean).join(' ')}>
+              <div className="scroll" role="group" aria-label="Nommé, source, ou les deux, par marque" tabIndex={0}><table className="classement egal" style={{ minWidth: 640 }}>
+                <thead><tr><th>Marque</th>{CAS.map((c) => <th key={c} className="num">{NOMS_CAS[c]}</th>)}</tr></thead>
+                <tbody>{m.marques.map((x) => (
+                  <tr key={x.marque_id} className={x.marque.cible ? 'moi' : undefined}><td>{x.marque.nom}{x.marque.cible && ' (vous)'}</td>
+                    {CAS.map((cas) => <td key={cas} className="num">{!sourceLisible(m, x) ? <span className="pale">sans objet</span>
+                      : <><Compte n={x.source.cas[cas]} href={adresse(reponses, { ...filtre, cas, marque: x.marque_id })} quoi={`${x.marque.nom}, ${NOMS_CAS[cas].toLowerCase()}`} />{x.source.n >= MIN_COMPARER && <small className="sous">{pct(x.source.cas[cas] / x.source.n)}</small>}</>}</td>)}
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            </Zone>
+          ))}
           {temps && temps.points.length > 0 && concurrents.length > 0 && (
             <Zone titre="Évolution face aux autres" note={[
               'Chaque point porte sur un seul jour : regardez la tendance, pas un saut isolé.',
-              `Calculé sur ${pluriel(temps.prompts, 'prompt')}, à poids égal.`,
+              `Calculé sur ${pluriel(temps.prompts, 'prompt')}, à poids égal, chaque marque sur ceux qui ne la nomment pas.`,
               temps.points.some((p) => p.prompts < temps.prompts) && 'Un prompt sans réponse un jour y prend sa moyenne des autres jours : le compte est dans les valeurs.',
               temps.ecartes > 0 && `${pluriel(temps.ecartes, 'jour')} ${temps.ecartes > 1 ? 'écartés' : 'écarté'} : trop peu de ces prompts, ou un autre modèle.`,
             ].filter(Boolean).join(' ')}>
-              <div className="outils" style={{ marginBottom: 14 }}>
+              <div className="outils large" style={{ marginBottom: 14 }}>
                 <Seg nom="Mesure" valeur={mesure[0]} options={MESURES} vers={(x) => ici({ mesure: x })} />
                 <Seg nom="Comparer à" valeur={String(contre)} options={concurrents.map((c) => [String(c.id), c.nom])} vers={(x) => ici({ contre: x })} />
               </div>
@@ -90,7 +109,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
             </Zone>
           )}
           {croise.length > 0 && (
-            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Un prompt qui nomme une marque est signalé et placé en bas, sans écart : il avantage cette marque ou toutes les autres. Un écart net peut encore venir du hasard : si les marques se valent, 3 à 5 % des prompts avec 3 concurrents, 6 à 7 % avec 6.</>}>
+            <Zone titre="Qui est cité, prompt par prompt" note={<>Chez {CATALOGUE[m.moteur].nom}. En haut, les prompts où un concurrent vous devance le plus. L&apos;écart se lit face au concurrent le plus cité. Une marque nommée dans la question n&apos;y est pas jugée. Un prompt qui vous nomme est placé en bas, sans écart. Un écart net peut encore venir du hasard : si les marques se valent, 3 à 5 % des prompts avec 3 concurrents, 6 à 7 % avec 6.</>}>
               <div className="scroll"><table className="matrice croise" style={{ minWidth: 470 + v.marques.length * 104, maxWidth: 900 + v.marques.length * 190 }}>
                 <thead><tr><th>Prompt</th>{v.marques.map((x) => <th key={x.id} className="num">{x.nom}{x.cible ? ' (vous)' : ''}</th>)}<th className="num">Écart</th><th className="num">Concurrent sans vous</th></tr></thead>
                 <tbody>{(tout ? croise : croise.slice(0, MAX_PROMPTS)).map((c) => {

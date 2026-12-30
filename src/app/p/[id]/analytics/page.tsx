@@ -4,7 +4,9 @@ import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
 import { bornesPct, jourLong, nb, pct, pluriel, typo } from '@/composants/format';
 import { Courbe } from '@/composants/graphiques';
+import { bareme, CaseNote, nomPlace } from '@/composants/notation';
 import { projetDe, type PropsPage } from '@/composants/projet';
+import { BAREME, pointsDe } from '@/kpi/calcul';
 import { comparerPeriodes } from '@/kpi/ecarts';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -40,7 +42,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
         : !bouge.comparaisons ? `Trop peu de réponses pour conclure sur ces ${v.jours} jours, comparés aux ${v.jours} d'avant. Il en faut au moins 4 par prompt, par modèle et par période.`
         : !bouge.nets.length ? `Aucun écart net sur ${pluriel(bouge.comparaisons, 'comparaison')} avec les ${v.jours} jours d'avant : tout tient dans la marge.`
         : `Votre présence sur ${v.jours} jours, contre les ${v.jours} d'avant. ${pluriel(bouge.nets.length, 'écart net')} sur ${pluriel(bouge.comparaisons, 'comparaison')} d'un même prompt sur un même modèle, le reste tient dans la marge. ${bouge.tropPeu ? `${pluriel(bouge.tropPeu, 'autre')} sans assez de réponses. ` : ''}Le hasard seul en produit ${hasard} en moyenne si les réponses sont indépendantes, davantage si votre présence varie d'un jour à l'autre.`}>
-        {bouge.nets.length > 0 && <div className="scroll"><table className="sources">
+        {bouge.nets.length > 0 && <div className="scroll" role="group" aria-label="Ce qui a bougé" tabIndex={0}><table className="sources">
           <thead><tr><th>Prompt</th><th className="num">Avant</th><th>De 0 à 100 %</th><th className="num">Maintenant</th><th className="num">Écart</th></tr></thead>
           <tbody>{bouge.nets.map((b) => {
             const ici = { jours: v.jours, moteur: b.moteur, modele: b.modele, prompt: b.prompt_id };
@@ -62,7 +64,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
         </table></div>}
       </Zone>
       <Zone titre="Par type de prompt" note="Plus la case est soutenue, plus la marque est présente.">
-        <div className="scroll"><table className="matrice" style={{ minWidth: 180 + ms.length * 170 }}>
+        <div className="scroll" role="group" aria-label="Présence par type de prompt" tabIndex={0}><table className="matrice" style={{ minWidth: 180 + ms.length * 170 }}>
           <thead><tr><th><span className="vh">Type</span></th>{ms.map((m) => <th key={m.moteur} scope="col">{nom(m)}</th>)}</tr></thead>
           <tbody>{(['info', 'transac', 'concurrent'] as const).map((type) => (
             <tr key={type}><th scope="row">{NOM_TYPE[type]}</th>{ms.map((m) => {
@@ -73,17 +75,17 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
           ))}</tbody>
         </table></div>
       </Zone>
-      <Zone titre="À quel rang la marque apparaît" note="Nombre de réponses selon l'ordre d'apparition parmi les marques suivies, sur les prompts qui n'en nomment aucune.">
-        <div className="scroll"><table className="egal" style={{ minWidth: 560 }}>
-          <thead><tr><th>Moteur</th>{['1re', '2e', '3e', '4e ou après', 'Absente', 'Réponses'].map((t) => <th key={t} className="num">{t}</th>)}</tr></thead>
+      <Zone titre="À quel rang la marque apparaît" note={`Nombre de réponses selon l'ordre d'apparition parmi les marques suivies, sur les questions qui ne vous nomment pas. La note en est la moyenne, quand vous êtes nommé. Barème : ${bareme()}.`}>
+        <div className="scroll" role="group" aria-label="Rang de la marque" tabIndex={0}><table className="egal" style={{ minWidth: 760 }}>
+          <thead><tr><th>Moteur</th>{[...BAREME.map((_, i) => [nomPlace(i), `${pointsDe(i + 1)} points`]), ['Absente'], ['Réponses'], ['Note']].map(([t, s]) => <th key={t} className="num">{t}{s && <small className="sous">{s}</small>}</th>)}</tr></thead>
           <tbody>{ms.map((m) => {
-            const lien = (n: number, f: Record<string, string | number>) => <td className="num" key={JSON.stringify(f)}>{n ? <Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'neutre', ...f })}>{n}</Lien> : 0}</td>;
-            return <tr key={m.moteur}><td><b>{nom(m)}</b></td>{m.rangs.places.map((n, i) => lien(n, { rang: i + 1 }))}{lien(m.rangs.absente, { etat: 'absente' })}{lien(m.neutres, {})}</tr>;
+            const lien = (n: number, f: Record<string, string | number>) => <td className="num" key={JSON.stringify(f)}>{n ? <Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', ...f })}>{n}</Lien> : 0}</td>;
+            return <tr key={m.moteur}><td><b>{nom(m)}</b></td>{m.rangs.places.map((n, i) => lien(n, { rang: i + 1 }))}{lien(m.rangs.absente, { etat: 'absente' })}{lien(m.presence?.n ?? 0, {})}<td className="num">{m.presence ? <CaseNote x={m.marques.find((x) => x.marque.cible)!} reponses={reponses} ici={{ jours: v.jours, moteur: m.moteur }} /> : '\u2013'}</td></tr>;
           })}</tbody>
         </table></div>
       </Zone>
       <Zone titre="Valeurs par jour de mesure" note="Les mêmes chiffres que les courbes.">
-        <div className="scroll"><table style={{ minWidth: 640 }}>
+        <div className="scroll" role="group" aria-label="Valeurs par jour de mesure" tabIndex={0}><table style={{ minWidth: 640 }}>
           <thead><tr><th>Jour</th>{ms.map((m) => [<th key={m.moteur} className="num">{nom(m)}</th>, <th key={`${m.moteur}i`} className="num">Intervalle</th>])}</tr></thead>
           <tbody>{jours.map((j) => <tr key={j}><td>{jourLong(j)}</td>{ms.map((m) => {
             const p = m.serie.find((s) => s.jour === j)?.presence;

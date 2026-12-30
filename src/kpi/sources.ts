@@ -2,7 +2,7 @@
 import { tous } from '@/base/connexion';
 import { appartientA } from '@/analyse/domaines';
 import type { Marque } from '@/base/types';
-import { concurrentSansVous, neutres, nomme, nonSoufflee, organiques, presence, type Ligne } from './calcul';
+import { concurrentSansVous, nomme, nonSoufflee, organiques, type Ligne } from './calcul';
 
 export type PageVue = { cle: string; domaine: string; titre: string; citee: boolean };
 export type Detail = { pages: PageVue[]; requetes: string[] };
@@ -56,13 +56,12 @@ export const baseSources = (l: Ligne[], cible: number) => nonSoufflee(organiques
 export type LigneSource = {
   cle: string; domaine: string; titre: string; proprietaire?: Marque;
   citee: number; consultee: number;
-  // Sur les prompts neutres seulement : un prompt qui nomme une marque fausserait le compte.
-  neutres: number; vous: number; sansVous: number;
+  // Réponses où la source est citée ou consultée, puis celles qui nomment la marque, et celles qui nomment un concurrent sans elle.
+  reponses: number; vous: number; sansVous: number;
 };
 
 export function classerSources(base: Ligne[], details: Details, marques: Marque[], cible: number, niveau: 'domaines' | 'pages'): LigneSource[] {
   const parCle = new Map<string, LigneSource>();
-  const libres = new Set(neutres(base).map((x) => x.id));
   // Le site le plus précis gagne, si une marque suivie est hébergée chez une autre.
   const parSite = marques.filter((m) => m.domaine).sort((a, b) => b.domaine.length - a.domaine.length);
   for (const x of base) {
@@ -71,14 +70,13 @@ export function classerSources(base: Ligne[], details: Details, marques: Marque[
     for (const v of vues) {
       let s = parCle.get(v.cle);
       if (!s) {
-        s = { cle: v.cle, domaine: v.domaine, titre: '', proprietaire: parSite.find((m) => appartientA(v.domaine, m.domaine)), citee: 0, consultee: 0, neutres: 0, vous: 0, sansVous: 0 };
+        s = { cle: v.cle, domaine: v.domaine, titre: '', proprietaire: parSite.find((m) => appartientA(v.domaine, m.domaine)), citee: 0, consultee: 0, reponses: 0, vous: 0, sansVous: 0 };
         parCle.set(v.cle, s);
       }
       s.titre = v.titre || s.titre;
       if (v.citee) s.citee++;
       else s.consultee++;
-      if (!libres.has(x.id)) continue;
-      s.neutres++;
+      s.reponses++;
       if (nomme(x, cible)) s.vous++;
       if (concurrentSansVous(x, cible)) s.sansVous++;
     }
@@ -100,5 +98,3 @@ export function classerRequetes(base: Ligne[], details: Details): { requete: str
     requete, reponses: [...p.values()].reduce((a, n) => a + n, 0), prompts: [...p].map(([id, reponses]) => ({ id, reponses })).sort((a, b) => b.reponses - a.reponses),
   })).sort((a, b) => b.reponses - a.reponses || a.requete.localeCompare(b.requete));
 }
-
-export const presenceNeutre = (base: Ligne[], cible: number) => presence(neutres(base), cible);

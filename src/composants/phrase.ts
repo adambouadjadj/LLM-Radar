@@ -1,23 +1,17 @@
 // La phrase du dashboard, calculée depuis la base. Elle ne dit un écart que s'il est net.
 import { tauxDifferents, type Ecart, type Taux } from '@/kpi/stats';
-import { enListe, MIN_COMPARER, nb } from './format';
+import { enListe, MIN_COMPARER, nb, pct } from './format';
 
-const PARTS: [number, string, string][] = [[0.1, 'une', 'dix'], [0.2, 'une', 'cinq'], [0.25, 'une', 'quatre'], [1 / 3, 'une', 'trois'], [0.5, 'une', 'deux'], [2 / 3, 'deux', 'trois'], [0.75, 'trois', 'quatre'], [0.9, 'neuf', 'dix']];
-
-// La fraction la plus proche. Zéro et cent pour cent sont dits tels quels, jamais arrondis à une fraction.
-function part(t: Taux): { cle: string; complet: string; court: string } {
-  const mot = (cle: string) => ({ cle, complet: cle, court: cle });
-  if (t.oui === 0) return mot('jamais');
-  if (t.oui === t.n) return mot('à chaque fois');
-  if (t.taux < 0.05) return mot('presque jamais');
-  if (t.taux > 0.95) return mot('presque à chaque fois');
-  const [, a, b] = PARTS.reduce((x, y) => (Math.abs(y[0] - t.taux) < Math.abs(x[0] - t.taux) ? y : x));
-  return { cle: `${a}/${b}`, complet: `dans environ ${a} réponse${a === 'une' ? '' : 's'} sur ${b}`, court: `dans ${a} sur ${b}` };
+// Toujours le vrai chiffre : le compte pour un seul moteur, sinon le même pourcentage que son onglet. Jamais « environ une sur dix ».
+function part(t: Taux, seul = false): { cle: string; court: string } {
+  if (t.oui === 0) return { cle: 'jamais', court: 'jamais' };
+  if (t.oui === t.n) return { cle: 'à chaque fois', court: 'à chaque fois' };
+  return seul ? { cle: `dans ${nb(t.oui)} réponse${t.oui > 1 ? 's' : ''} sur ${nb(t.n)}`, court: '' } : { cle: `dans ${pct(t.taux)} des réponses`, court: `dans ${pct(t.taux)}` };
 }
-const citent = (noms: string[], p: ReturnType<typeof part>, dit: boolean) => {
+const citent = (noms: string[], p: ReturnType<typeof part>, dit = false) => {
   const s = noms.length > 1 ? 'nt' : '';
-  if (p.cle.endsWith('jamais')) return `${enListe(noms)} ne vous cite${s} ${p.cle}`;
-  return p.cle.includes('/') && dit ? `${enListe(noms)} ${p.court}` : `${enListe(noms)} vous cite${s} ${p.complet}`;
+  if (p.cle === 'jamais') return `${enListe(noms)} ne vous cite${s} jamais`;
+  return p.cle.startsWith('dans') && dit ? `${enListe(noms)} ${p.court}` : `${enListe(noms)} vous cite${s} ${p.cle}`;
 };
 const points = (e: Ecart) => { const p = Math.round(e.points * 100); return `${p > 0 ? '+' : p < 0 ? '\u2212' : ''}${Math.abs(p)} point${Math.abs(p) > 1 ? 's' : ''}`; };
 const ordre = ['', 'un seul écart net', 'deux écarts nets'];
@@ -34,7 +28,7 @@ export function phrase(tous: MoteurDit[], jours: number, { seul = false, rang = 
   }
 
   let presence: string;
-  if (seul) presence = `${citent([haut.nom], part(haut.presence), false)}${rang ? `, ${rang}` : ''}.`;
+  if (seul) presence = `${citent([haut.nom], part(haut.presence, true))}${rang ? `, ${rang}` : ''}.`;
   else if (l.length <= 4) {
     const groupes = new Map<string, MoteurDit[]>();
     for (const x of l) { const { cle } = part(x.presence); groupes.set(cle, [...(groupes.get(cle) ?? []), x]); }
@@ -42,16 +36,16 @@ export function phrase(tous: MoteurDit[], jours: number, { seul = false, rang = 
     presence = `${[...groupes.values()].map((g) => {
       const p = part(g[0]!.presence);
       const t = citent(g.map((x) => x.nom), p, dit);
-      dit ||= p.cle.includes('/');
+      dit ||= p.cle.startsWith('dans');
       return t;
     }).join(', ')}.`;
   } else if (!tauxDifferents(haut.presence, bas.presence)) presence = `Vos ${l.length} moteurs vous citent à peu près autant.`;
   else {
     const [ph, pb] = [part(haut.presence), part(bas.presence)];
     const noms = (p: ReturnType<typeof part>) => l.filter((x) => part(x.presence).cle === p.cle).map((x) => x.nom);
-    // Écart net, mais même fraction une fois arrondi : la fraction suffit, le tableau donne les taux.
-    presence = ph.cle === pb.cle ? `Vos ${l.length} moteurs vous citent ${ph.complet}.`
-      : `${enListe(noms(ph))} vous cite${noms(ph).length > 1 ? 'nt' : ''} le plus, ${ph.complet}. ${enListe(noms(pb))} le moins, ${pb.court}.`;
+    // Écart net, mais même pourcentage une fois arrondi : le tableau donne le détail.
+    presence = ph.cle === pb.cle ? `Vos ${l.length} moteurs vous citent ${ph.cle}.`
+      : `${enListe(noms(ph))} vous cite${noms(ph).length > 1 ? 'nt' : ''} le plus, ${ph.cle}. ${enListe(noms(pb))} le moins, ${pb.court}.`;
   }
 
   const connus = l.filter((x) => x.evolution);

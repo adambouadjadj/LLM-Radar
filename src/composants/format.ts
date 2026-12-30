@@ -1,4 +1,5 @@
 import type { Classement } from '@/kpi/calcul';
+import type { Cas } from '@/kpi/calcul';
 import type { Taux } from '@/kpi/stats';
 
 // Espaces insécables du français, posées à l'affichage seulement : « 2 500 » et « ? » ne passent plus seuls à la ligne.
@@ -25,17 +26,20 @@ export const pluriel = (n: number, mot: string) => `${nb(n)} ${mot.split(' ').ma
 export const duree = (ms: number) => (ms < 60_000 ? "moins d'une minute" : `environ ${nb(Math.ceil(ms / 60_000))}\u00a0min`);
 export const poids = (octets: number) => (octets >= 1e9 ? `${dec(octets / 1e9)}\u00a0Go` : `${nb(Math.max(1, Math.round(octets / 1e6)))}\u00a0Mo`);
 export const rang = (n: number) => (n === 1 ? '1re' : `${n}e`);
+export const NOMS_CAS: Record<Cas, string> = { 'nomme-source': 'Nommé et source', nomme: 'Nommé seulement', source: 'Source seulement', absent: 'Absent' };
 export const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
 const liste = new Intl.ListFormat('fr', { type: 'conjunction' });
 export const enListe = (l: string[]) => liste.format(l);
+// Dite partout où des marques se comparent.
+export const REGLE = 'Chaque marque, la vôtre comme les autres, est jugée sur toutes les questions qui ne la nomment pas.';
 export const MIN_COMPARER = 10; // En dessous, un taux tient à une ou deux réponses : le comparer ferait passer le hasard pour un écart.
 // Sous ce seuil, un pourcentage donnerait une précision qui n'existe pas : le compte est écrit à sa place.
 export const tauxOuCompte = (t: Taux) => (t.n < MIN_COMPARER ? `${nb(t.oui)} sur ${nb(t.n)}` : pct(t.taux));
 
 // Le rang ne dit « derrière » ou « devant » que si l'écart est net, sinon « proche de ».
 export function phraseRang(c: Classement, nom: (id: number) => string): string {
-  if (!c.oui) return `Jamais cité sur les ${c.n} réponses aux prompts sans marque`;
+  if (!c.oui) return `Jamais cité sur les ${c.n} réponses`;
   const mots = { egalite: 'à égalité avec', derriere: 'derrière', devant: 'devant', proche: 'proche de' };
-  return `${rang(c.rang)} sur ${c.total} hors prompts avec marque, ${mots[c.lien]} ${enListe(c.voisins.map(nom))}`;
+  return `${rang(c.rang)} sur ${c.total} marques suivies, ${mots[c.lien]} ${enListe(c.voisins.map(nom))}`;
 }

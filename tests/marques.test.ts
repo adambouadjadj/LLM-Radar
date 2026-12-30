@@ -1,21 +1,21 @@
 // Rang parmi les marques suivies et évolution jour par jour.
 import { describe, expect, it } from 'vitest';
 import { phraseRang } from '@/composants/format';
-import { classer, parJour, type Ligne } from '@/kpi/calcul';
+import { avantage, classer, duel, noter, parJour, partDeVoix, type Ligne } from '@/kpi/calcul';
 import { partageNet } from '@/kpi/stats';
 
 let n = 0;
 // Une réponse qui nomme ces marques, dans cet ordre. La marque suivie est la 1.
 const r = (rangs: number[], x: Partial<Ligne> = {}): Ligne => ({
-  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], siteCite: false,
+  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], enSource: [],
   mentions: rangs.map((marque_id, i) => ({ marque_id, rang: i + 1 })), ...x,
 });
 const fois = (k: number, rangs: number[], x?: Partial<Ligne>) => Array.from({ length: k }, () => r(rangs, x));
-const dit = (l: Ligne[], marques = [1, 2, 3]) => { const c = classer(l, marques, 1); return c && phraseRang(c, (id) => 'ABC'[id - 1]!).replace(' hors prompts avec marque', ''); };
+const dit = (l: Ligne[], marques = [1, 2, 3]) => { const c = classer(l, marques, 1); return c && phraseRang(c, (id) => 'ABC'[id - 1]!).replace(' marques suivies', ''); };
 
 describe('rang', () => {
-  it('écrit sa base en clair', () => {
-    expect(phraseRang(classer(fois(6, [1]), [1, 2], 1)!, () => 'B')).toBe('1re sur 2 hors prompts avec marque, devant B');
+  it('dit parmi qui il classe', () => {
+    expect(phraseRang(classer(fois(6, [1]), [1, 2], 1)!, () => 'B')).toBe('1re sur 2 marques suivies, devant B');
   });
   it('demande six citations contre zéro pour un écart net', () => {
     expect([[4, 0], [5, 0], [6, 0], [0, 6], [7, 1], [8, 1], [3, 3]].map(([a, b]) => partageNet(a!, b!))).toEqual([false, false, true, true, false, true, false]);
@@ -35,7 +35,7 @@ describe('rang', () => {
     expect(dit(fois(3, [1]))).toBe('1re sur 3, proche de B et C');
   });
   it('ne donne pas de rang à une marque jamais citée', () => {
-    expect(phraseRang(classer(fois(12, [2]), [1, 2, 3], 1)!, () => 'B')).toBe('Jamais cité sur les 12 réponses aux prompts sans marque');
+    expect(phraseRang(classer(fois(12, [2]), [1, 2, 3], 1)!, () => 'B')).toBe('Jamais cité sur les 12 réponses');
   });
   it('compare dans les mêmes réponses', () => {
     // 60 % contre 50 % : intervalles séparés très mêlés, mais B est toujours citée quand A l'est.
@@ -45,12 +45,13 @@ describe('rang', () => {
     expect(dit(fois(4, [1, 2]))).toBe('1re sur 3, à égalité avec B');
     expect(dit(fois(4, [3, 2, 1]))).toBe('1re sur 3, à égalité avec B et C');
     expect(dit([...fois(9, [2, 3]), ...fois(1, [1])])).toBe('3e sur 3, derrière B et C');
-    expect(dit(fois(9, [2]))).toBe('Jamais cité sur les 9 réponses aux prompts sans marque');
+    expect(dit(fois(9, [2]))).toBe('Jamais cité sur les 9 réponses');
   });
-  it('se tait sans concurrent, sans citation ou sans prompt neutre', () => {
+  it('se tait sans concurrent ou sans citation, et laisse de côté une marque nommée partout', () => {
     expect(dit(fois(4, [1]), [1])).toBeNull();
     expect(dit(fois(4, []))).toBeNull();
-    expect(dit(fois(4, [1], { nommees: [2] }))).toBeNull();
+    expect(dit(fois(4, [1], { nommees: [2] }), [1, 2])).toBeNull();
+    expect(dit(fois(4, [1], { nommees: [2] }))).toBe('1re sur 2, proche de C');
   });
 });
 
@@ -113,5 +114,40 @@ describe('évolution face aux autres', () => {
     expect(parJour([...avant, ...[4, 5, 6].flatMap((i) => mesure(i, [3, 4]))], [1, 2])).toMatchObject({ prompts: 2, ecartes: 3, points: [{ jour: jour(4) }, { jour: jour(5) }, { jour: jour(6) }] });
     expect(parJour([...avant, ...mesure(4, [1, 2], [], 'neuf')], [1, 2])).toMatchObject({ prompts: 2, ecartes: 3, points: [{ jour: jour(4) }] });
   });
-  it('reste vide sans prompt neutre', () => expect(parJour([r([1], { nommees: [1] })], [1, 2]).points).toEqual([]));
+  it('ne lit une marque que sur les prompts qui ne la nomment pas', () => {
+    const t = parJour([r([2, 1], { nommees: [2] }), r([2], { prompt_id: 2 })], [1, 2]);
+    expect(t.prompts).toBe(2);
+    expect(t.points[0]!.marques).toEqual({ 1: { presence: 0.5, part: 1 / 3, position: 1 }, 2: { presence: 1, part: 2 / 3, position: 1 } });
+    expect(parJour([r([1], { nommees: [1] })], [1, 2]).points[0]!.marques[1]).toEqual({ presence: null, part: null, position: null });
+  });
+});
+
+describe('une question qui nomme une marque ne l avantage pas', () => {
+  // Trois marques citées pareil aux questions générales, puis « Alternative à B ? » où B revient toujours en premier.
+  const generales = [...fois(5, [1]), ...fois(5, [2]), ...fois(5, [3])];
+  const alternative = (k: number, reste: number[]) => fois(k, [2, ...reste], { prompt_id: 2, nommees: [2] });
+  it('B garde exactement ses chiffres, quel que soit le nombre de ces questions', () => {
+    const avec = [...generales, ...alternative(40, [])];
+    const b = (l: Ligne[]) => partDeVoix(l, [1, 2, 3]).find((x) => x.marque_id === 2)!;
+    expect(b(avec).presence).toEqual(b(generales).presence);
+    expect(noter(avec, 2)).toEqual(noter(generales, 2));
+  });
+  it('B ne perd pas de part de voix parce qu elle est jugée sur moins de réponses', () => {
+    // Un tiers de présence pour chacune, partout : trois parts égales, malgré des bases de 15, 15 et 30.
+    const l = [...generales, ...fois(5, [2, 1], { nommees: [2] }), ...fois(5, [2, 3], { nommees: [2] }), ...fois(5, [2], { nommees: [2] })];
+    for (const x of partDeVoix(l, [1, 2, 3])) expect(x.part).toBeCloseTo(1 / 3);
+    expect(dit(l)).toBe('1re sur 3, à égalité avec B et C');
+  });
+  it('la marque proposée à la place de B est première, pas deuxième', () => {
+    expect(noter(alternative(10, [1, 3]), 1)).toMatchObject({ note: 100, places: [10, 0, 0, 0] });
+    expect(noter(alternative(10, [1, 3]), 3)).toMatchObject({ note: 75 });
+  });
+  it('le face à face ignore les questions qui nomment l une des deux', () => {
+    const l = [...generales, ...alternative(30, [1])];
+    expect(avantage(l, 1, 2)).toBe(0);
+    expect(duel(l, 1, 2).n).toBe(0);
+    expect(avantage(l, 1, 3)).toBe(1);
+    // Plus haut en taux, mais seulement grâce aux questions qui nomment B : proche, pas devant.
+    expect(dit(l, [1, 2])).toBe('1re sur 2, proche de B');
+  });
 });

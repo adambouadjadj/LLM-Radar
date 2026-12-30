@@ -73,6 +73,13 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 
 **Passer sur `master`.** Après validation, Adam fusionne lui-même.
 
+## Plusieurs agents
+
+- Une branche appartient à un seul agent. Celles de Codex commencent par `travail/codex-`.
+- Chacun travaille dans son propre dossier, avec son propre clone.
+- La branche d'un autre se relit sans la modifier. Les remarques vont dans la conversation, ou dans une branche à soi.
+- Le travail se passe par GitHub : pousser, puis dire dans `docs/etat.md` ce qui est fait et ce qui reste, et l'expliquer dans le journal.
+
 ## Définition de fini
 
 - `npm run check` et `npm run build` passent.

@@ -26,15 +26,15 @@ describe('à regarder', () => {
     for (const m of v.moteurs) {
       const seul = pistes(v, [m.moteur]);
       if (seul.retard) {
-        expect(seul.retard).toMatchObject({ moteur: m.moteur, ligne: { nommees: [], ecart: { net: true } } });
+        expect(seul.retard).toMatchObject({ moteur: m.moteur, ligne: { ecart: { net: true } } });
         expect(seul.retard.ligne.ecart!.points).toBeLessThan(0);
-        expect(compte({ moteur: m.moteur, prompt: seul.retard.ligne.prompt.id, base: 'neutre', etat: 'valide' })).toBe(seul.retard.ligne.cases[0]!.n);
+        expect(compte({ moteur: m.moteur, prompt: seul.retard.ligne.prompt.id, base: 'organique', etat: 'valide' })).toBe(seul.retard.ligne.cases[0]!.n);
       }
       if (m.moteur === 'gemini') expect(seul.source).toBeNull();
       if (seul.source) {
         expect(seul.source.ligne.sansVous).toBeGreaterThanOrEqual(5);
         expect(seul.source.ligne.proprietaire).toBeUndefined();
-        expect(compte({ moteur: m.moteur, site: seul.source.ligne.domaine, base: 'neutre', etat: 'sans-vous', web: 'oui' })).toBe(seul.source.ligne.sansVous);
+        expect(compte({ moteur: m.moteur, site: seul.source.ligne.domaine, base: 'organique', etat: 'sans-vous', web: 'oui' })).toBe(seul.source.ligne.sansVous);
       }
     }
   });
@@ -52,24 +52,22 @@ it('compte des moteurs, pas des réponses', () => {
   expect(r.map((x) => [x.domaine, x.moteurs])).toEqual([['b.fr', 2], ['a.fr', 1]]);
 });
 
-describe('courbe face à un concurrent', () => {
-  it('met les deux marques sur les mêmes réponses, et un point ouvre son compte', () => {
+describe('courbe', () => {
+  it('garde les chiffres de l onglet, avec ou sans concurrent, et un point ouvre son compte', () => {
     const { v, compte } = demo();
-    const rival = v.marques.find((m) => !m.cible)!.id;
-    const l = v.lignes.filter((x) => x.moteur === 'openai');
-    const d = duelParJour(l, v.cible.id, rival);
-    expect(d.neutre).toBe(true);
-    expect(d.points.length).toBeGreaterThan(3);
-    for (const p of d.points) {
-      expect(p.lui!.n).toBe(p.vous.n);
-      expect(compte({ moteur: 'openai', base: 'neutre', jour: p.jour, etat: p.vous.oui ? 'citee' : 'valide' })).toBe(p.vous.oui || p.vous.n);
+    for (const m of v.moteurs) {
+      const l = v.lignes.filter((x) => x.moteur === m.moteur);
+      const seule = duelParJour(l, v.cible.id);
+      expect(seule.map((p) => p.vous)).toEqual(m.serie.map((s) => s.presence));
+      expect(seule.every((p) => p.lui === null)).toBe(true);
+      for (const x of m.marques.filter((y) => !y.marque.cible)) {
+        const d = duelParJour(l, v.cible.id, x.marque_id);
+        expect(d.map((p) => p.vous)).toEqual(seule.map((p) => p.vous));
+        // Les points de chaque marque font sa présence affichée dans « Face aux autres ».
+        expect([d.reduce((a, p) => a + (p.lui?.oui ?? 0), 0), d.reduce((a, p) => a + (p.lui?.n ?? 0), 0)]).toEqual([x.presence!.oui, x.presence!.n]);
+      }
+      expect(m.marques.find((x) => x.marque.cible)!.presence).toEqual(m.presence);
+      for (const p of seule) expect(compte({ moteur: m.moteur, base: 'organique', jour: p.jour, etat: p.vous.oui ? 'citee' : 'valide' })).toBe(p.vous.oui || p.vous.n);
     }
-  });
-  it('sans concurrent, garde toutes les réponses organiques', () => {
-    const { v } = demo();
-    const m = v.moteurs[0]!;
-    const d = duelParJour(v.lignes.filter((x) => x.moteur === m.moteur), v.cible.id);
-    expect(d.points.map((p) => p.vous)).toEqual(m.serie.map((s) => s.presence));
-    expect(d.points.every((p) => p.lui === null)).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import { NOM_TYPE } from '@/base/types';
 import { adresse, lireEntier, lireFiltre, lireJours, lirePage } from '@/composants/adresse';
 import { Lien, Seg, Tete, Vide, Filtres } from '@/composants/base';
 import { Fiche, verdict } from '@/composants/fiche-reponse';
-import { jourCourt, pluriel, rang, typo } from '@/composants/format';
+import { jourCourt, NOMS_CAS, pluriel, rang, typo } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { ChoixPrompt, Liste } from '@/composants/reponses';
 import { ERREUR, Picto } from '@/composants/signes';
@@ -37,11 +37,11 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   // Filtres venus d'un chiffre cliqué ailleurs : dits en clair, retirables d'un clic.
   const plus = [
     f.etat === 'valide' && 'Hors appels en erreur',
-    f.base === 'organique' && 'Hors prompts qui nomment votre marque', f.base === 'neutre' && 'Prompts qui ne nomment aucune marque suivie',
+    f.base === 'organique' && `Hors prompts qui nomment ${autre ?? 'votre marque'}`,
     f.etat === 'ensemble' ? `Vous et ${autre} nommés` : f.etat === 'devant-vous' ? `${autre} nommé avant vous` : autre && `Marque : ${autre}`, f.modele && `Modèle : ${court(f.modele)}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
     f.etat === 'sans-vous' && 'Un concurrent nommé, pas vous', f.web && 'Avec recherche web',
     f.site && `Source ${USAGE[f.usage ?? '']} : ${f.site}`, f.url && `Page ${USAGE[f.usage ?? '']} : ${court(f.url)}`, f.requete && `Recherche : ${court(f.requete)}`,
-    f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
+    f.cas && `Cas : ${NOMS_CAS[f.cas].toLowerCase()}`, f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
   ].filter(Boolean).join(', ');
   const base = new URLSearchParams(Object.entries(etat).filter(([k, x]) => x !== undefined && k !== 'prompt').map(([k, x]) => [k, String(x)])).toString();
 

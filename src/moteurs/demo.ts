@@ -56,9 +56,13 @@ export function simuler(projet: Projet, t: Tache, prompt: string, date: Date, av
   // Tirage à part : ajouter des pages ne change ni les textes ni les marques nommées.
   const autre = hasard(`pages|${prompt}|${t.moteur}|${t.repetition}|${date.toISOString()}`);
   const page = (d: string) => { const [adresse, titre] = DOSSIERS[Math.floor(autre() * DOSSIERS.length)]!; return { url: `https://www.${d}/${adresse}`, titre: `${titre}, ${d}` }; };
+  // Un site peut servir de source sans que la marque soit nommée. Tirage à part lui aussi.
+  const lu = hasard(`site|${prompt}|${t.moteur}|${t.repetition}|${date.toISOString()}`);
+  const lues = marques.filter((m) => m.domaine && !citees.includes(m) && lu() < (m.cible ? 0.3 : 0.12));
   const sources = web ? [
     ...citees.filter((m) => m.domaine && alea() < 0.55).map((m) => ({ url: `https://www.${m.domaine}/`, titre: m.nom })),
     ...MEDIAS.filter(() => alea() < 0.5).map(page),
+    ...lues.map((m) => ({ url: `https://www.${m.domaine}/guide`, titre: `Guide, ${m.nom}` })),
   ] : [];
   // Une partie des médias non cités servent de pages consultées.
   const consultees = web ? MEDIAS.filter((d) => !sources.some((s) => s.url.includes(`www.${d}/`)) && autre() < 0.6).map(page) : [];

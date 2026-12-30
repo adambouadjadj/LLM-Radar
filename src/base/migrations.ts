@@ -129,4 +129,8 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE moniteurs ADD COLUMN manque_le TEXT;
   ALTER TABLE moniteurs ADD COLUMN manque_apres INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- surveille : les mesures d'avant l'alerte valent 0, un vieil échec ne se rappelle pas à l'ouverture.
+  ALTER TABLE lancements ADD COLUMN surveille INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

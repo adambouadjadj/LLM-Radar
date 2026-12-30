@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { lireProjet, listerMarques, listerProjets, listerPrompts } from '@/base/donnees';
 import { aDesReponses, finNonVue, listerEchecs, mesureActive, mesureQuelquePart } from '@/execution/lecture';
 import { resumerEchecs } from '@/moteurs/causes';
+import type { Moteur } from '@/base/types';
 import { listerAlertes, partieEnRetard, type Alerte } from '@/execution/alertes';
 import { CATALOGUE } from '@/moteurs/catalogue';
 import { Alertes, AuRetour, type AlerteLue } from './alertes';
@@ -17,6 +18,8 @@ import { Logo } from './signes';
 
 export const retard = (prevue: string, partie: string) => `Prévue le ${dateHeure(prevue)}, partie le ${dateHeure(partie)} : l'application était fermée ou l'ordinateur en veille à l'heure prévue.`;
 
+const retirable = (id: Moteur) => ({ id, nom: CATALOGUE[id].nom });
+
 // Chaque alerte dit ce qui s'est passé, pourquoi, et où aller le régler. Rien ne se relance d'ici : le coût est montré avant, sur Moniteurs.
 function lire(a: Alerte, ouvert?: number): AlerteLue {
   const chemin = `/p/${a.projet}`;
@@ -28,8 +31,9 @@ function lire(a: Alerte, ouvert?: number): AlerteLue {
     const { encore } = a;
     return {
       cle: `manquee ${a.moniteur.id}`, ailleurs, titre: `La mesure prévue le ${dateHeure(a.prevue)}${pour} n'est pas partie.`,
+      retirer: encore?.moteurs?.map(retirable), projet: a.projet,
       lignes: encore ? [encore.message, `Sinon, le passage du ${dateHeure(a.moniteur.prochain_le)} ne partira pas non plus.`]
-        : [`Cause : ${a.raison}`, `C'est corrigé. Lancez la mesure maintenant, ou attendez le passage du ${dateHeure(a.moniteur.prochain_le)}.`],
+        : [`Cause : ${a.raison.replace(/(?<=\.) .*$/, '')}`, `C'est corrigé. Lancez la mesure maintenant, ou attendez le passage du ${dateHeure(a.moniteur.prochain_le)}.`],
       gestes: [encore?.genre === 'cle' ? { nom: 'Ajouter la clé', href: reglages } : encore ? { nom: encore.genre === 'prompts' ? 'Choisir des prompts' : 'Réduire les prompts', href: `${chemin}/prompts` }
         : { nom: 'Lancer la mesure', href: `${moniteurs}#lancer` }],
     };
@@ -38,7 +42,7 @@ function lire(a: Alerte, ouvert?: number): AlerteLue {
   const recues = m.valides ? `${pluriel(m.valides, 'réponse')} ${m.valides > 1 ? 'reçues sont gardées' : 'reçue est gardée'}.` : "Aucune réponse n'a été reçue.";
   const tard = partieEnRetard(m) ? [retard(m.prevu_le!, m.cree_le)] : [];
   if (a.genre === 'interrompue') return {
-    cle: `interrompue ${m.id}`, ailleurs, sauf: moniteurs, titre: `La mesure du ${dateHeure(m.cree_le)}${pour} s'est arrêtée en route.`,
+    projet: a.projet,    cle: `interrompue ${m.id}`, ailleurs, sauf: moniteurs, titre: `La mesure du ${dateHeure(m.cree_le)}${pour} s'est arrêtée en route.`,
     lignes: [`L'application s'est fermée pendant la mesure. ${recues} Il reste ${pluriel(m.restantes, 'appel')} à faire.`, ...tard],
     gestes: [{ nom: 'Reprendre ou arrêter', href: `${moniteurs}#mesure` }],
   };
@@ -46,6 +50,7 @@ function lire(a: Alerte, ouvert?: number): AlerteLue {
   const comptes = a.causes.filter((c) => c.geste === 'compte');
   return {
     cle: `echec ${m.id}`, ailleurs, sauf: moniteurs, titre: m.valides ? `La mesure du ${dateHeure(m.cree_le)}${pour} est incomplète.` : `La mesure du ${dateHeure(m.cree_le)}${pour} a échoué.`,
+    retirer: a.causes.map((c) => retirable(c.moteur)), projet: a.projet,
     lignes: [...a.causes.map((c) => `${c.quoi} ${c.faire}`), recues, ...tard],
     // Ce qui bloque d'abord : relancer avant de l'avoir réglé échouerait encore.
     gestes: [...(cles.length ? [{ nom: 'Ouvrir les réglages', href: reglages }] : []),

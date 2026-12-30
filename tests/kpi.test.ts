@@ -5,7 +5,7 @@ import { bornes } from '@/kpi/vue';
 
 let n = 0;
 const l = (x: Partial<Ligne> & { rangs?: number[] }): Ligne => ({
-  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], siteCite: false,
+  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], enSource: [],
   mentions: (x.rangs ?? []).map((marque_id, i) => ({ marque_id, rang: i + 1 })), ...x,
 });
 
@@ -28,12 +28,13 @@ describe('statistiques', () => {
 });
 
 describe('KPI', () => {
-  it('compare les marques sur les seuls prompts neutres', () => {
+  it('juge chaque marque sur les questions qui ne la nomment pas', () => {
     // Visibilité égale partout : la part de voix doit rester 50/50 malgré « alternatives à 2 ».
     const lignes = [l({ rangs: [2, 1] }), l({ rangs: [1, 2] }), l({ rangs: [2, 1], nommees: [2] }), l({ rangs: [1], nommees: [2] })];
     expect(partDeVoix(lignes, [1, 2]).map((p) => p.part)).toEqual([0.5, 0.5]);
-    expect(position(lignes, 1)).toBe(1.5);
-    // La présence de la marque suivie garde les prompts qui nomment un concurrent.
+    // La marque 2, redite parce que la question la nomme, ne prend la place de personne : rangs 2, 1, 1, 1.
+    expect(position(lignes, 1)).toBe(1.25);
+    expect(position(lignes, 2)).toBe(1.5);
     expect(presence(lignes, 1)).toMatchObject({ oui: 4, n: 4 });
     expect(presence(lignes, 2)).toMatchObject({ oui: 2, n: 2 });
   });
@@ -41,7 +42,7 @@ describe('KPI', () => {
     expect(domainesCites([l({ domaines: ['a.fr', 'b.fr'] }), l({ domaines: ['a.fr'] })])).toEqual([{ domaine: 'a.fr', reponses: 2 }, { domaine: 'b.fr', reponses: 1 }]);
   });
   it('ne compte pour le site cité que les réponses avec recherche', () => {
-    expect(siteCite([l({ siteCite: true }), l({}), l({ recherche_web: false })])).toMatchObject({ oui: 1, n: 2 });
+    expect(siteCite([l({ enSource: [1] }), l({ enSource: [2] }), l({ recherche_web: false })], 1)).toMatchObject({ oui: 1, n: 2 });
   });
   it('compare les périodes à périmètre constant', () => {
     const avant = [l({ rangs: [1] }), l({})];

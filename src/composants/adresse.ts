@@ -1,5 +1,6 @@
 // Filtres lus et écrits dans l'adresse : une vue se recharge, se garde en favori et revient avec « Précédent ».
 import { MOTEURS, TYPES_PROMPT, type Moteur, type TypePrompt } from '@/base/types';
+import { CAS } from '@/kpi/calcul';
 import type { Filtre } from '@/kpi/filtre';
 
 export type Params = Record<string, string | string[] | undefined>;
@@ -20,8 +21,8 @@ export function lireFiltre(p: Params): Filtre {
   return {
     etat: parmi(p, 'etat', ['citee', 'absente', 'erreur', 'valide', 'sans-vous', 'ensemble', 'devant-vous'] as const), moteur: lireMoteur(p), modele: texte(p, 'modele'), prompt: entier(p, 'prompt'), lancement: entier(p, 'lancement'),
     type: parmi<TypePrompt>(p, 'type', TYPES_PROMPT), site: texte(p, 'site'), url: texte(p, 'url'), requete: texte(p, 'requete'),
-    usage: parmi(p, 'usage', ['citee', 'consultee'] as const), web: parmi(p, 'web', ['oui'] as const), base: parmi(p, 'base', ['organique', 'neutre'] as const),
-    marque: entier(p, 'marque'), rang: entier(p, 'rang'), jour: jour && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : undefined,
+    usage: parmi(p, 'usage', ['citee', 'consultee'] as const), web: parmi(p, 'web', ['oui'] as const), base: parmi(p, 'base', ['organique'] as const),
+    marque: entier(p, 'marque'), rang: entier(p, 'rang'), cas: parmi(p, 'cas', CAS), jour: jour && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : undefined,
   };
 }
 

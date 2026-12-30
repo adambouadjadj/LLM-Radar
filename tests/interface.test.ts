@@ -8,20 +8,24 @@ import { proxy } from '@/proxy';
 
 const net = (points: number, n = true): Ecart => ({ points, bas: points - 0.05, haut: points + 0.05, net: n });
 const m = (nom: string, oui: number, n: number, evolution: Ecart | null = null) => ({ nom, presence: wilson(oui, n)!, evolution });
-const dit = (l: ReturnType<typeof m>[], o = {}) => { const p = phrase(l, 30, o); return [p.presence, p.evolution].filter(Boolean).join(' '); };
+const dit = (l: ReturnType<typeof m>[], o = {}) => { const p = phrase(l, 30, o); return [p.presence, p.evolution].filter(Boolean).join(' ').replace(/\u00a0%/g, '_%'); };
 
 describe('phrase du dashboard', () => {
   it('dit chaque moteur jusqu à quatre, du plus au moins présent', () => {
-    expect(dit([m('C', 3, 30), m('A', 15, 30), m('B', 14, 30)])).toBe('A et B vous citent dans environ une réponse sur deux, C dans une sur dix.');
-    expect(dit([m('A', 27, 30), m('B', 1, 40), m('C', 0, 30), m('D', 30, 30)])).toBe('D vous cite à chaque fois, A vous cite dans environ neuf réponses sur dix, B ne vous cite presque jamais, C ne vous cite jamais.');
+    expect(dit([m('C', 3, 30), m('A', 15, 30), m('B', 14, 30)])).toBe('A vous cite dans 50_% des réponses, B dans 47_%, C dans 10_%.');
+    expect(dit([m('A', 27, 30), m('B', 1, 40), m('C', 0, 30), m('D', 30, 30)])).toBe('D vous cite à chaque fois, A vous cite dans 90_% des réponses, B dans 3_%, C ne vous cite jamais.');
+  });
+  it('donne le vrai compte pour un seul moteur', () => {
+    expect(dit([m('A', 2, 27)], { seul: true })).toBe('A vous cite dans 2 réponses sur 27.');
+    expect(dit([m('A', 1, 28)], { seul: true })).toBe('A vous cite dans 1 réponse sur 28.');
   });
   it('au-delà de quatre, dit le plus haut et le plus bas seulement si le test les sépare', () => {
     const cinq = (a: number, b: number) => [m('A', a, 40), m('B', a, 40), m('C', 12, 40), m('D', 12, 40), m('E', b, 40)];
-    expect(dit(cinq(30, 4))).toBe('A et B vous citent le plus, dans environ trois réponses sur quatre. E le moins, dans une sur dix.');
+    expect(dit(cinq(30, 4))).toBe('A et B vous citent le plus, dans 75_% des réponses. E le moins, dans 10_%.');
     expect(dit(cinq(14, 10))).toBe('Vos 5 moteurs vous citent à peu près autant.');
   });
   it('laisse de côté un moteur qui a trop peu de réponses', () => {
-    expect(dit([m('G', 2, 5), m('O', 10, 20)])).toBe('O vous cite dans environ une réponse sur deux.');
+    expect(dit([m('G', 2, 5), m('O', 10, 20)])).toBe('O vous cite dans 50_% des réponses.');
     expect(dit([m('G', 2, 5), m('O', 1, 9)])).toBe('Trop peu de réponses pour conclure : il en faut au moins 10 par moteur.');
     expect(dit([m('G', 2, 5)], { seul: true })).toBe('5 réponses chez G : trop peu pour conclure, il en faut au moins 10.');
   });
@@ -33,7 +37,7 @@ describe('phrase du dashboard', () => {
     expect(l(net(0.12), net(-0.2), net(0.3))).toBe("Face aux 30 jours d'avant, 3 écarts nets, dont +30 points chez C et \u221220 points chez B.");
   });
   it('ne parle que du moteur choisi', () => {
-    expect(dit([m('A', 15, 30, net(-0.1))], { seul: true, rang: '2e sur 3' })).toBe("A vous cite dans environ une réponse sur deux, 2e sur 3. \u221210 points face aux 30 jours d'avant, écart net.");
+    expect(dit([m('A', 15, 30, net(-0.1))], { seul: true, rang: '2e sur 3' })).toBe("A vous cite dans 15 réponses sur 30, 2e sur 3. \u221210 points face aux 30 jours d'avant, écart net.");
   });
   it('pose les espaces insécables sans changer la longueur', () => {
     const t = 'Moins de 2 500 euros ? « Oui » : 12 345 678 €, en 2026 et 3 nuits';

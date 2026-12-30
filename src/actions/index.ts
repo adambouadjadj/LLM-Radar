@@ -11,6 +11,7 @@ import { reanalyser } from '@/analyse/analyser';
 import { domaineDe } from '@/analyse/domaines';
 import { contient } from '@/analyse/mentions';
 import * as l from '@/execution/lancements';
+import { retirerMoteur } from '@/execution/alertes';
 import { marquerVue } from '@/execution/lecture';
 import { prochainPassage } from '@/execution/planificateur';
 import { assistantDisponible, ficheAvecIA, ficheSansIA, promptsAvecIA, promptsSansIA, type Fiche } from '@/generation/assistant';
@@ -323,10 +324,19 @@ export async function actionMoniteur(_: Etat, f: FormData): Promise<Etat> {
     const m = d.lireMoniteur(n);
     if (!m || m.projet_id !== projet) throw new Error('Moniteur introuvable.');
     if (f.get('quoi') === 'supprimer') executer('DELETE FROM moniteurs WHERE id=?', n);
-    // À la réactivation, on repart du prochain créneau : pas de lancement surprise.
-    else executer('UPDATE moniteurs SET actif=?, prochain_le=? WHERE id=?', m.actif ? 0 : 1, prochainPassage(m.frequence, m.jour, m.heure, new Date()).toISOString(), n);
+    // À la réactivation, on repart du prochain créneau : pas de lancement surprise, ni d'alerte sur un ancien passage.
+    else executer('UPDATE moniteurs SET actif=?, prochain_le=?, manque_le=NULL WHERE id=?', m.actif ? 0 : 1, prochainPassage(m.frequence, m.jour, m.heure, new Date()).toISOString(), n);
     rafraichir(projet);
     return 'Fait.';
+  });
+}
+
+export async function retirerMoteurAction(_: Etat, f: FormData): Promise<Etat> {
+  return essayer(() => {
+    const projet = id.parse(f.get('projet'));
+    retirerMoteur(projet, z.enum(MOTEURS).parse(f.get('moteur')));
+    rafraichir(projet);
+    return 'Moteur retiré des mesures programmées.';
   });
 }
 

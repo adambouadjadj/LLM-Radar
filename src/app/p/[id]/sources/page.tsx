@@ -3,7 +3,8 @@ import { adresse, lireJours, lireMoteur, lirePage } from '@/composants/adresse';
 import { Compte, Filtres, Lien, Seg, Tete, Vide, Zone } from '@/composants/base';
 import { intervalle, nb, pct, pluriel } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
-import { baseSources, chargerDetails, classerRequetes, classerSources, manques, presenceNeutre, type Details, type LigneSource } from '@/kpi/sources';
+import { presence } from '@/kpi/calcul';
+import { baseSources, chargerDetails, classerRequetes, classerSources, manques, type Details, type LigneSource } from '@/kpi/sources';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
@@ -12,14 +13,14 @@ const PAR_PAGE = 100;
 const MIN_BARRE = 10; // En dessous, une barre ferait passer le hasard pour une tendance.
 const VUES = [['', 'Domaines'], ['pages', 'Pages'], ['recherches', 'Recherches']] as const;
 
-// Qui est nommé quand la source est là. Le repère reporte la présence de la marque sur tous les prompts neutres.
+// Qui est nommé quand la source est là. Le repère reporte la présence de la marque sur toutes ces réponses.
 function Parts({ s, repere, concurrents }: { s: LigneSource; repere: number; concurrents: boolean }) {
-  if (s.neutres < MIN_BARRE) return <span className="pale">trop peu de réponses</span>;
-  const aucune = s.neutres - s.vous - s.sansVous;
+  if (s.reponses < MIN_BARRE) return <span className="pale">trop peu de réponses</span>;
+  const aucune = s.reponses - s.vous - s.sansVous;
   return (
     <span className="part" style={{ '--ref': `${repere * 100}%` } as React.CSSProperties} role="img"
       aria-label={`Vous : ${s.vous}, ${concurrents ? `un concurrent sans vous : ${s.sansVous}, ` : ''}aucune marque suivie : ${aucune}. Repère : ${pct(repere)}`}>
-      {[s.vous, s.sansVous, aucune].map((n, i) => n > 0 && <i key={i} className={`p${i + 1}`} style={{ width: `${(n / s.neutres) * 100}%` }} />)}
+      {[s.vous, s.sansVous, aucune].map((n, i) => n > 0 && <i key={i} className={`p${i + 1}`} style={{ width: `${(n / s.reponses) * 100}%` }} />)}
     </span>
   );
 }
@@ -64,8 +65,8 @@ export default async function Sources({ params, searchParams }: PropsPage) {
   const pages = Math.max(1, Math.ceil(total / PAR_PAGE));
   const page = Math.min(pages, lirePage(sp));
   const tranche = <T,>(l: T[]) => l.slice((page - 1) * PAR_PAGE, page * PAR_PAGE);
-  const p = presenceNeutre(base, v.cible.id);
-  const barres = lignes.some((s) => s.neutres >= MIN_BARRE);
+  const p = presence(base, v.cible.id);
+  const barres = lignes.some((s) => s.reponses >= MIN_BARRE);
   const textes = new Map(v.prompts.map((x) => [x.prompt.id, x.prompt.texte]));
 
   const suite = pages > 1 && (
@@ -103,7 +104,7 @@ export default async function Sources({ params, searchParams }: PropsPage) {
       ) : (
         <Zone titre={manque ? 'Là où vous manquez' : choix === 'pages' ? 'Pages citées et consultées' : 'Sites cités et consultés'}
           note={<>
-            {p ? <>Repère : vous êtes nommé <Lien href={vers({ base: 'neutre', etat: 'citee' })}>{nb(p.oui)}</Lien> fois sur <Lien href={vers({ base: 'neutre' })}>{nb(p.n)}</Lien> aux prompts neutres, soit {pct(p.taux)}, {intervalle(p)}. Un prompt neutre ne nomme aucune marque suivie.{barres && ' Le trait vertical reporte ce taux : si votre part s\'arrête avant, vous êtes nommé moins souvent avec cette source. Un petit écart ne prouve rien.'}</> : 'Aucune réponse à un prompt neutre sur la période : les colonnes sur les marques restent vides.'}
+            {p ? <>Repère : vous êtes nommé <Lien href={vers({ etat: 'citee' })}>{nb(p.oui)}</Lien> fois sur <Lien href={vers({})}>{nb(p.n)}</Lien>, soit {pct(p.taux)}, {intervalle(p)}, aux questions qui ne vous nomment pas.{barres && ' Le trait vertical reporte ce taux : si votre part s\'arrête avant, vous êtes nommé moins souvent avec cette source. Un petit écart ne prouve rien.'}</> : 'Aucune réponse avec recherche web sur la période.'}
             {manque && ' Sites tiers présents quand un concurrent est nommé sans vous, du plus fréquent au plus rare.'}
           </>}
           outils={concurrents && sources.length > 0 && <Seg nom="Afficher" valeur={etat.voir ?? ''} options={[['', 'Toutes'], ['manques', 'Là où vous manquez']]} vers={(x) => adresse(chemin, { ...etat, voir: x })} />}>
@@ -111,10 +112,9 @@ export default async function Sources({ params, searchParams }: PropsPage) {
             <>
             {barres && <div className="legende" style={{ marginBottom: 10 }}><span><i className="cle p1" />vous êtes nommé</span>{concurrents && <span><i className="cle p2" />un concurrent, pas vous</span>}<span><i className="cle p3" />aucune marque suivie</span></div>}
             <div className="scroll"><table className="sources">
-              <thead><tr><th>Source</th><th className="num">Citée</th><th className="num">Consultée seulement</th>{barres && <th>Qui est nommé, prompts neutres</th>}<th className="num">Vous nommé</th>{concurrents && <th className="num">Concurrent sans vous</th>}</tr></thead>
+              <thead><tr><th>Source</th><th className="num">Citée</th><th className="num">Consultée seulement</th>{barres && <th>Qui est nommé</th>}<th className="num">Vous nommé</th>{concurrents && <th className="num">Concurrent sans vous</th>}</tr></thead>
               <tbody>{tranche(lignes).map((s) => {
                 const ici = choix === 'pages' ? { url: s.cle } : { site: s.cle };
-                const neutre = { ...ici, base: 'neutre' };
                 return (
                   <tr key={s.cle} className={s.proprietaire?.cible ? 'moi' : undefined}>
                     <td className="source">
@@ -124,8 +124,8 @@ export default async function Sources({ params, searchParams }: PropsPage) {
                     <td className="num" data-nom="Citée">{nombre(s.citee, vers({ ...ici, usage: 'citee' }), `${s.cle} citée`)}</td>
                     <td className="num" data-nom="Consultée seulement">{nombre(s.consultee, vers({ ...ici, usage: 'consultee' }), `${s.cle} consultée sans être citée`)}</td>
                     {barres && <td className="barre">{p && <Parts s={s} repere={p.taux} concurrents={concurrents} />}</td>}
-                    <td className="num" data-nom="Vous nommé">{s.neutres ? <>{nombre(s.vous, vers({ ...neutre, etat: 'citee' }), `vous nommé, avec ${s.cle}`)} sur {nombre(s.neutres, vers(neutre), `prompts neutres avec ${s.cle}`)}</> : '\u2013'}</td>
-                    {concurrents && <td className="num" data-nom="Concurrent sans vous">{s.neutres ? nombre(s.sansVous, vers({ ...neutre, etat: 'sans-vous' }), `un concurrent nommé sans vous, avec ${s.cle}`) : '\u2013'}</td>}
+                    <td className="num" data-nom="Vous nommé">{s.reponses ? <>{nombre(s.vous, vers({ ...ici, etat: 'citee' }), `vous nommé, avec ${s.cle}`)} sur {nombre(s.reponses, vers(ici), `réponses avec ${s.cle}`)}</> : '\u2013'}</td>
+                    {concurrents && <td className="num" data-nom="Concurrent sans vous">{s.reponses ? nombre(s.sansVous, vers({ ...ici, etat: 'sans-vous' }), `un concurrent nommé sans vous, avec ${s.cle}`) : '\u2013'}</td>}
                   </tr>
                 );
               })}</tbody>

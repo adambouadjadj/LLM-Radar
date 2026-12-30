@@ -15,7 +15,7 @@ beforeEach(() => utiliserBase(ouvrir(':memory:')));
 let n = 0;
 // La marque suivie est la 1.
 const fois = (k: number, marques: number[], x: Partial<Ligne> = {}): Ligne[] => Array.from({ length: k }, () => ({
-  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], siteCite: false,
+  id: ++n, prompt_id: 1, lancement_id: 1, repetition: 1, type: 'info', moteur: 'openai', modele: 'm', jour: '2026-12-01', recherche_web: true, nommees: [], domaines: [], consultes: [], enSource: [],
   mentions: marques.map((marque_id, i) => ({ marque_id, rang: i + 1 })), ...x,
 }));
 
@@ -72,11 +72,14 @@ describe('qui est cité, prompt par prompt', () => {
     expect(lire(fois(3, [2, 3]))[0]!.ecart).toMatchObject({ face: [2, 3] });
     expect(lire(fois(6, [1]))[0]!.ecart).toEqual({ points: 1, net: true, face: [] });
   });
-  it('signale un prompt qui nomme une marque, sans écart et en bas', () => {
+  it('ne juge pas une marque sur un prompt qui la nomme', () => {
     const l = lire([...fois(6, [2], { nommees: [2], type: 'concurrent' }), ...fois(6, [1], { prompt_id: 2 }), ...fois(6, [2], { prompt_id: 3 }), ...fois(6, [1], { prompt_id: 4, type: 'marque', nommees: [1] })]);
-    expect(l.map((x) => [x.prompt.id, x.ecart?.points ?? null])).toEqual([[3, -1], [2, 1], [1, null]]);
-    expect(l.map((x) => x.sansVous)).toEqual([6, 0, null]);
-    expect(l[2]!.cases.map((c) => c.soufflee)).toEqual([false, true, false]);
+    expect(l.map((x) => [x.prompt.id, x.ecart?.points ?? null])).toEqual([[3, -1], [1, 0], [2, 1]]);
+    expect(l.map((x) => x.sansVous)).toEqual([6, 0, 0]);
+    expect(l[1]!.cases.map((c) => c.soufflee)).toEqual([false, true, false]);
+  });
+  it('ne donne pas d écart quand le prompt nomme la marque suivie ou tous les concurrents', () => {
+    for (const nommees of [[1], [2, 3]]) expect(lire(fois(6, [2], { nommees }))[0]).toMatchObject({ ecart: null, sansVous: null });
   });
   it('ouvre exactement les réponses comptées, sur toute la démo', () => {
     // Date fixe : les réponses de la démo dépendent du jour.

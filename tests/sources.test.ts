@@ -1,5 +1,6 @@
 // Écran Sources : base de chaque colonne, regroupement, et même compte derrière chaque lien.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { presence } from '@/kpi/calcul';
 import { executer, ouvrir, utiliserBase } from '@/base/connexion';
 import { creerMarque, listerMarques } from '@/base/donnees';
 import { enregistrerMentions, enregistrerSources } from '@/analyse/analyser';
@@ -7,7 +8,7 @@ import { GET } from '@/app/p/[id]/export/route';
 import { lireFiltre } from '@/composants/adresse';
 import { creerDemo } from '@/generation/demo';
 import { filtrer, type Filtre } from '@/kpi/filtre';
-import { baseSources, chargerDetails, classerRequetes, classerSources, clePage, manques, presenceNeutre } from '@/kpi/sources';
+import { baseSources, chargerDetails, classerRequetes, classerSources, clePage, manques } from '@/kpi/sources';
 import { vue } from '@/kpi/vue';
 
 let projet = 0;
@@ -44,7 +45,7 @@ describe('sources', () => {
     repondre('neutre', 'Escale et Nautivoile', [media]);
     repondre('neutre', 'Nautivoile', [['https://media.example/a', false]]);
     repondre('neutre', 'Personne', [media]);
-    // Nomme un concurrent : compte pour la source, pas pour les colonnes sur les marques.
+    // La question nomme Nautivoile : la réponse compte, mais Nautivoile n'y est pas « un concurrent sans vous ».
     repondre('rival', 'Nautivoile', [media]);
     // Écartées : prompt qui nomme la marque, erreur, réponse sans recherche, autre moteur.
     repondre('marque', 'Escale', [media]);
@@ -52,8 +53,8 @@ describe('sources', () => {
     repondre('neutre', 'Nautivoile', [media], { web: 0 });
     repondre('neutre', 'Nautivoile', [media], { moteur: 'openai' });
     const { lignes, base, v } = lire();
-    expect(lignes).toMatchObject([{ cle: 'media.example', citee: 3, consultee: 1, neutres: 3, vous: 1, sansVous: 1 }]);
-    expect(presenceNeutre(base, v.cible.id)).toMatchObject({ oui: 1, n: 3 });
+    expect(lignes).toMatchObject([{ cle: 'media.example', citee: 3, consultee: 1, reponses: 4, vous: 1, sansVous: 1 }]);
+    expect(presence(base, v.cible.id)).toMatchObject({ oui: 1, n: 4 });
   });
   it('écarte partout un prompt qui nomme la marque sans être classé « Marque »', () => {
     repondre('mal', 'Escale', [['https://escale.example/', true], ['https://media.example/', false]]);
@@ -64,7 +65,7 @@ describe('sources', () => {
   });
   it('compte une fois un domaine cité et consulté dans la même réponse', () => {
     repondre('neutre', 'Nautivoile', [['https://media.example/a', true], ['https://media.example/b', false], ['https://media.example/b#bas', false]]);
-    expect(lire().lignes).toMatchObject([{ citee: 1, consultee: 0, neutres: 1 }]);
+    expect(lire().lignes).toMatchObject([{ citee: 1, consultee: 0, reponses: 1 }]);
     expect(lire('pages').lignes).toMatchObject([{ cle: 'https://media.example/a', citee: 1, consultee: 0 }, { cle: 'https://media.example/b', citee: 0, consultee: 1 }]);
   });
   it('regroupe les adresses d une même page', () => {
@@ -98,8 +99,8 @@ describe('sources', () => {
       expect(lignes.length).toBeGreaterThan(4);
       for (const s of lignes) {
         const ici: Filtre = niveau === 'pages' ? { url: s.cle } : { site: s.cle };
-        expect([compte({ ...ici, usage: 'citee' }), compte({ ...ici, usage: 'consultee' }), compte({ ...ici, base: 'neutre' }), compte({ ...ici, base: 'neutre', etat: 'citee' }), compte({ ...ici, base: 'neutre', etat: 'sans-vous' })])
-          .toEqual([s.citee, s.consultee, s.neutres, s.vous, s.sansVous]);
+        expect([compte({ ...ici, usage: 'citee' }), compte({ ...ici, usage: 'consultee' }), compte({ ...ici, base: 'organique' }), compte({ ...ici, base: 'organique', etat: 'citee' }), compte({ ...ici, base: 'organique', etat: 'sans-vous' })])
+          .toEqual([s.citee, s.consultee, s.reponses, s.vous, s.sansVous]);
       }
       for (const q of classerRequetes(base, details)) {
         expect(compte({ requete: q.requete })).toBe(q.reponses);

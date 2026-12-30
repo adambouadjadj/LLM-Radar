@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import type { JourMarques } from '@/kpi/calcul';
 import type { Taux } from '@/kpi/stats';
 import type { PointDuel } from '@/kpi/tableau';
@@ -113,7 +113,7 @@ export function FaceAuxAutres({ points, prompts, marques, mesure, nom, contre }:
             const a = i ? (x(points[i - 1]!.jour) + c) / 2 : g - 6;
             const b = i < points.length - 1 ? (x(points[i + 1]!.jour) + c) / 2 : c + 10;
             return (
-              <g key={p.jour} className="pt" data-tip={[jourLong(p.jour), ...trie(p).map(({ m, v }) => `${m.nom} : ${dire(v)}`), ...(p.prompts < prompts ? [`${p.prompts} prompts sur ${prompts}`] : [])].join('|')}>
+              <g key={p.jour} className="pt" data-a-cote="" data-tip={[jourLong(p.jour), ...trie(p).map(({ m, v }) => `${m.nom} : ${dire(v)}`), ...(p.prompts < prompts ? [`${p.prompts} prompts sur ${prompts}`] : [])].join('|')}>
                 <line x1={c} x2={c} y1={haut} y2={H - bas} /><rect className="col" x={a} y="0" width={Math.max(1, b - a)} height={H} />
               </g>
             );
@@ -158,9 +158,12 @@ function usePlis<T extends { categorie: string }>(lignes: T[]) {
   });
 }
 
+// Le même seuil que la feuille de style : la largeur du bloc ne suffit pas, le menu disparaît sous 940 px et lui rend sa place.
+const ETROIT = '(max-width: 940px)';
+const suivreEtroit = (f: () => void) => { const m = matchMedia(ETROIT); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+
 // Combien de mesures tiennent dans la largeur, et quelle place y prend un trait.
-function disposer(W: number, lignes: LigneEcho[], mesures: number, moteurs: number, colonnes: number) {
-  const mobile = W < 800;
+function disposer(W: number, mobile: boolean, lignes: LigneEcho[], mesures: number, moteurs: number, colonnes: number) {
   // Peu de mesures : la place va au texte des prompts.
   const peu = mesures < 5;
   const taux = colonnes * (mobile ? 58 : 78);
@@ -169,8 +172,8 @@ function disposer(W: number, lignes: LigneEcho[], mesures: number, moteurs: numb
   const separations = (moteurs - 1) * 5;
   const n = Math.max(1, Math.min(mesures, Math.floor(place / (compte * 4 + separations + 12))));
   const pas = Math.max(2, Math.min(9, (place / n - 8 - separations) / compte));
-  // Une date sous chaque mesure, ou une sur deux, sur trois : elles ne se touchent jamais.
-  return { n, peu, pas, dates: Math.ceil(48 / (place / n)), trait: Math.max(1.5, Math.min(5, pas - (pas > 4 ? 2 : 1))) };
+  // Une date sous chaque mesure, ou une sur deux, sur trois : elles ne se touchent jamais, même la dernière, calée à droite.
+  return { n, peu, pas, dates: Math.ceil(60 / (place / n)), trait: Math.max(1.5, Math.min(5, pas - (pas > 4 ? 2 : 1))) };
 }
 
 type PropsEcho = { lignes: LigneEcho[]; mesures: MesureEcho[]; moteurs: { id: string; nom: string }[]; colonnes: Colonne[]; reponses: string; jours: number; moteur?: string };
@@ -178,10 +181,11 @@ type PropsEcho = { lignes: LigneEcho[]; mesures: MesureEcho[]; moteurs: { id: st
 // L'échogramme : une ligne par prompt, une case par mesure, un trait par réponse.
 export function Echogramme({ lignes, mesures, moteurs, colonnes, reponses, jours, moteur }: PropsEcho) {
   const [ref, W] = useLargeur(1100);
+  const mobile = useSyncExternalStore(suivreEtroit, () => matchMedia(ETROIT).matches, () => false);
   const [balaye, setBalaye] = useState(true);
   const [actif, setActif] = useState('0,0');
   useEffect(() => { const h = setTimeout(() => setBalaye(false), 1600); return () => clearTimeout(h); }, []);
-  const { n, peu, pas, dates, trait } = disposer(W, lignes, mesures.length, moteurs.length, colonnes.length);
+  const { n, peu, pas, dates, trait } = disposer(W, mobile, lignes, mesures.length, moteurs.length, colonnes.length);
   const visibles = mesures.slice(-n);
   const groupes = usePlis(lignes);
   const montrees = groupes.flatMap((g) => g.lignes);
@@ -290,7 +294,7 @@ function Grille({ lignes, colonnes, reponses, jours }: Pick<PropsEcho, 'lignes' 
 // Bas de la vue d'ensemble : les taux, ou chaque réponse si au moins quatre mesures de tous les moteurs tiennent à l'écran.
 export function Vues({ vue, vers, tri, ...echo }: PropsEcho & { vue?: 'taux' | 'reponses'; vers: Record<'taux' | 'reponses', string>; tri: ReactNode }) {
   const [ref, W] = useLargeur(0);
-  const tient = W >= 800 && disposer(W, echo.lignes, echo.mesures.length, echo.moteurs.length, echo.colonnes.length).n >= Math.min(4, echo.mesures.length);
+  const tient = W >= 800 && disposer(W, false, echo.lignes, echo.mesures.length, echo.moteurs.length, echo.colonnes.length).n >= Math.min(4, echo.mesures.length);
   // Largeur inconnue avant l'affichage : le choix écrit dans l'adresse est suivi, puis vérifié.
   const traits = W ? tient && (vue ? vue === 'reponses' : innerWidth >= 1800) : vue === 'reponses';
   return (
@@ -372,7 +376,7 @@ export function CourbeDuel({ points, nom, rival, moteur, vers }: { points: Point
           const a = i ? (x(i - 1) + x(i)) / 2 : g;
           const b = i < fin ? (x(i + 1) + x(i)) / 2 : W - d + 6;
           return (
-            <g key={p.jour} className="pt" data-jour={p.jour} data-href={`${vers}&jour=${p.jour}${p.vous.oui ? '&etat=citee' : '&etat=valide'}`}
+            <g key={p.jour} className="pt" data-a-cote="" data-jour={p.jour} data-href={`${vers}&jour=${p.jour}${p.vous.oui ? '&etat=citee' : '&etat=valide'}`}
               data-tip={[jourLong(p.jour), `${nom} : ${pct(p.vous.taux)}, ${intervalle(p.vous)}, ${p.vous.oui} sur ${p.vous.n}`, ...(p.lui && rival ? [`${rival} : ${pct(p.lui.taux)}, ${p.lui.oui} sur ${p.lui.n}`] : []), 'Cliquez pour lire les réponses'].join('|')}>
               <line x1={x(i)} x2={x(i)} y1={haut} y2={H - bas} /><circle cx={x(i)} cy={y(p.vous.taux)} r="5" /><rect className="col" x={a} y="0" width={Math.max(1, b - a)} height={H} />
             </g>

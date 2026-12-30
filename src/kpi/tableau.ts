@@ -1,6 +1,6 @@
 // Ce que le dashboard ajoute aux KPI : quoi regarder en premier, et ce que les moteurs ont en commun. Aucune lecture de base ici.
 import type { Moteur } from '@/base/types';
-import { grouper, neutres, nonSoufflee, organiques, presence, type Ligne } from './calcul';
+import { grouper, organiques, presence, type Ligne } from './calcul';
 import { comparerPeriodes, croiser, type Bouge, type Croise } from './ecarts';
 import { baseSources, classerSources, manques, type LigneSource } from './sources';
 import type { Taux } from './stats';
@@ -50,14 +50,10 @@ export function partages(ms: Pick<Mesure, 'moteur' | 'domaines' | 'presence'>[])
   return [...g.values()].filter((p) => p.moteurs > 0).sort((a, b) => b.moteurs - a.moteurs || plus(b) - plus(a) || a.domaine.localeCompare(b.domaine));
 }
 
-// La marque et un concurrent, jour par jour. Les prompts neutres sont le seul terrain égal pour les deux.
-// Sans concurrent, ou sans prompt neutre, il reste la marque seule sur ses réponses organiques.
+// La marque et un concurrent, jour par jour, chacun sur les questions qui ne le nomment pas : les mêmes taux que partout ailleurs.
 export type PointDuel = { jour: string; vous: Taux; lui: Taux | null };
-export function duelParJour(lignes: Ligne[], cible: number, rival?: number): { points: PointDuel[]; neutre: boolean } {
-  const l = organiques(lignes);
-  const libres = neutres(l);
-  const neutre = rival !== undefined && libres.length > 0;
-  const base = neutre ? libres : nonSoufflee(l, cible);
-  const points = [...grouper(base, (x) => x.jour)].map(([jour, x]) => ({ jour, vous: presence(x, cible)!, lui: neutre ? presence(x, rival) : null }));
-  return { points: points.sort((a, b) => (a.jour < b.jour ? -1 : 1)), neutre };
-}
+export const duelParJour = (lignes: Ligne[], cible: number, rival?: number): PointDuel[] =>
+  [...grouper(organiques(lignes), (x) => x.jour)].flatMap(([jour, x]) => {
+    const vous = presence(x, cible);
+    return vous ? [{ jour, vous, lui: rival === undefined ? null : presence(x, rival) }] : [];
+  }).sort((a, b) => (a.jour < b.jour ? -1 : 1));

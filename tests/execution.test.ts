@@ -11,7 +11,7 @@ import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
 import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
-import { listerAlertes, partieEnRetard } from '@/execution/alertes';
+import { listerAlertes, partieEnRetard, retirerMoteur } from '@/execution/alertes';
 import { annuler, attente, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
 import { aDesReponses, finNonVue, listerEchecs, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
 import { pauses } from '@/moteurs/http';
@@ -453,7 +453,10 @@ describe('alertes', () => {
     `INSERT INTO moniteurs (projet_id, nom, moteurs, repetitions, frequence, prochain_le) VALUES (?, 'M', ?, 1, 'quotidien', ?)`, projet, moteurs, prochain).id;
   const genres = () => listerAlertes(projet).map((a) => a.genre);
 
+  const LOIN = '2099-01-01T00:00:00.000Z';
+
   it('un moteur bloqué reste signalé après lecture, et disparaît une fois relancé', async () => {
+    moniteur('["openai","gemini"]', LOIN);
     repondre = (r) => (r.chemin.includes('gemini') || r.chemin.includes('googleapis') ? { statut: 402, corps: { error: { message: 'credit' } } } : ok('Escale Bleue')(r));
     const id = creerLancement(projet, { moteurs: ['openai', 'gemini'], repetitions: 1, origine: 'manuel' });
     expect(genres()).toEqual([]);
@@ -467,6 +470,7 @@ describe('alertes', () => {
     expect(genres()).toEqual([]);
   });
   it('quelques échecs isolés ne déclenchent rien, une clé refusée oui', async () => {
+    moniteur('["openai"]', LOIN);
     repondre = ok('Escale Bleue');
     const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 5, origine: 'manuel' });
     await executerLancement(id);
@@ -479,6 +483,41 @@ describe('alertes', () => {
     repondre = ok('Escale Bleue');
     await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
     expect(genres()).toEqual([]);
+  });
+  describe('une mesure où Gemini a échoué', () => {
+    let id: number;
+    beforeEach(async () => {
+      moniteur('["openai","gemini"]', LOIN);
+      moniteur('["gemini"]', LOIN);
+      repondre = (r) => (r.chemin.includes('google') ? { statut: 402, corps: { error: { message: 'credit' } } } : ok('Escale Bleue')(r));
+      id = creerLancement(projet, { moteurs: ['openai', 'gemini'], repetitions: 1, origine: 'manuel' });
+      await executerLancement(id);
+      expect(genres()).toEqual(['echec']);
+    });
+    it('ne dit rien si elle date d avant l alerte', () => {
+      executer('UPDATE lancements SET surveille=0');
+      expect(genres()).toEqual([]);
+      // La fin de mesure reste annoncée une fois, avec ses échecs.
+      expect(finNonVue()).toMatchObject({ id, erreurs: 2 });
+    });
+    it('est réglée quand la clé est retirée', () => {
+      enregistrerCle('gemini', null);
+      expect(genres()).toEqual([]);
+      enregistrerCle('gemini', 'cle-essai-gemini');
+      expect(genres()).toEqual(['echec']);
+    });
+    it('est réglée quand plus aucun moniteur actif ne l interroge', () => {
+      executer('UPDATE moniteurs SET actif=0 WHERE id=2');
+      expect(genres()).toEqual(['echec']);
+      executer("UPDATE moniteurs SET moteurs='[\"openai\"]' WHERE id=1");
+      expect(genres()).toEqual([]);
+    });
+    it('« Ne plus utiliser » retire le moteur partout, et met en pause un moniteur qui n avait que lui', () => {
+      expect(retirerMoteur(projet, 'gemini')).toEqual({ retires: 2, pauses: 1 });
+      expect(tous('SELECT moteurs, actif FROM moniteurs ORDER BY id')).toEqual([{ moteurs: '["openai"]', actif: 1 }, { moteurs: '["gemini"]', actif: 0 }]);
+      expect(genres()).toEqual([]);
+      expect(un("SELECT count(*) n FROM reponses WHERE moteur='gemini'")).toEqual({ n: 2 });
+    });
   });
   it('signale une mesure coupée, même depuis un autre projet, mais pas une mesure arrêtée à la main', () => {
     const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
@@ -494,7 +533,7 @@ describe('alertes', () => {
     const m = moniteur('["perplexity"]');
     enregistrerCle('perplexity', null);
     verifierMoniteurs();
-    expect(listerAlertes()).toMatchObject([{ genre: 'manquee', prevue: '2020-01-01T00:00:00.000Z', raison: expect.stringContaining('Clé manquante pour Perplexity'), encore: { genre: 'cle' } }]);
+    expect(listerAlertes()).toMatchObject([{ genre: 'manquee', prevue: '2020-01-01T00:00:00.000Z', raison: expect.stringContaining('Clé manquante pour Perplexity'), encore: { genre: 'cle', moteurs: ['perplexity'] } }]);
     enregistrerCle('perplexity', 'cle-essai-perplexity');
     expect(listerAlertes()).toMatchObject([{ genre: 'manquee', encore: null }]);
     executer('UPDATE moniteurs SET actif=0 WHERE id=?', m);
@@ -537,11 +576,11 @@ describe('démo', () => {
       expect(compte({ base: 'organique', etat: 'citee' })).toBe(m.presence!.oui);
       expect(compte({ base: 'organique' })).toBe(m.presence!.n);
       expect(compte({ etat: 'erreur' })).toBe(m.erreurs);
-      m.rangs.places.forEach((n, i) => expect(compte({ base: 'neutre', rang: i + 1 })).toBe(n));
-      for (const x of m.marques) expect(compte({ base: 'neutre', etat: 'citee', marque: x.marque_id })).toBe(x.reponses);
+      m.rangs.places.forEach((n, i) => expect(compte({ base: 'organique', rang: i + 1 })).toBe(n));
+      for (const x of m.marques) expect(compte({ base: 'organique', etat: 'citee', marque: x.marque_id })).toBe(x.reponses);
       for (const x of m.marques.filter((y) => !y.marque.cible)) {
-        expect(compte({ base: 'neutre', etat: 'ensemble', marque: x.marque_id })).toBe(x.duel.n);
-        expect(compte({ base: 'neutre', etat: 'devant-vous', marque: x.marque_id })).toBe(x.duel.devant);
+        expect(compte({ base: 'organique', etat: 'ensemble', marque: x.marque_id })).toBe(x.duel.n);
+        expect(compte({ base: 'organique', etat: 'devant-vous', marque: x.marque_id })).toBe(x.duel.devant);
       }
       for (const x of m.serie) expect(compte({ base: 'organique', etat: 'citee', jour: x.jour })).toBe(x.presence.oui);
     }

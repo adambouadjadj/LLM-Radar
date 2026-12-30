@@ -24,7 +24,14 @@ export function Bulle() {
     const souris = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       const t = cible(e);
-      if (t) montrer(t.dataset.tip!, e.clientX + 14, e.clientY + 18); else cacher();
+      if (!t) return cacher();
+      montrer(t.dataset.tip!, e.clientX + 14, e.clientY + 18);
+      // Sur une courbe : à gauche du repère et au-dessus de l'axe, pour ne cacher ni la date, ni les noms, ni le bloc voisin.
+      const repere = t.querySelector('line')?.getBoundingClientRect();
+      if (!('aCote' in t.dataset) || !repere) return;
+      const gauche = repere.left - b.offsetWidth - 12;
+      b.style.left = `${gauche >= 8 ? gauche : Math.min(repere.left + 12, innerWidth - b.offsetWidth - 8)}px`;
+      b.style.top = `${Math.max(8, Math.min(e.clientY - b.offsetHeight / 2, repere.bottom - b.offsetHeight - 6))}px`;
     };
     const focus = (e: FocusEvent) => {
       const t = cible(e);

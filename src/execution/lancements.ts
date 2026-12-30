@@ -35,10 +35,10 @@ export function coutUnitaire(m: Moteur): { dollars: number; constate: boolean } 
 export type OptionsLancement = { moteurs: Moteur[]; repetitions: number; origine: 'manuel' | 'planifie' | 'demo'; moniteur?: number; prevu?: string; prompts?: number[] };
 
 // Ce qui empêche une mesure de partir. Relu aussi après coup, pour savoir si un passage manqué peut maintenant être refait.
-export type Empechement = { genre: 'cle' | 'prompts' | 'volume'; message: string };
+export type Empechement = { genre: 'cle' | 'prompts' | 'volume'; message: string; moteurs?: Moteur[] };
 export function empechement(projet: Projet, moteurs: Moteur[], repetitions: number, prompts: number): Empechement | null {
   const sansCle = projet.demo ? [] : moteurs.filter((m) => !lireCle(m));
-  if (sansCle.length) return { genre: 'cle', message: `Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.` };
+  if (sansCle.length) return { genre: 'cle', moteurs: sansCle, message: `Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.` };
   if (!prompts) return { genre: 'prompts', message: 'Aucun prompt actif à lancer.' };
   const total = prompts * moteurs.length * repetitions;
   if (total > MAX_REPONSES) return { genre: 'volume', message: `${total} réponses demandées, le maximum par lancement est ${MAX_REPONSES}.` };
@@ -58,7 +58,7 @@ export function creerLancement(projetId: number, o: OptionsLancement): number {
   nettoyerOrphelins();
   return transaction(() => {
     if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", projetId)) throw new Error('Un lancement est déjà en cours sur ce projet.');
-    const { id } = executer("INSERT INTO lancements (projet_id, moniteur_id, origine, prevu_le, statut, battement, cree_le) VALUES (?,?,?,?,'en_cours',?,?)",
+    const { id } = executer("INSERT INTO lancements (projet_id, moniteur_id, origine, prevu_le, surveille, statut, battement, cree_le) VALUES (?,?,?,?,1,'en_cours',?,?)",
       projetId, o.moniteur ?? null, o.origine, o.prevu ?? null, new Date().toISOString(), new Date().toISOString());
     // Répétitions d'abord : si le lancement s'arrête, chaque prompt a déjà quelques réponses.
     for (let r = 1; r <= o.repetitions; r++) for (const p of prompts) for (const m of moteurs) {

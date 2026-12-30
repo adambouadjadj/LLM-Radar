@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { retirerMoteurAction } from '@/actions';
+import { Envoyer, Formulaire } from './formulaire';
 import { Croix } from './signes';
 
-export type AlerteLue = { cle: string; titre: string; lignes: string[]; gestes: { nom: string; href: string }[]; ailleurs: boolean; sauf?: string };
+export type AlerteLue = { cle: string; titre: string; lignes: string[]; gestes: { nom: string; href: string }[]; ailleurs: boolean; projet: number; retirer?: { id: string; nom: string }[]; sauf?: string };
 
 const Raisons = ({ lignes }: { lignes: string[] }) => <>{lignes.map((l) => <p key={l} className="doux">{l}</p>)}</>;
 
@@ -22,7 +24,12 @@ export function Alertes({ alertes }: { alertes: AlerteLue[] }) {
             : <div><p className="titre"><Croix /><b>{a.titre}</b></p><Raisons lignes={a.lignes} /></div>}
           <div className="outils">{a.gestes.map((g, i) => (g.href.startsWith('https:')
             ? <a key={g.nom} className={i ? 'btn' : 'btn fort'} href={g.href} target="_blank" rel="noreferrer">{g.nom}</a>
-            : <Link key={g.nom} className={i ? 'btn' : 'btn fort'} href={g.href} prefetch={false}>{g.nom}</Link>))}</div>
+            : <Link key={g.nom} className={i ? 'btn' : 'btn fort'} href={g.href} prefetch={false}>{g.nom}</Link>))}
+            {a.retirer?.map((m) => (
+              <Formulaire key={m.id} action={retirerMoteurAction} confirmer={`Ne plus interroger ${m.nom} dans les mesures programmées de ce suivi ? Ses réponses déjà reçues sont gardées. Une mesure programmée qui n'a que lui sera mise en pause.`}>
+                <input type="hidden" name="projet" value={a.projet} /><input type="hidden" name="moteur" value={m.id} /><Envoyer className="btn nu">{`Ne plus utiliser ${m.nom}`}</Envoyer>
+              </Formulaire>
+            ))}</div>
         </div>
       ))}
     </section>

@@ -43,8 +43,10 @@ La présence, la part de voix, les rangs et les sources s'ouvrent sur les répon
 
 ## Lire les chiffres
 
-- La **présence** est la part des réponses qui citent la marque, hors prompts qui contiennent déjà son nom.
+- La **présence** est la part des réponses qui citent la marque, hors questions qui la nomment déjà. Même règle pour chaque concurrent, sur ses propres questions.
 - Elle vient toujours avec un intervalle à 95 % : une IA ne répond pas deux fois pareil. Pour les prompts suivis, il est plutôt trop large que trop étroit. Il ne dit rien des questions non suivies.
+- La **note** sur 100 dit à quelle place la marque apparaît quand elle est nommée. Elle se lit toujours à côté de la présence, et reste masquée sous 10 réponses.
+- **Nommé, source, ou les deux** : une IA peut citer votre site sans vous nommer, ou l'inverse.
 - Les moteurs ne sont jamais additionnés, car ils ne travaillent pas dans les mêmes conditions.
 - Un appel en erreur est exclu des calculs, jamais compté comme une absence.
 

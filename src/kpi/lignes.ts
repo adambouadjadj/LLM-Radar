@@ -27,7 +27,6 @@ export const moteursVus = (projet: number): Moteur[] => {
 export function chargerLignes(projet: number, portee: Portee = {}): Ligne[] {
   const p = parametres(projet, portee);
   const marques = listerMarques(projet);
-  const cible = marques.find((m) => m.cible);
   const nommees = new Map(listerPrompts(projet, true).map((p) => [p.id, [...new Set(trouver(p.texte, marques).map((t) => t.id))]]));
 
   const parReponse = <T extends { reponse_id: number }>(l: T[]) => {
@@ -55,9 +54,22 @@ export function chargerLignes(projet: number, portee: Portee = {}): Ligne[] {
         mentions: (ment.get(r.id) ?? []).map((m) => ({ marque_id: m.marque_id, rang: m.rang })),
         domaines,
         consultes,
-        siteCite: Boolean(cible) && domaines.some((d) => appartientA(d, cible!.domaine)),
+        enSource: marques.filter((m) => domaines.some((d) => appartientA(d, m.domaine))).map((m) => m.id),
       };
     });
+}
+
+// La plus courte période de la liste où la marque est nommée au moins `min` fois, sur les questions qui ne la nomment pas.
+export function periodeSuffisante(projet: number, marque: number, moteur: Moteur, periodes: { jours: number; du: string }[], min: number): number | undefined {
+  const marques = listerMarques(projet);
+  const prompts = listerPrompts(projet, true).filter((p) => p.type !== 'marque' && !trouver(p.texte, marques).some((t) => t.id === marque)).map((p) => p.id);
+  if (!prompts.length || !periodes.length) return undefined;
+  const dates = tous<{ cree_le: string }>(
+    `SELECT l.cree_le FROM lancements l JOIN reponses r ON r.lancement_id = l.id JOIN mentions m ON m.reponse_id = r.id
+     WHERE l.projet_id = ? AND r.statut = 'ok' AND r.moteur = ? AND m.marque_id = ? AND r.prompt_id IN (${prompts.map(() => '?').join(',')}) ORDER BY l.cree_le DESC LIMIT ?`,
+    projet, moteur, marque, ...prompts, min);
+  const derniere = dates.length === min ? jourLocal(new Date(dates.at(-1)!.cree_le)) : undefined;
+  return derniere === undefined ? undefined : periodes.find((p) => p.du <= derniere)?.jours;
 }
 
 // Appels en erreur : jamais dans un taux, mais toujours visibles.
