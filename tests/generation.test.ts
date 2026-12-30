@@ -36,6 +36,15 @@ describe('lecture d un site', () => {
     expect(vues).toHaveLength(1);
     await expect(lireSite('exemple.fr', async (u) => { throw new SansReponse(u.href); })).rejects.toThrow(/^https:\/\/exemple\.fr\/$/);
   });
+  it('ne passe pas en http après un certificat refusé', async () => {
+    const essais = async (certificat: boolean) => {
+      const vues: string[] = [];
+      await lireSite('exemple.fr', async (u) => { vues.push(u.protocol); throw new SansReponse('x', certificat); }).catch(() => {});
+      return vues;
+    };
+    expect(await essais(true)).toEqual(['https:', 'https:']);
+    expect(await essais(false)).toEqual(['https:', 'https:', 'http:']);
+  });
   it('dit la vraie cause d un échec réseau', () => {
     const e = (code: string) => expliquer(Object.assign(new Error('x'), { code }), 'exemple.fr');
     expect(e('ERR_TLS_CERT_ALTNAME_INVALID')).toContain('prévu pour un autre site');

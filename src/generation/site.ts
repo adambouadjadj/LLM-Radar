@@ -22,7 +22,10 @@ export function adressePrivee(ip: string): boolean {
 }
 
 // Aucune page reçue : une autre écriture de l'adresse peut encore marcher. Un refus du site n'en est pas un.
-export class SansReponse extends Error {}
+export class SansReponse extends Error {
+  constructor(message: string, readonly certificat = false) { super(message); }
+}
+const CERTIFICAT = /CERT|SIGNATURE|ISSUER|SSL|TLS/;
 
 // Dit la vraie cause d'un échec réseau, au lieu d'un « pas de réponse » qui n'aide personne.
 export function expliquer(err: NodeJS.ErrnoException, hote: string): string {
@@ -30,7 +33,7 @@ export function expliquer(err: NodeJS.ErrnoException, hote: string): string {
   if (code === 'ENOTFOUND') return `Site introuvable : ${hote}. Vérifiez l'adresse.`;
   if (code === 'EAI_AGAIN') return `Impossible de chercher ${hote}. Vérifiez votre connexion internet.`;
   if (code === 'ERR_TLS_CERT_ALTNAME_INVALID') return `Le certificat de sécurité présenté par ${hote} est prévu pour un autre site.`;
-  if (/CERT|SIGNATURE|ISSUER|SSL|TLS/.test(code)) return `Le certificat de sécurité présenté par ${hote} n'est pas valable.`;
+  if (CERTIFICAT.test(code)) return `Le certificat de sécurité présenté par ${hote} n'est pas valable.`;
   if (code === 'ECONNREFUSED') return `${hote} refuse la connexion.`;
   if (code === 'ECONNRESET') return `${hote} a coupé la connexion.`;
   if (code === 'ABORT_ERR' || code === 'ETIMEDOUT' || err.name === 'TimeoutError') return `${hote} n'a pas répondu à temps.`;
@@ -57,7 +60,7 @@ function ouvrirPage(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
     (url.protocol === 'https:' ? https : http)(url, {
       signal, lookup: resoudre,
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LLMRadar/2.0)', Accept: 'text/html', 'Accept-Language': 'fr,en;q=0.7', 'Accept-Encoding': 'gzip, br, identity' },
-    }, ok).on('error', (err) => ko(/réseau privé/.test(err.message) ? err : new SansReponse(expliquer(err, hote)))).end();
+    }, ok).on('error', (err) => ko(/réseau privé/.test(err.message) ? err : new SansReponse(expliquer(err, hote), CERTIFICAT.test((err as NodeJS.ErrnoException).code ?? '')))).end();
   });
 }
 
@@ -181,6 +184,7 @@ export function adressesPossibles(saisie: string): URL[] {
   if (nom && !precise) {
     const clair = new URL(url);
     clair.protocol = 'http:';
+    clair.username = clair.password = '';
     liste.push(clair);
   }
   return liste;
@@ -188,11 +192,15 @@ export function adressesPossibles(saisie: string): URL[] {
 
 export async function lireSite(saisie: string, lire: (url: URL) => Promise<PageLue> = lirePage): Promise<PageLue> {
   let premiere: SansReponse | undefined;
+  let certificat = false;
   for (const url of adressesPossibles(saisie)) {
+    // Un certificat refusé ne se contourne pas par une lecture non chiffrée.
+    if (certificat && url.protocol === 'http:') continue;
     try {
       return await lire(url);
     } catch (err) {
       if (!(err instanceof SansReponse)) throw err;
+      certificat ||= err.certificat;
       premiere ??= err; // la cause utile est celle de l'adresse saisie
     }
   }
