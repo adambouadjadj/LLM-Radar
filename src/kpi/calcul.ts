@@ -112,9 +112,9 @@ function ecartNet(l: Ligne[], a: number, b: number): boolean {
 }
 
 // Toutes les marques, jour par jour, sur un même ensemble de prompts qui pèsent autant.
-// Une erreur isolée ne retire son prompt que ce jour-là. Un jour trop incomplet est écarté, sans réduire les autres.
+// Un prompt manquant un jour y prend sa moyenne des autres jours gardés : le retirer ferait bouger la courbe
+// sans qu'aucune réponse n'ait changé. Un jour trop incomplet est écarté, sans réduire les autres.
 export type JourMarques = { jour: string; prompts: number; marques: Record<number, { presence: number; part: number | null; position: number | null }> };
-const COUVERTURE = 2 / 3; // part minimale des prompts de référence pour garder un jour
 export function parJour(l: Ligne[], marques: number[]): { points: JourMarques[]; prompts: number; ecartes: number } {
   const base = neutres(l);
   const total = new Set(base.map((x) => x.jour)).size;
@@ -129,21 +129,25 @@ export function parJour(l: Ligne[], marques: number[]): { points: JourMarques[];
     const presents = new Map<number, number>();
     for (const j of jours) for (const p of j.prompts.keys()) presents.set(p, (presents.get(p) ?? 0) + 1);
     reference = new Set([...presents].filter(([, n]) => n * 2 >= jours.length).map(([p]) => p));
-    gardes = jours.filter((j) => reference.size > 0 && [...j.prompts.keys()].filter((p) => reference.has(p)).length >= reference.size * COUVERTURE);
+    gardes = jours.filter((j) => reference.size > 0 && [...j.prompts.keys()].filter((p) => reference.has(p)).length * 3 >= reference.size * 2); // deux tiers au moins
     if (gardes.length * 2 >= jours.length) break;
     // Liste de prompts remplacée en cours de période : on repart des jours les plus récents.
     jours = jours.slice(1);
   }
   const moyenne = (v: number[]) => v.reduce((a, x) => a + x, 0) / v.length;
-  const points = gardes.map(({ jour, prompts }) => {
-    const groupes = [...prompts].filter(([p]) => reference.has(p)).map(([, g]) => g);
-    const mesures = marques.map((id) => {
-      const presence = moyenne(groupes.map((g) => g.filter((x) => nomme(x, id)).length / g.length));
-      const rangs = moyenne(groupes.map((g) => g.reduce((a, x) => a + (rangDe(x, id) ?? 0), 0) / g.length));
-      return { id, presence, position: presence ? rangs / presence : null };
-    });
-    const somme = mesures.reduce((a, m) => a + m.presence, 0);
-    return { jour, prompts: groupes.length, marques: Object.fromEntries(mesures.map((m) => [m.id, { presence: m.presence, part: somme ? m.presence / somme : null, position: m.position }])) };
+  // Par prompt et par jour : part des réponses qui nomment chaque marque, et rang cumulé par réponse.
+  const lire = (g: Ligne[]) => marques.map((id) => ({ presence: g.filter((x) => nomme(x, id)).length / g.length, rangs: g.reduce((a, x) => a + (rangDe(x, id) ?? 0), 0) / g.length }));
+  const moyennes = (l: ReturnType<typeof lire>[]) => marques.map((_, k) => ({ presence: moyenne(l.map((x) => x[k]!.presence)), rangs: moyenne(l.map((x) => x[k]!.rangs)) }));
+  const lus = gardes.map(({ jour, prompts }) => ({ jour, valeurs: new Map([...prompts].filter(([p]) => reference.has(p)).map(([p, g]) => [p, lire(g)])) }));
+  // Un prompt sans aucune réponse dans les jours gardés n'a pas de moyenne : il sort de la référence.
+  const habituel = new Map([...reference].flatMap((p) => {
+    const connus = lus.flatMap((j) => { const v = j.valeurs.get(p); return v ? [v] : []; });
+    return connus.length ? [[p, moyennes(connus)] as const] : [];
+  }));
+  const points = lus.map(({ jour, valeurs }) => {
+    const jourComplet = moyennes([...habituel].map(([p, m]) => valeurs.get(p) ?? m));
+    const somme = jourComplet.reduce((a, m) => a + m.presence, 0);
+    return { jour, prompts: valeurs.size, marques: Object.fromEntries(jourComplet.map((m, k) => [marques[k]!, { presence: m.presence, part: somme ? m.presence / somme : null, position: m.presence ? m.rangs / m.presence : null }])) };
   });
-  return { points, prompts: reference.size, ecartes: total - gardes.length };
+  return { points, prompts: habituel.size, ecartes: total - gardes.length };
 }

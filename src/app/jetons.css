@@ -16,8 +16,8 @@
   --neutre:light-dark(#7D8B84,#74837C);    /* concurrents dans les graphiques */
   --creux:light-dark(#B4BFB9,#3E4B46);     /* absence, piste vide */
   --alerte:light-dark(#8A5A00,#F2B53C);    /* erreur d'appel, toujours avec un mot */
-  --signal:light-dark(#CF0F6A,#FF5AA5);
-  --sur-signal:light-dark(#FFFFFF,#22030F);
+  --signal:light-dark(#00708C,#3CC8E8);
+  --sur-signal:light-dark(#FFFFFF,#02181F);
   --lavis:color-mix(in oklab,var(--signal) 20%,transparent);
 
   --texte:"Martian Grotesk",system-ui,sans-serif;

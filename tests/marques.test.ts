@@ -66,7 +66,8 @@ describe('évolution face aux autres', () => {
     const t = parJour(huit.flatMap((i) => mesure(i, huit, [i])), [1, 2]);
     expect(t).toMatchObject({ prompts: 8, ecartes: 0 });
     expect(t.points.map((p) => p.prompts)).toEqual(Array(8).fill(7));
-    expect(t.points[0]!.marques[1]!.presence).toBeCloseTo(3 / 7);
+    // Rien n'a changé dans les réponses : la courbe reste plate.
+    for (const p of t.points) expect(p.marques[1]!.presence).toBeCloseTo(0.5);
     // Trois prompts seulement : une erreur en laisse deux, le jour reste.
     expect(parJour([1, 2, 3].flatMap((i) => mesure(i, [1, 2, 3], [i])), [1, 2])).toMatchObject({ prompts: 3, ecartes: 0 });
   });
@@ -75,6 +76,29 @@ describe('évolution face aux autres', () => {
     const t = parJour([...complets, ...mesure(4, [1])], [1, 2]);
     expect(t).toMatchObject({ prompts: 8, ecartes: 1 });
     expect(t.points).toEqual(parJour(complets, [1, 2]).points);
+  });
+  it('reste plate quand des prompts sont ajoutés à mi-période', () => {
+    // La marque 1 n'est citée que par les quatre prompts ajoutés au quatrième jour.
+    const cite = (p: number) => (p > 8 ? [1] : [2]);
+    const t = parJour([1, 2, 3, 4, 5, 6].flatMap((i) => [...huit, ...(i > 3 ? [9, 10, 11, 12] : [])].map((p) => r(cite(p), j(jour(i), p)))), [1, 2]);
+    expect(t).toMatchObject({ prompts: 12, ecartes: 0 });
+    expect(t.points.map((p) => p.prompts)).toEqual([8, 8, 8, 12, 12, 12]);
+    for (const p of t.points) expect(p.marques[1]!.presence).toBeCloseTo(1 / 3);
+  });
+  it('reste plate quand les seuls prompts qui citent la marque sont en erreur', () => {
+    const neuf = [...huit, 9];
+    const t = parJour([1, 2, 3, 4].flatMap((i) => neuf.filter((p) => i !== 3 || p > 3).map((p) => r(p <= 3 ? [2, 1] : [2], j(jour(i), p)))), [1, 2]);
+    expect(t).toMatchObject({ prompts: 9, ecartes: 0 });
+    expect(t.points.map((p) => p.prompts)).toEqual([9, 9, 6, 9]);
+    for (const p of t.points) {
+      expect(p.marques[1]!.presence).toBeCloseTo(1 / 3);
+      expect(p.marques[1]!.part).toBeCloseTo(1 / 4);
+      expect(p.marques[1]!.position).toBeCloseTo(2);
+    }
+  });
+  it('garde une vraie variation', () => {
+    const t = parJour([1, 2, 3, 4].flatMap((i) => huit.map((p) => r(i > 2 && p <= 4 ? [1] : [2], j(jour(i), p)))), [1, 2]);
+    expect(t.points.map((p) => p.marques[1]!.presence)).toEqual([0, 0, 0.5, 0.5]);
   });
   it('ne compte pas un prompt ajouté récemment', () => {
     const t = parJour([1, 2, 3].flatMap((i) => mesure(i, i === 3 ? [1, 2, 9] : [1, 2])), [1, 2]);

@@ -79,7 +79,7 @@ export default async function Concurrents({ params, searchParams }: PropsPage) {
             <Zone titre="Évolution face aux autres" note={[
               'Chaque point porte sur un seul jour : regardez la tendance, pas un saut isolé.',
               `Calculé sur ${pluriel(temps.prompts, 'prompt')}, à poids égal.`,
-              temps.points.some((p) => p.prompts < temps.prompts) && 'Certains jours en ont quelques-uns de moins, le détail est dans les valeurs.',
+              temps.points.some((p) => p.prompts < temps.prompts) && 'Un prompt sans réponse un jour y prend sa moyenne des autres jours : le compte est dans les valeurs.',
               temps.ecartes > 0 && `${pluriel(temps.ecartes, 'jour')} ${temps.ecartes > 1 ? 'écartés' : 'écarté'} : trop peu de ces prompts, ou un autre modèle.`,
             ].filter(Boolean).join(' ')}>
               <div className="outils" style={{ marginBottom: 14 }}>

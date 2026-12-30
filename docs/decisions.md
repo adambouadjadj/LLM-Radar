@@ -4,13 +4,15 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Couleur vive : cyan, `#00708C` en clair et `#3CC8E8` en sombre. Remplace le rose | Préférence d'Adam entre rose, cyan et citron | Adam |
+| 2026-12-30 | Évolution face aux autres : un prompt sans réponse un jour y prend sa moyenne des autres jours | Le retirer faisait bouger la courbe sans qu'aucune réponse n'ait changé. Contrepartie : la valeur de ce jour est en partie estimée, et l'écran le dit | Relecture, à valider |
 | 2026-12-30 | Rang jugé net par un test binomial exact à 5 %, dans les mêmes réponses | Deux intervalles séparés ignorent que les marques sont lues ensemble. Avec 4 citations contre 0, le hasard suffit une fois sur huit | Relecture, à valider |
 | 2026-12-30 | Évolution face aux autres : prompts de référence fixes, jours trop incomplets écartés, sans clic vers les réponses | Ne garder que les prompts présents tous les jours viderait la courbe à force d'erreurs isolées. Chaque prompt pèse autant : la courbe n'est pas un simple compte de réponses | Agent, à valider |
 | 2026-12-30 | Appels OpenAI et Perplexity limités à 25 000 tokens écrits | Coût de sortie borné. OpenAI conseille de réserver au moins ce nombre, sinon une réponse peut être coupée et payée pour rien | Relecture, à valider |
 | 2026-12-30 | « Coût connu » plutôt que « Coût réel » | Les appels tronqués sont comptés, mais un délai dépassé, un arrêt ou l'assistant de création peuvent être facturés sans que l'outil le sache | Relecture, à valider |
 | 2026-12-30 | Écriture refusée si la requête ne vient pas d'une page de l'application | Un autre site ou programme ne doit pas lancer d'appels payants | Relecture, à valider |
 | 2026-12-30 | Aucun chiffre ne mélange les moteurs, chaque KPI se lit moteur par moteur | Conditions différentes : une moyenne changerait avec le mélange, pas avec la marque | Agent, à valider |
-| 2026-12-30 | Identité : un trait par réponse, rose réservé à la marque suivie, police Martian Grotesk, thèmes clair et sombre. Palette émeraude abandonnée | Une donnée dense se lit mieux quand une seule couleur porte un sens. Voir [design](../design/README.md) | Agent, à valider |
+| 2026-12-30 | Identité : un trait par réponse, une couleur vive réservée à la marque suivie, police Martian Grotesk, thèmes clair et sombre. Palette émeraude abandonnée | Une donnée dense se lit mieux quand une seule couleur porte un sens. Voir [design](../design/README.md) | Agent, à valider |
 | 2026-12-30 | CSS écrit à la main. Tailwind, Geist et lucide-react retirés | Le design a ses propres jetons, sa police et presque pas d'icônes. Quatre dépendances restent | Agent, à valider |
 | 2026-12-30 | Filtres gardés dans l'adresse | Une vue se recharge, se partage et chaque chiffre ouvre ses réponses | Agent, à valider |
 | 2026-12-30 | L'interface vouvoie | Outil destiné à d'autres utilisateurs | Agent, à valider |
