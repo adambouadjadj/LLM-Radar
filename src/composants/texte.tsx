@@ -4,7 +4,7 @@ import { nettoyerUrl } from '@/analyse/domaines';
 import { trouver, type Entite } from '@/analyse/mentions';
 
 type Numerotee = { numero: number | null; url: string; domaine: string };
-const JETONS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)[^)\n]*\)|\[(?:web:)?(\d{1,3})\]|\*\*([^*\n]+)\*\*|https?:\/\/[^\s)\]>"']+/g;
+const JETONS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)[^)\n]*\)|\[(?:web:)?(\d{1,3})\]|\*\*([^*\n]+)\*\*|https?:\/\/[^\s)\]>"'`]+/g;
 
 const Externe = ({ href, children, nom }: { href: string; children: ReactNode; nom?: string }) => {
   const url = nettoyerUrl(href);

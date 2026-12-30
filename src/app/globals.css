@@ -113,6 +113,7 @@ svg text{font:400 12px var(--texte);fill:var(--encre-3)}
 @keyframes arrive{from{opacity:0;transform:translateY(5px)}}
 
 /* Barres et tableaux */
+.paire{display:grid;gap:28px;align-content:start}
 .barres{display:grid;gap:2px}
 .barres li>*{display:grid;grid-template-columns:minmax(96px,38%) minmax(0,1fr) 52px;gap:12px;align-items:center;min-height:32px;text-decoration:none;width:100%}
 .barres a:hover{background:var(--haut)}
@@ -200,9 +201,16 @@ kbd{font:inherit;font-size:var(--t-1);color:var(--encre-3)}
 
 /* Ultrawide : le classement et les sources passent à droite de l'échogramme */
 @media(min-width:1800px){
-  .large{display:grid;grid-template-columns:minmax(0,1fr) 460px}
+  .large{display:grid;grid-template-columns:minmax(0,1fr) clamp(640px,36vw,960px)}
   .large .cols{--n:1!important;border:0;border-left:1px solid var(--trait);align-content:start}
+  .large .paire{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e-5)}
   .large .cols>*{border:0;border-bottom:1px solid var(--trait);padding-inline:var(--e-5) var(--e-6)}
+}
+@media(min-width:2600px){
+  .large{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .large .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .large .cols>:first-child:nth-last-child(n+3){grid-column:1/-1}
+  .large .cols>:only-child{grid-column:1/-1}
 }
 @media(max-width:1180px){
   :root{--rail:176px}

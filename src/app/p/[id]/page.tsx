@@ -125,21 +125,21 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
               </section>
             )}
             {web.map((m) => (
-              <section key={m.moteur}>
-                <div className="entete"><div><h2>Domaines cités par {nom(m)}</h2><p>{m.domaines.length ? 'Réponses qui citent le domaine en source.' : 'Aucune réponse ne cite de source sur la période.'}</p></div></div>
+              <section key={m.moteur} className="paire">
+                <div><div className="entete"><div><h2>Domaines cités par {nom(m)}</h2><p>{m.domaines.length ? 'Réponses qui citent le domaine en source.' : 'Aucune réponse ne cite de source sur la période.'}</p></div></div>
                 {m.domaines.length > 0 && <Barres lignes={m.domaines.slice(0, 6).map((d) => ({
                   cle: d.domaine, nom: d.domaine, valeur: d.reponses, texte: String(d.reponses), moi: d.domaine === v.cible.domaine,
                   href: adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', source: d.domaine }),
-                }))} />}
+                }))} />}</div>
                 {m.consultes.length > 0 && (
-                  <>
-                    <div className="entete" style={{ marginTop: 28 }}><div><h2>Sites consultés par {nom(m)}</h2>
+                  <div>
+                    <div className="entete"><div><h2>Sites consultés par {nom(m)}</h2>
                       <p>Réponses où sa recherche a renvoyé le site sans que le texte le cite. Ne compte pas dans « Site cité ».{m.consultes.length > 6 && ` 6 sites affichés sur ${nb(m.consultes.length)}.`}</p></div></div>
                     <Barres lignes={m.consultes.slice(0, 6).map((d) => ({
                       cle: d.domaine, nom: d.domaine, valeur: d.reponses, texte: String(d.reponses), moi: d.domaine === v.cible.domaine,
                       href: adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', consulte: d.domaine }),
                     }))} />
-                  </>
+                  </div>
                 )}
               </section>
             ))}

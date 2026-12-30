@@ -72,6 +72,20 @@ describe('Perplexity', () => {
     }));
     expect(r.sources.filter((s) => s.citee).map((s) => s.url)).toEqual(['https://a.example/x']);
   });
+  it('ignore un lien vers un site absent des résultats de recherche', () => {
+    const lire = (text: string) => lireReponsePerplexity(JSON.stringify({ output: [
+      { type: 'search_results', queries: ['q'], results: [{ id: 1, url: 'https://www.a.example/x', title: 'A' }] },
+      { type: 'message', content: [{ type: 'output_text', text }] },
+    ] })).sources.filter((s) => s.citee).map((s) => s.url);
+    expect(lire('Voir https://invente.example/page, https://faux-a.example/ et ![logo](https://a.example/logo.png).')).toEqual([]);
+    // Une autre page d'un site trouvé compte, avec ou sans www.
+    expect(lire('Voir https://a.example/autre.')).toEqual(['https://a.example/autre']);
+    expect(lire('`https://a.example`')).toEqual(['https://a.example']);
+  });
+  it('coupe une adresse collée à une apostrophe ou à un accent grave', () => {
+    expect(liensCites("https://a.example's `https://b.example` 'https://c.example/x' https://d.example/y\u2019s **https://e.example** `https://f.example/z`."))
+      .toEqual(['https://a.example', 'https://b.example', 'https://c.example/x', 'https://d.example/y', 'https://e.example', 'https://f.example/z']);
+  });
   it('signale une réponse sans recherche', () => {
     expect(lireReponsePerplexity(JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'Oui' }] }] })).rechercheWeb).toBe(false);
   });

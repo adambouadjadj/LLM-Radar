@@ -4,6 +4,8 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Perplexity : un lien écrit ne compte comme cité que si son site figure dans les résultats de recherche de la réponse | Un lien peut être inventé ou servir d'exemple | Relecture, à valider |
+| 2026-12-30 | Quand la lecture des sources change, l'historique est recalculé une fois au démarrage, depuis les réponses brutes | Sinon anciennes et nouvelles réponses ne se comparent pas. Aucun appel payant | Agent, à valider |
 | 2026-12-30 | Sites consultés affichés sur le dashboard, à part des domaines cités | Pendant l'essai réel, 2 réponses Perplexity sur 3 ne citaient rien malgré 15 et 30 pages consultées. Mélanger les deux gonflerait « Site cité » | Agent, à valider |
 | 2026-12-30 | Perplexity : un lien écrit dans la réponse compte comme source citée, une page seulement consultée ne compte pas | Constaté sur 3 vraies réponses : le moteur cite par des liens, sans marqueur `[n]` | Agent, à valider |
 | 2026-12-30 | Couleur vive : cyan, `#00708C` en clair et `#3CC8E8` en sombre. Remplace le rose | Préférence d'Adam entre rose, cyan et citron | Adam |

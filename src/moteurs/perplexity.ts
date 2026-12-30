@@ -1,5 +1,6 @@
 // Perplexity, Agent API avec l'outil web_search.
 import { z } from 'zod';
+import { domaineDe } from '@/analyse/domaines';
 import { appeler, lireJson } from './http';
 import { ErreurMoteur, MAX_SORTIE, PLAFOND_ATTEINT, type Demande, type Resultat, type Source } from './types';
 
@@ -25,8 +26,10 @@ export function numerosCites(texte: string): Set<number> {
 }
 
 // Sans consigne de notre part, Perplexity cite souvent par un lien écrit dans le texte, sans marqueur [n].
+// L'hôte s'arrête au premier signe étranger à un nom de domaine. Une image n'est pas une citation.
 export function liensCites(texte: string): string[] {
-  return [...texte.matchAll(/https?:\/\/(?:[^\s()<>\]"]|\([^\s()<>]*\))+/g)].map((m) => m[0].replace(/[.,;:!?'*»]+$/, ''));
+  const sansImages = texte.replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, '');
+  return [...sansImages.matchAll(/https?:\/\/[\p{L}\p{N}.:-]+(?:[/?#](?:[^\s()<>\]"`\u2019\u00ab\u00bb]|\([^\s()<>]*\))*)?/gu)].map((m) => m[0].replace(/[.,;:!?'*]+$/, ''));
 }
 
 export function lireReponsePerplexity(brut: string): Resultat {
@@ -47,7 +50,9 @@ export function lireReponsePerplexity(brut: string): Resultat {
     if (citee || !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: s.title ?? '', citee, ...(s.id !== undefined && { numero: s.id }) });
   }
   // Une même page lue et citée par un lien ne fera qu'une source : les adresses sont rapprochées à l'enregistrement.
-  const liens = liensCites(texte).map((url) => ({ url, titre: '', citee: true }));
+  // Un lien vers un site que la recherche n'a pas renvoyé peut être inventé ou servir d'exemple : il ne compte pas.
+  const trouves = new Set([...sources.keys()].map(domaineDe));
+  const liens = liensCites(texte).filter((url) => trouves.has(domaineDe(url))).map((url) => ({ url, titre: '', citee: true }));
   return {
     texte, brut, sources: [...sources.values(), ...liens],
     requetes: [...new Set(recherches.flatMap((e) => e.queries ?? []))],

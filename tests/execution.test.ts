@@ -9,6 +9,7 @@ import { base, executer, ouvrir, tous, un, utiliserBase } from '@/base/connexion
 import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
 import { reanalyser } from '@/analyse/analyser';
+import { relireSources } from '@/analyse/relire';
 import { annuler, creerLancement, executerLancement, nettoyerOrphelins, reprendre } from '@/execution/lancements';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
@@ -120,6 +121,26 @@ describe('lancement', () => {
     await executerLancement(creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' }));
     expect(tous('SELECT titre, citee, numero FROM sources ORDER BY id')).toEqual([{ titre: 'Accueil', citee: 1, numero: 1 }, { titre: 'M', citee: 0, numero: 2 }]);
     expect(vue(projet, 7).moteurs[0]!.siteCite).toMatchObject({ oui: 1, n: 1 });
+  });
+
+  it('recalcule une seule fois les sources déjà enregistrées, sans appel', async () => {
+    repondre = ok('Voir https://media.example/a');
+    await executerLancement(creerLancement(projet, { moteurs: ['openai', 'perplexity'], repetitions: 1, origine: 'manuel' }));
+    const lire = () => tous('SELECT reponse_id, url, domaine, titre, citee, numero FROM sources ORDER BY reponse_id, url');
+    const attendu = lire();
+    const appels = recus.length;
+    executer('UPDATE sources SET citee = 1 - citee');
+    executer("INSERT INTO sources (reponse_id, url, domaine, citee) SELECT id, 'https://invente.example/', 'invente.example', 1 FROM reponses");
+    // Un brut illisible garde ses sources.
+    const abimee = un<{ id: number }>("SELECT id FROM reponses WHERE moteur='openai' ORDER BY id")!.id;
+    executer("UPDATE reponses SET brut='{' WHERE id=?", abimee);
+    const garde = tous('SELECT * FROM sources WHERE reponse_id=?', abimee);
+    expect(relireSources()).toBe(tous("SELECT id FROM reponses WHERE statut='ok'").length - 1);
+    const sain = (l: unknown[]) => (l as { reponse_id: number }[]).filter((s) => s.reponse_id !== abimee);
+    expect(sain(lire())).toEqual(sain(attendu));
+    expect(tous('SELECT * FROM sources WHERE reponse_id=?', abimee)).toEqual(garde);
+    expect(relireSources()).toBe(0);
+    expect(recus).toHaveLength(appels);
   });
 
   it('compte à part un site consulté sans être cité', async () => {
