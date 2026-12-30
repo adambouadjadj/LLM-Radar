@@ -4,7 +4,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
-| 2026-12-30 | Pas de tarif lent chez les fournisseurs (réponses en plusieurs heures contre une remise) : les mesures restent au tarif normal | Voir vite un résultat compte plus qu'environ 2 $ d'économie par mois | Adam |
+| 2026-12-30 | Pas de tarif lent chez les fournisseurs (réponses en plusieurs heures contre une remise) : les mesures restent au tarif normal | Voir vite un résultat compte plus que l'économie | Adam |
 | 2026-12-30 | Une mesure en échec, coupée ou pas partie s'affiche en haut de tous les écrans, avec la cause et le geste qui la règle. Pas de bouton « Fermer » : l'alerte se calcule depuis la base et disparaît quand c'est réglé, ou à la mesure suivante | Une alerte qu'on peut fermer sans la régler laisse un trou dans le suivi | Agent, à valider |
 | 2026-12-30 | L'alerte d'échec se déclenche si un moteur est bloqué (clé, crédit, plafond, modèle, pays) ou si au moins 1 appel sur 5 d'un moteur a échoué. En dessous, l'annonce de fin suffit | Quelques pannes isolées ne changent pas la lecture, une alerte permanente ne se lit plus | Agent, à valider |
 | 2026-12-30 | Une mesure programmée partie plus de 15 minutes après l'heure le dit dans l'annonce de fin, sans alerte à régler | Elle a eu lieu, il n'y a rien à relancer | Agent, à valider |
