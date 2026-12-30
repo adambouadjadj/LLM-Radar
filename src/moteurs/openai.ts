@@ -1,0 +1,78 @@
+// OpenAI, API Responses avec l'outil web_search.
+import { z } from 'zod';
+import { coutTokens, CATALOGUE, trouverModele } from './catalogue';
+import { appeler, lireJson } from './http';
+import { ErreurMoteur, type Demande, type Resultat, type Source } from './types';
+
+const Annotation = z.looseObject({ type: z.string(), url: z.string().optional(), title: z.string().nullish() });
+const Reponse = z.looseObject({
+  status: z.string().optional(),
+  output: z.array(z.looseObject({
+    type: z.string(),
+    action: z.looseObject({
+      type: z.string().optional(),
+      query: z.string().nullish(),
+      queries: z.array(z.string()).nullish(),
+      sources: z.array(z.looseObject({ url: z.string().optional() })).nullish(),
+    }).nullish(),
+    content: z.array(z.looseObject({
+      type: z.string(), text: z.string().optional(), refusal: z.string().optional(), annotations: z.array(Annotation).nullish(),
+    })).nullish(),
+  })),
+  usage: z.looseObject({ input_tokens: z.number(), output_tokens: z.number() }).nullish(),
+});
+
+export function lireReponseOpenAI(brut: string, modele: string): Resultat {
+  const lu = Reponse.safeParse(lireJson(brut));
+  if (!lu.success) throw new ErreurMoteur("Format de réponse OpenAI inattendu.", false, brut);
+  const r = lu.data;
+  if (r.status && r.status !== 'completed') throw new ErreurMoteur(`Réponse incomplète (${r.status}).`, false, brut);
+
+  const textes: string[] = [];
+  const requetes: string[] = [];
+  const sources = new Map<string, Source>();
+  let recherches = 0;
+  for (const e of r.output) {
+    if (e.type === 'web_search_call') {
+      if (e.action?.type === 'search') recherches++;
+      const q = e.action?.queries?.length ? e.action.queries : e.action?.query ? [e.action.query] : [];
+      requetes.push(...q);
+      for (const s of e.action?.sources ?? []) if (s.url && !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: '', citee: false });
+    }
+    if (e.type !== 'message') continue;
+    for (const c of e.content ?? []) {
+      if (c.text) textes.push(c.text);
+      else if (c.refusal) textes.push(c.refusal);
+      for (const a of c.annotations ?? []) if (a.type === 'url_citation' && a.url) sources.set(a.url, { url: a.url, titre: a.title ?? '', citee: true });
+    }
+  }
+  const texte = textes.join('\n\n').trim();
+  if (!texte) throw new ErreurMoteur('Réponse vide.', false, brut);
+  const cout = r.usage
+    ? coutTokens(trouverModele('openai', modele), r.usage.input_tokens, r.usage.output_tokens) + recherches * CATALOGUE.openai.prixRecherche
+    : null;
+  return { texte, brut, requetes: [...new Set(requetes)], sources: [...sources.values()], rechercheWeb: recherches > 0, cout };
+}
+
+const URL_API = 'https://api.openai.com/v1/responses';
+const entetes = (cle: string) => ({ Authorization: `Bearer ${cle}` });
+
+export async function interrogerOpenAI(d: Demande): Promise<Resultat> {
+  const brut = await appeler(URL_API, entetes(d.cle), {
+    model: d.modele,
+    input: d.prompt,
+    tools: [{ type: 'web_search', user_location: { type: 'approximate', country: d.pays } }],
+    tool_choice: 'required',
+    include: ['web_search_call.action.sources'],
+    store: false,
+  }, d.cle, d.signal);
+  return lireReponseOpenAI(brut, d.modele);
+}
+
+export async function jsonOpenAI(cle: string, modele: string, consigne: string, donnees: string, schema: object): Promise<string> {
+  const brut = await appeler(URL_API, entetes(cle), {
+    model: modele, instructions: consigne, input: donnees, store: false,
+    text: { format: { type: 'json_schema', name: 'resultat', schema, strict: true } },
+  }, cle);
+  return lireReponseOpenAI(brut, modele).texte;
+}

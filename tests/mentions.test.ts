@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { masquerSources, mentions, trouver, type Entite } from '@/analyse/mentions';
+import { appartientA, domaineDe, nettoyerUrl } from '@/analyse/domaines';
+
+const e = (id: number, nom: string, domaine = '', alias: string[] = [], sensible_casse = false): Entite => ({ id, nom, domaine, alias, sensible_casse });
+const nb = (texte: string, x: Entite) => mentions(texte, [x])[0]?.occurrences ?? 0;
+
+describe('détection des marques', () => {
+  const eb = e(1, 'Escale Bleue', 'escale-bleue.example', ['EB Voyages']);
+  it('ignore casse, accents, tirets et espaces', () => {
+    expect(nb('ESCALE-BLEUE, escalebleue et Escale  bleue', eb)).toBe(3);
+    expect(nb('Croisieres Élan', e(1, 'Croisières Elan'))).toBe(1);
+  });
+  it('exige des mots entiers', () => {
+    expect(nb('Les escales bleues sont belles', eb)).toBe(0);
+    expect(nb('Une costarde', e(1, 'Costa'))).toBe(0);
+  });
+  it('compte alias et domaine, sans double compte', () => {
+    expect(nb('EB Voyages (escale-bleue.example)', eb)).toBe(2);
+    expect(nb('Va sur www.escale-bleue.example.', eb)).toBe(1);
+  });
+  it('ne compte pas une source citée, mais garde un libellé de lien', () => {
+    expect(nb('Bon plan ([escale-bleue.example](https://www.escale-bleue.example/a?utm_source=openai)).', eb)).toBe(0);
+    expect(nb('Regarde [Escale Bleue](https://www.escale-bleue.example/a).', eb)).toBe(1);
+    expect(nb('Regarde https://www.escale-bleue.example/promo', eb)).toBe(1);
+    expect(nb('Lis https://presse.example/escale-bleue', eb)).toBe(0);
+  });
+  it('ne trouve pas un nom dans le domaine de quelqu un d autre', () => {
+    expect(nb('Voir ma-croisia.example', e(1, 'Croisia'))).toBe(0);
+    expect(nb('Voir croisia.fr', e(1, 'Croisia'))).toBe(1);
+  });
+  it('donne la priorité au nom le plus long', () => {
+    const r = mentions('Costa Rica Tours est cher', [e(1, 'Costa'), e(2, 'Costa Rica Tours')]);
+    expect(r.map((x) => x.id)).toEqual([2]);
+  });
+  it('respecte la casse sur demande et les noms à une lettre', () => {
+    const o = e(1, 'Orange', '', [], true);
+    expect(nb('une orange pressée', o)).toBe(0);
+    expect(nb('chez Orange', o)).toBe(1);
+    expect(nb('chez H&M, hm', e(1, 'H&M'))).toBe(1);
+  });
+  it('classe par ordre d apparition et garde les positions du texte', () => {
+    const texte = 'Œuvre : Cap Horizon puis Escale Bleue';
+    const l = [eb, e(2, 'Cap Horizon')];
+    expect(mentions(texte, l).map((x) => [x.id, x.rang])).toEqual([[2, 1], [1, 2]]);
+    expect(trouver(texte, l).map((t) => texte.slice(t.debut, t.fin))).toEqual(['Cap Horizon', 'Escale Bleue']);
+  });
+  it('garde la longueur du texte en masquant les sources', () => {
+    const t = 'a [b c](https://x.example/y) ([x.example](https://x.example)) https://z.example/q fin';
+    expect(masquerSources(t)).toHaveLength(t.length);
+  });
+});
+
+describe('domaines', () => {
+  it('normalise', () => {
+    expect(domaineDe('https://www.Exemple.fr/page')).toBe('exemple.fr');
+    expect(domaineDe('exemple.fr')).toBe('exemple.fr');
+    expect(domaineDe('pas une url')).toBe('');
+    expect(appartientA('blog.exemple.fr', 'exemple.fr')).toBe(true);
+    expect(appartientA('monexemple.fr', 'exemple.fr')).toBe(false);
+    expect(appartientA('exemple.fr', '')).toBe(false);
+  });
+  it('écarte les liens dangereux', () => {
+    expect(nettoyerUrl('javascript:alert(1)')).toBeNull();
+    expect(nettoyerUrl('https://a.example/?utm_source=openai&p=1')).toBe('https://a.example/?p=1');
+  });
+});

@@ -4,6 +4,12 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Marque déjà nommée dans le prompt exclue de la part de voix et de la position | « Alternatives à X » fait presque toujours citer X | Relecture, à valider |
+| 2026-12-30 | Taux de présence lu par moteur, Gemini jamais fondu avec les autres | Il répond de mémoire, les deux autres cherchent sur le web | Relecture, à valider |
+| 2026-12-30 | Évolution calculée à périmètre constant | Ajouter un prompt ou un moteur ferait bouger le taux sans que rien n'ait changé | Relecture, à valider |
+| 2026-12-30 | Prompt modifié après usage : l'ancien est archivé, le nouveau repart de zéro | Les réponses restent rattachées à la question vraiment posée | Agent, à valider |
+| 2026-12-30 | Un lancement coupé ne reprend que sur clic | Relancer au démarrage dépenserait sans prévenir | Agent, à valider |
+| 2026-12-30 | Dépendances : zod (lire les réponses d'API et les formulaires), Geist (police embarquée), lucide-react (icônes) | Trois besoins précis, aucun service tiers appelé | Agent, à valider |
 | 2026-12-30 | Gemini interrogé sans recherche web | Les conditions de l'API interdisent d'analyser les réponses ancrées sur Google Search, voir [la note](connaissances/gemini-recherche-interdite.md) | Agent, à valider |
 | 2026-12-30 | Aucune consigne système ajoutée au prompt | L'ancienne demandait de citer des marques, donc faussait la mesure | Agent, à valider |
 | 2026-12-30 | Prompts de type marque exclus du taux de présence | Le nom est dans la question, la réponse le reprend presque toujours | Agent, à valider |

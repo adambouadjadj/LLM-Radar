@@ -1,0 +1,68 @@
+// Perplexity, Agent API avec l'outil web_search.
+import { z } from 'zod';
+import { appeler, lireJson } from './http';
+import { ErreurMoteur, type Demande, type Resultat, type Source } from './types';
+
+const Reponse = z.looseObject({
+  status: z.string().optional(),
+  output: z.array(z.looseObject({
+    type: z.string(),
+    queries: z.array(z.string()).nullish(),
+    results: z.array(z.looseObject({ id: z.number().optional(), url: z.string(), title: z.string().nullish() })).nullish(),
+    content: z.array(z.looseObject({ type: z.string(), text: z.string().optional() })).nullish(),
+  })),
+  usage: z.looseObject({ cost: z.looseObject({ total_cost: z.number() }).nullish() }).nullish(),
+});
+
+// Marqueurs de citation dans le texte : [1], [web:1], [1, 2].
+export function numerosCites(texte: string): Set<number> {
+  const n = new Set<number>();
+  for (const m of texte.matchAll(/\[((?:web:)?\d+(?:\s*,\s*(?:web:)?\d+)*)\]/g)) {
+    for (const p of m[1]!.split(',')) n.add(Number(p.replace(/\D/g, '')));
+  }
+  return n;
+}
+
+export function lireReponsePerplexity(brut: string): Resultat {
+  const lu = Reponse.safeParse(lireJson(brut));
+  if (!lu.success) throw new ErreurMoteur('Format de réponse Perplexity inattendu.', false, brut);
+  const r = lu.data;
+  if (r.status && r.status !== 'completed') throw new ErreurMoteur(`Réponse incomplète (${r.status}).`, false, brut);
+
+  const texte = r.output.filter((e) => e.type === 'message').flatMap((e) => e.content ?? []).map((c) => c.text ?? '').join('\n\n').trim();
+  if (!texte) throw new ErreurMoteur('Réponse vide.', false, brut);
+  const recherches = r.output.filter((e) => e.type === 'search_results');
+  const cites = numerosCites(texte);
+  const sources = new Map<string, Source>();
+  for (const s of recherches.flatMap((e) => e.results ?? [])) {
+    const citee = s.id !== undefined && cites.has(s.id);
+    if (citee || !sources.has(s.url)) sources.set(s.url, { url: s.url, titre: s.title ?? '', citee });
+  }
+  return {
+    texte, brut, sources: [...sources.values()],
+    requetes: [...new Set(recherches.flatMap((e) => e.queries ?? []))],
+    rechercheWeb: recherches.length > 0,
+    cout: r.usage?.cost?.total_cost ?? null,
+  };
+}
+
+const URL_API = 'https://api.perplexity.ai/v1/agent';
+const entetes = (cle: string) => ({ Authorization: `Bearer ${cle}` });
+
+export async function interrogerPerplexity(d: Demande): Promise<Resultat> {
+  const brut = await appeler(URL_API, entetes(d.cle), {
+    model: d.modele,
+    input: d.prompt,
+    max_steps: 3,
+    tools: [{ type: 'web_search', user_location: { country: d.pays } }],
+  }, d.cle, d.signal);
+  return lireReponsePerplexity(brut);
+}
+
+export async function jsonPerplexity(cle: string, modele: string, consigne: string, donnees: string, schema: object): Promise<string> {
+  const brut = await appeler(URL_API, entetes(cle), {
+    model: modele, instructions: consigne, input: donnees,
+    response_format: { type: 'json_schema', json_schema: { name: 'resultat', schema } },
+  }, cle);
+  return lireReponsePerplexity(brut).texte;
+}

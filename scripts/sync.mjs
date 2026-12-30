@@ -17,8 +17,8 @@ const MAX_CONTEXTE = 9_500;
 const MAX_TAILLE = 5_000_000;
 
 const NOMS_SUSPECTS = [
-  /(^|\/)\.env(\.[^/]+)?$/i,
-  /(^|\/)data\//i,
+  /(^|\/)\.env(\.(?!example$)[^/]+)?$/i,
+  /^data\//i,
   /(^|\/)(cles|\.termes-prives)(\.json)?$/i,
   /\.(pem|key|p12|pfx|sqlite3?|db)$/i,
 ];
@@ -87,7 +87,10 @@ function synchroniser(alertes, infos) {
     const [avance, retard] = git(['rev-list', '--left-right', '--count', `HEAD...${distante}`]).sortie.split(/\s+/).map(Number);
     if (retard && avance) alertes.push(`${e.branche} a divergé (${avance} commit(s) ici, ${retard} sur GitHub). Rien n'a été fusionné.`);
     else if (retard && e.modifs.length) alertes.push(`${e.branche} a ${retard} commit(s) de retard, non récupérés à cause des modifications locales.`);
-    else if (retard) {
+    // Du code qui se lance tout seul (hooks, scripts) n'est jamais récupéré sans relecture.
+    else if (retard && git(['diff', '--name-only', 'HEAD', distante, '--', 'scripts', '.claude', 'AGENTS.md', 'CLAUDE.md', 'package.json']).sortie) {
+      alertes.push(`${e.branche} a ${retard} commit(s) de retard qui touchent scripts ou réglages. À relire puis récupérer : git merge --ff-only origin/${e.branche}`);
+    } else if (retard) {
       const r = git(['merge', '--ff-only', '--quiet', distante]);
       if (r.ok) infos.push(`${e.branche} mise à jour (${retard} commit(s)).`);
       else alertes.push(`${e.branche} n'a pas pu être mise à jour : ${r.erreur}`);
@@ -145,11 +148,13 @@ function termesPrives() {
 }
 
 // N'affiche jamais la valeur trouvée, seulement le fichier et le type.
-function chercherSecrets() {
+function chercherSecrets(sha, branche) {
   const trouves = new Set();
   const prives = termesPrives();
   const nom = (f) => { if (NOMS_SUSPECTS.some((m) => m.test(f))) trouves.add(`${f} : nom de fichier sensible`); };
-  const texte = (f, t) => {
+  const texte = (f, brut) => {
+    // Sans octets nuls : un fichier UTF-16 (fréquent sous Windows) échapperait sinon aux motifs.
+    const t = brut.replaceAll('\0', '');
     for (const [type, motif] of CONTENUS_SUSPECTS) if (motif.test(t)) trouves.add(`${f} : ${type}`);
     const bas = t.toLowerCase();
     if (prives.some((p) => bas.includes(p))) trouves.add(`${f} : terme privé de ce poste`);
@@ -161,7 +166,8 @@ function chercherSecrets() {
       else if (l.startsWith('+')) texte(fichier, l.slice(1));
     }
   };
-  const plage = ['HEAD', '--not', '--remotes=origin'];
+  texte('nom de branche', branche);
+  const plage = [sha, '--not', '--remotes=origin'];
   const options = ['--no-color', '--no-ext-diff', '--no-textconv', '--text', '-U0'];
   patch(exiger(git(['log', '-p', '-m', ...options, '--format=', ...plage]), 'Lecture des commits'));
   lignes(exiger(git(['log', '-m', '--name-only', '--diff-filter=d', '--format=', ...plage]), 'Lecture des commits')).forEach(nom);
@@ -183,7 +189,7 @@ function refuser(message) {
 }
 
 function secrets() {
-  const trouves = chercherSecrets();
+  const trouves = chercherSecrets('HEAD', etat().branche);
   if (trouves.length) refuser(`ne pas commiter ni pousser.\n${trouves.map((t) => `- ${t}`).join('\n')}`);
   else console.log('Aucun secret ni terme privé détecté.');
 }
@@ -192,16 +198,18 @@ function pousser() {
   const e = etat();
   if (e.conflit) return refuser('fusion ou conflit en cours.');
   if (!e.branche.startsWith(PREFIXE)) return refuser(`seules les branches ${PREFIXE}... sont poussées ici (branche actuelle : ${e.branche || 'aucune'}).`);
-  const trouves = chercherSecrets();
-  if (trouves.length) return refuser(`rien n'est parti.\n${trouves.map((t) => `- ${t}`).join('\n')}`);
   const fetch = recupere();
   if (!fetch.ok) return refuser(`GitHub injoignable, le travail commité reste sur ce PC. ${fetch.erreur}`);
+  // Le commit contrôlé est exactement celui qui part, même si la branche bouge entre-temps.
+  const sha = exiger(git(['rev-parse', 'HEAD']), 'Lecture du commit');
+  const trouves = chercherSecrets(sha, e.branche);
+  if (trouves.length) return refuser(`rien n'est parti.\n${trouves.map((t) => `- ${t}`).join('\n')}`);
   const distante = `refs/remotes/origin/${e.branche}`;
-  if (existe(distante) && !git(['merge-base', '--is-ancestor', distante, 'HEAD']).ok) return refuser(`${e.branche} contient sur GitHub des commits absents ici. Les récupérer d'abord.`);
+  if (existe(distante) && !git(['merge-base', '--is-ancestor', distante, sha]).ok) return refuser(`${e.branche} contient sur GitHub des commits absents ici. Les récupérer d'abord.`);
   const ref = `refs/heads/${e.branche}`;
-  const r = git(['push', '--no-follow-tags', '--set-upstream', 'origin', `${ref}:${ref}`], { timeout: 120_000 });
+  const r = git(['push', '--no-follow-tags', '--set-upstream', 'origin', `${sha}:${ref}`], { timeout: 120_000 });
   if (!r.ok) return refuser(`le push a échoué. ${r.erreur}`);
-  console.log(`${e.branche} est sur GitHub (${git(['rev-parse', '--short', 'HEAD']).sortie}).`);
+  console.log(`${e.branche} est sur GitHub (${sha.slice(0, 7)}).`);
   const reste = resteAFaire(etat());
   if (reste.length) console.log(`Encore seulement sur ce PC : ${reste.join(', ')}.`);
 }

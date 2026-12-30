@@ -1,0 +1,75 @@
+// Réponses recopiées de la forme donnée par les docs officielles (docs/connaissances/api-moteurs.md).
+import { describe, expect, it } from 'vitest';
+import { lireReponseGemini } from '@/moteurs/gemini';
+import { lireReponseOpenAI } from '@/moteurs/openai';
+import { lireReponsePerplexity, numerosCites } from '@/moteurs/perplexity';
+import { masquer } from '@/moteurs/http';
+
+const openai = (extra: object = {}) => JSON.stringify({
+  id: 'resp_1', status: 'completed',
+  output: [
+    { type: 'reasoning', id: 'rs_1', summary: [] },
+    { type: 'web_search_call', id: 'ws_1', status: 'completed', action: { type: 'search', queries: ['croisière', 'croisière'], sources: [{ type: 'url', url: 'https://a.example' }, { type: 'url', url: 'https://b.example' }] } },
+    { type: 'web_search_call', id: 'ws_2', status: 'completed', action: { type: 'open_page', url: 'https://a.example' } },
+    { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Bonjour', annotations: [{ type: 'url_citation', start_index: 0, end_index: 3, url: 'https://a.example', title: 'A' }] }] },
+  ],
+  usage: { input_tokens: 1_000_000, output_tokens: 100_000, total_tokens: 1_100_000 }, ...extra,
+});
+
+describe('OpenAI', () => {
+  it('lit texte, requêtes, sources citées ou consultées, et coût', () => {
+    const r = lireReponseOpenAI(openai(), 'gpt-6.2-sol');
+    expect(r).toMatchObject({ texte: 'Bonjour', requetes: ['croisière'], rechercheWeb: true });
+    expect(r.sources).toEqual([{ url: 'https://a.example', titre: 'A', citee: true }, { url: 'https://b.example', titre: '', citee: false }]);
+    expect(r.cout).toBeCloseTo(3.01, 6); // 2 $ + 1 $ + une recherche ; ouvrir une page n'en est pas une
+  });
+  it('refuse une réponse tronquée ou vide en gardant le brut', () => {
+    expect(() => lireReponseOpenAI(openai({ status: 'incomplete' }), 'x')).toThrow(/incomplète/);
+    try {
+      lireReponseOpenAI('{"output":[]}', 'x');
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toMatchObject({ message: 'Réponse vide.', brut: '{"output":[]}' });
+    }
+  });
+});
+
+describe('Perplexity', () => {
+  it('reconnaît les marqueurs de citation', () => {
+    expect([...numerosCites('a [1][web:3] b [4, 5] c [2024 fut] [6](x)')]).toEqual([1, 3, 4, 5, 6]);
+  });
+  it('sépare sources citées et consultées, prend le coût fourni', () => {
+    const r = lireReponsePerplexity(JSON.stringify({
+      status: 'completed', model: 'perplexity/sonar',
+      output: [
+        { type: 'search_results', queries: ['q'], results: [{ id: 1, url: 'https://a.example', title: 'A', snippet: '', date: null }, { id: 2, url: 'https://b.example', title: 'B' }] },
+        { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Oui [2].', annotations: [] }] },
+      ],
+      usage: { input_tokens: 1, output_tokens: 1, cost: { currency: 'USD', total_cost: 0.0023 } },
+    }));
+    expect(r.sources.map((s) => s.citee)).toEqual([false, true]);
+    expect(r).toMatchObject({ cout: 0.0023, rechercheWeb: true });
+  });
+  it('signale une réponse sans recherche', () => {
+    expect(lireReponsePerplexity(JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'Oui' }] }] })).rechercheWeb).toBe(false);
+  });
+});
+
+describe('Gemini', () => {
+  it('ignore les pensées et compte leurs tokens', () => {
+    const r = lireReponseGemini(JSON.stringify({
+      candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'hmm', thought: true }, { text: 'Oui' }] } }],
+      usageMetadata: { promptTokenCount: 0, candidatesTokenCount: 500_000, thoughtsTokenCount: 500_000 },
+    }), 'gemini-3.5-flash-lite');
+    expect(r).toMatchObject({ texte: 'Oui', rechercheWeb: false, cout: 2.5, sources: [] });
+  });
+  it('traite un blocage comme une erreur, pas comme une absence', () => {
+    expect(() => lireReponseGemini('{"promptFeedback":{"blockReason":"SAFETY"}}', 'x')).toThrow(/bloqué/);
+    expect(() => lireReponseGemini('{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"Ou"}]}}]}', 'x')).toThrow(/incomplète/);
+  });
+});
+
+it('masque une clé dans un message d erreur', () => {
+  const m = masquer('Incorrect key: maCleSecrete, sk-ab***yz', 'maCleSecrete');
+  expect(m).toBe('Incorrect key: [clé], [clé]');
+});

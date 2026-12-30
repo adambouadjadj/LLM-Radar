@@ -4,10 +4,11 @@ Mis à jour le 2026-12-30.
 
 ## Où on en est
 
-Refonte en cours, étape 1 de [KICKOFF.md](../KICKOFF.md) : fondations posées, pas encore d'application.
+Étape 2 de [KICKOFF.md](../KICKOFF.md) finie : base SQLite, connecteurs OpenAI, Perplexity et Gemini, détection des marques, KPI, file de lancement, planificateur, mode démo. 42 tests passent sur des réponses simulées. Pas encore d'écran.
 
 ## En attente
 
 | Quoi | Qui |
 | --- | --- |
-| Valider les choix marqués « Agent, à valider » dans [decisions.md](decisions.md) | Adam |
+| Essai avec de vraies clés : aucun appel réel n'a été fait | Adam |
+| Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |

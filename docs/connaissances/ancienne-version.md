@@ -16,7 +16,7 @@ Ce qui était cassé ou trompeur :
 
 - un prompt déjà analysé n'était jamais relancé, donc aucun historique possible ;
 - à la relance, la vérification renvoyait `true` au lieu du résultat enregistré, affiché ensuite comme un score vide ;
-- les deux modèles par défaut sont arrêtés (voir [API des moteurs](api-moteurs.md)) ;
+- `gpt-4o-search-preview` est arrêté, et Sonar Chat Completions n'est plus supporté même si ses requêtes synchrones passent encore, converties vers l'Agent API (voir [API des moteurs](api-moteurs.md)) ;
 - une consigne système demandait au modèle de citer des marques, ce qui gonflait la visibilité mesurée ;
 - le prompt de type marque contient le nom de la marque et comptait comme les autres.
 
