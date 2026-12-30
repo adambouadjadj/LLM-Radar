@@ -121,4 +121,12 @@ export const MIGRATIONS: string[] = [
   DROP INDEX sources_reponse;
   CREATE INDEX sources_reponse ON sources(reponse_id, domaine, citee);
   `,
+  `
+  -- prevu_le : l'heure programmée d'une mesure, pour dire si elle est partie en retard.
+  -- manque_le : l'heure du dernier passage qui n'a pas pu partir, vide si le dernier est parti.
+  ALTER TABLE lancements ADD COLUMN prevu_le TEXT;
+  -- manque_apres : la dernière mesure du projet à ce moment-là. Toute mesure suivante règle l'alerte.
+  ALTER TABLE moniteurs ADD COLUMN manque_le TEXT;
+  ALTER TABLE moniteurs ADD COLUMN manque_apres INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

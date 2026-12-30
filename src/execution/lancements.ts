@@ -32,7 +32,18 @@ export function coutUnitaire(m: Moteur): { dollars: number; constate: boolean } 
   return { dollars: estimationParDefaut(m, trouverModele(m, modele)), constate: false };
 }
 
-export type OptionsLancement = { moteurs: Moteur[]; repetitions: number; origine: 'manuel' | 'planifie' | 'demo'; moniteur?: number; prompts?: number[] };
+export type OptionsLancement = { moteurs: Moteur[]; repetitions: number; origine: 'manuel' | 'planifie' | 'demo'; moniteur?: number; prevu?: string; prompts?: number[] };
+
+// Ce qui empêche une mesure de partir. Relu aussi après coup, pour savoir si un passage manqué peut maintenant être refait.
+export type Empechement = { genre: 'cle' | 'prompts' | 'volume'; message: string };
+export function empechement(projet: Projet, moteurs: Moteur[], repetitions: number, prompts: number): Empechement | null {
+  const sansCle = projet.demo ? [] : moteurs.filter((m) => !lireCle(m));
+  if (sansCle.length) return { genre: 'cle', message: `Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.` };
+  if (!prompts) return { genre: 'prompts', message: 'Aucun prompt actif à lancer.' };
+  const total = prompts * moteurs.length * repetitions;
+  if (total > MAX_REPONSES) return { genre: 'volume', message: `${total} réponses demandées, le maximum par lancement est ${MAX_REPONSES}.` };
+  return null;
+}
 
 export function creerLancement(projetId: number, o: OptionsLancement): number {
   const projet = lireProjet(projetId);
@@ -40,20 +51,15 @@ export function creerLancement(projetId: number, o: OptionsLancement): number {
   const moteurs = MOTEURS.filter((m) => o.moteurs.includes(m));
   if (!moteurs.length) throw new Error('Choisissez au moins un moteur.');
   if (!Number.isInteger(o.repetitions) || o.repetitions < 1 || o.repetitions > 20) throw new Error('Le nombre de répétitions va de 1 à 20.');
-  if (!projet.demo) {
-    const sansCle = moteurs.filter((m) => !lireCle(m));
-    if (sansCle.length) throw new Error(`Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.`);
-  }
   const prompts = listerPrompts(projetId).filter((p) => p.statut === 'actif' && (!o.prompts || o.prompts.includes(p.id)));
-  if (!prompts.length) throw new Error('Aucun prompt actif à lancer.');
-  const total = prompts.length * moteurs.length * o.repetitions;
-  if (total > MAX_REPONSES) throw new Error(`${total} réponses demandées, le maximum par lancement est ${MAX_REPONSES}.`);
+  const non = empechement(projet, moteurs, o.repetitions, prompts.length);
+  if (non) throw new Error(non.message);
 
   nettoyerOrphelins();
   return transaction(() => {
     if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", projetId)) throw new Error('Un lancement est déjà en cours sur ce projet.');
-    const { id } = executer("INSERT INTO lancements (projet_id, moniteur_id, origine, statut, battement, cree_le) VALUES (?,?,?,'en_cours',?,?)",
-      projetId, o.moniteur ?? null, o.origine, new Date().toISOString(), new Date().toISOString());
+    const { id } = executer("INSERT INTO lancements (projet_id, moniteur_id, origine, prevu_le, statut, battement, cree_le) VALUES (?,?,?,?,'en_cours',?,?)",
+      projetId, o.moniteur ?? null, o.origine, o.prevu ?? null, new Date().toISOString(), new Date().toISOString());
     // Répétitions d'abord : si le lancement s'arrête, chaque prompt a déjà quelques réponses.
     for (let r = 1; r <= o.repetitions; r++) for (const p of prompts) for (const m of moteurs) {
       executer('INSERT INTO reponses (lancement_id, projet_id, prompt_id, type, moteur, modele, repetition) VALUES (?,?,?,?,?,?,?)',

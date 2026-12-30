@@ -14,11 +14,14 @@ Il contient aussi : [tenue sur un an de mesures](connaissances/charge.md), plani
 
 Sur `travail/dashboard`, pas encore dans `master` : nouveau dashboard, filtrable par moteur, et confirmations d'enregistrement sur l'écran Prompts. Essayé avec des données fictives de 1 à 9 moteurs, jamais avec un vrai moteur de plus que les trois actuels.
 
+Sur `travail/alerte`, partie de `travail/dashboard` et pas encore dans `master` : une alerte en haut de tous les écrans quand une mesure a échoué, s'est arrêtée en route ou n'est pas partie à l'heure. Essayée avec des échecs simulés, jamais avec un vrai refus de fournisseur.
+
 ## En attente
 
 | Quoi | Qui |
 | --- | --- |
 | Relire, essayer puis fusionner `travail/dashboard` | Adam |
+| Relire, essayer puis fusionner `travail/alerte`, après `travail/dashboard` | Adam |
 | Essayer l'écran Sources | Adam |
 | Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |
 | Essayer « Ce qui a bougé » (Analytics) et « Qui est cité, prompt par prompt » (Concurrents) | Adam |

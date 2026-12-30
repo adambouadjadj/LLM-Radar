@@ -11,6 +11,7 @@ import { enregistrerCle } from '@/base/cles';
 import { creerMarque, creerProjet, creerPrompt, lireLancement, listerMarques, listerPrompts, modifierMarque, modifierPrompt } from '@/base/donnees';
 import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
+import { listerAlertes, partieEnRetard } from '@/execution/alertes';
 import { annuler, attente, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
 import { aDesReponses, finNonVue, listerEchecs, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
 import { pauses } from '@/moteurs/http';
@@ -444,6 +445,82 @@ describe('planification', () => {
     expect(tous('SELECT moniteur_id FROM lancements')).toEqual([{ moniteur_id: 1 }, { moniteur_id: 2 }]);
     await expect.poll(() => lireLancement(2)!.statut).toBe('termine');
     expect(tous('SELECT * FROM reglages')).toEqual([]);
+  });
+});
+
+describe('alertes', () => {
+  const moniteur = (moteurs: string, prochain = '2020-01-01T00:00:00.000Z') => executer(
+    `INSERT INTO moniteurs (projet_id, nom, moteurs, repetitions, frequence, prochain_le) VALUES (?, 'M', ?, 1, 'quotidien', ?)`, projet, moteurs, prochain).id;
+  const genres = () => listerAlertes(projet).map((a) => a.genre);
+
+  it('un moteur bloqué reste signalé après lecture, et disparaît une fois relancé', async () => {
+    repondre = (r) => (r.chemin.includes('gemini') || r.chemin.includes('googleapis') ? { statut: 402, corps: { error: { message: 'credit' } } } : ok('Escale Bleue')(r));
+    const id = creerLancement(projet, { moteurs: ['openai', 'gemini'], repetitions: 1, origine: 'manuel' });
+    expect(genres()).toEqual([]);
+    await executerLancement(id);
+    marquerVue(id, lireLancement(id)!.termine_le!);
+    expect(listerAlertes()).toMatchObject([{ genre: 'echec', projet, mesure: { valides: 2, erreurs: 2 }, causes: [{ moteur: 'gemini', bloque: true, geste: 'compte' }] }]);
+    repondre = ok('Escale Bleue');
+    relancerEchecs(id);
+    expect(genres()).toEqual([]);
+    await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
+    expect(genres()).toEqual([]);
+  });
+  it('quelques échecs isolés ne déclenchent rien, une clé refusée oui', async () => {
+    repondre = ok('Escale Bleue');
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 5, origine: 'manuel' });
+    await executerLancement(id);
+    executer("UPDATE reponses SET statut='erreur', erreur='Refus de répondre du moteur.' WHERE id=1");
+    expect(genres()).toEqual([]);
+    executer("UPDATE reponses SET erreur='Clé refusée (401). Vérifiez-la dans les réglages.' WHERE id=1");
+    expect(listerAlertes()).toMatchObject([{ genre: 'echec', causes: [{ geste: 'reglages' }] }]);
+    executer("UPDATE reponses SET erreur='Refus de répondre du moteur.', statut='erreur' WHERE id<=2");
+    expect(genres()).toEqual(['echec']);
+    repondre = ok('Escale Bleue');
+    await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+    expect(genres()).toEqual([]);
+  });
+  it('signale une mesure coupée, même depuis un autre projet, mais pas une mesure arrêtée à la main', () => {
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    executer("UPDATE lancements SET battement='2020-01-01T00:00:00.000Z'");
+    nettoyerOrphelins();
+    expect(listerAlertes(999)).toMatchObject([{ genre: 'interrompue', projet }]);
+    annuler(id);
+    expect(genres()).toEqual([]);
+  });
+  it('signale un passage qui n a pas pu partir, dit si la cause est réglée, et s efface à la mesure suivante', async () => {
+    repondre = ok('ok');
+    await executerLancement(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+    const m = moniteur('["perplexity"]');
+    enregistrerCle('perplexity', null);
+    verifierMoniteurs();
+    expect(listerAlertes()).toMatchObject([{ genre: 'manquee', prevue: '2020-01-01T00:00:00.000Z', raison: expect.stringContaining('Clé manquante pour Perplexity'), encore: { genre: 'cle' } }]);
+    enregistrerCle('perplexity', 'cle-essai-perplexity');
+    expect(listerAlertes()).toMatchObject([{ genre: 'manquee', encore: null }]);
+    executer('UPDATE moniteurs SET actif=0 WHERE id=?', m);
+    expect(genres()).toEqual([]);
+    executer("UPDATE moniteurs SET actif=1, prochain_le='2020-01-02T00:00:00.000Z' WHERE id=?", m);
+    verifierMoniteurs();
+    expect(genres()).toEqual([]);
+    expect(un('SELECT manque_le FROM moniteurs')).toEqual({ manque_le: null });
+    await expect.poll(() => lireLancement(2)!.statut).toBe('termine');
+  });
+  it('un départ tardif est dit, sauf si une autre mesure le faisait attendre', async () => {
+    repondre = ok('ok');
+    moniteur('["openai"]');
+    verifierMoniteurs();
+    await expect.poll(() => lireLancement(1)!.statut).toBe('termine');
+    expect(partieEnRetard(lireLancement(1)!)).toBe(true);
+    moniteur('["openai"]');
+    verifierMoniteurs();
+    await expect.poll(() => lireLancement(2)!.statut).toBe('termine');
+    expect(partieEnRetard(lireLancement(2)!)).toBe(false);
+    expect(partieEnRetard({ ...lireLancement(1)!, prevu_le: null })).toBe(false);
+  });
+  it('la démo ne déclenche aucune alerte', () => {
+    const d = creerDemo();
+    executer("UPDATE lancements SET statut='interrompu' WHERE projet_id=?", d);
+    expect(genres()).toEqual([]);
   });
 });
 

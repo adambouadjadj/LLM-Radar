@@ -25,10 +25,10 @@ export type Prompt = {
 export type Frequence = 'quotidien' | 'hebdomadaire';
 export type Moniteur = {
   id: number; projet_id: number; nom: string; moteurs: Moteur[]; repetitions: number; frequence: Frequence;
-  jour: number; heure: string; actif: boolean; prochain_le: string;
+  jour: number; heure: string; actif: boolean; prochain_le: string; manque_le: string | null; manque_apres: number;
 };
 export type Lancement = {
   id: number; projet_id: number; moniteur_id: number | null; origine: 'manuel' | 'planifie' | 'demo';
   statut: 'en_cours' | 'termine' | 'interrompu' | 'annule'; battement: string; cree_le: string; termine_le: string | null;
-  vue: number; cout_echecs: number;
+  vue: number; cout_echecs: number; prevu_le: string | null;
 };

@@ -4,6 +4,10 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-30 | Pas de tarif lent chez les fournisseurs (réponses en plusieurs heures contre une remise) : les mesures restent au tarif normal | Voir vite un résultat compte plus qu'environ 2 $ d'économie par mois | Adam |
+| 2026-12-30 | Une mesure en échec, coupée ou pas partie s'affiche en haut de tous les écrans, avec la cause et le geste qui la règle. Pas de bouton « Fermer » : l'alerte se calcule depuis la base et disparaît quand c'est réglé, ou à la mesure suivante | Une alerte qu'on peut fermer sans la régler laisse un trou dans le suivi | Agent, à valider |
+| 2026-12-30 | L'alerte d'échec se déclenche si un moteur est bloqué (clé, crédit, plafond, modèle, pays) ou si au moins 1 appel sur 5 d'un moteur a échoué. En dessous, l'annonce de fin suffit | Quelques pannes isolées ne changent pas la lecture, une alerte permanente ne se lit plus | Agent, à valider |
+| 2026-12-30 | Une mesure programmée partie plus de 15 minutes après l'heure le dit dans l'annonce de fin, sans alerte à régler | Elle a eu lieu, il n'y a rien à relancer | Agent, à valider |
 | 2026-12-30 | Le dashboard suit la maquette « Proposition » : « Ensemble » compare les moteurs sans jamais mélanger leurs taux, un moteur choisi filtre toute la page. Un moteur ajouté au catalogue apparaît partout sans retoucher l'écran | La page doit rester lisible avec 1 ou 10 moteurs | Adam |
 | 2026-12-30 | Face à un concurrent, la courbe et le classement du dashboard ne prennent que les prompts qui ne nomment aucune marque. Écart avec la maquette, qui gardait tous les prompts organiques | Un prompt qui nomme le concurrent le fait gagner d'avance. Une note sur la page dit quand le taux diffère de celui du haut | Agent, à valider |
 | 2026-12-30 | « À regarder » montre au plus un recul ou un progrès, un retard et une source, tous au-delà de la marge d'erreur, avec le nombre de comparaisons faites | Sur des dizaines de comparaisons, le hasard en fait paraître quelques-unes nettes : il faut le dire | Agent, à valider |

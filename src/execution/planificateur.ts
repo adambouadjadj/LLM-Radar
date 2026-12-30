@@ -31,10 +31,12 @@ export function verifierMoniteurs(maintenant = new Date()) {
     const suivant = prochainPassage(m.frequence, m.jour, m.heure, maintenant).toISOString();
     if (!executer('UPDATE moniteurs SET prochain_le=? WHERE id=? AND prochain_le=? AND actif=1', suivant, id, prochain_le).changements) continue;
     try {
-      demarrer(m.projet_id, { moteurs: m.moteurs, repetitions: m.repetitions, origine: 'planifie', moniteur: id });
+      demarrer(m.projet_id, { moteurs: m.moteurs, repetitions: m.repetitions, origine: 'planifie', moniteur: id, prevu: prochain_le });
+      executer('UPDATE moniteurs SET manque_le=NULL WHERE id=?', id);
       executer("DELETE FROM reglages WHERE cle=?", `moniteur.erreur.${id}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur inconnue.';
+      executer('UPDATE moniteurs SET manque_le=?, manque_apres=(SELECT coalesce(max(id), 0) FROM lancements WHERE projet_id=?) WHERE id=?', prochain_le, m.projet_id, id);
       executer('INSERT INTO reglages (cle, valeur) VALUES (?,?) ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur', `moniteur.erreur.${id}`, message);
     }
   }

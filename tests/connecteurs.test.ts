@@ -147,8 +147,8 @@ it('dit les échecs en une phrase par moteur, et quoi faire', () => {
     { moteur: 'gemini', erreur: 'Crédit épuisé ou facturation non activée chez ce fournisseur.', n: 9 },
     { moteur: 'openai', erreur: null, n: 1 },
   ])).toEqual([
-    { quoi: 'Gemini : 9 pour quota ou crédit épuisé, 4 sans réponse.', faire: "Vérifiez l'offre et la facturation chez Gemini avant de relancer." },
-    { quoi: 'OpenAI : 1 pour une cause non reconnue.', faire: 'Le détail est dans les réponses en erreur.' },
+    { moteur: 'gemini', n: 13, bloque: true, geste: 'compte', quoi: 'Gemini : 9 pour quota ou crédit épuisé, 4 sans réponse.', faire: "Vérifiez l'offre et la facturation chez Gemini avant de relancer." },
+    { moteur: 'openai', n: 1, bloque: false, geste: undefined, quoi: 'OpenAI : 1 pour une cause non reconnue.', faire: 'Le détail est dans les réponses en erreur.' },
   ]);
 });
 

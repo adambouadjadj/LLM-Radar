@@ -22,6 +22,9 @@ button{cursor:pointer}
 /* Bandeau : mode démo, mesure en cours ou interrompue */
 .bandeau{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:6px var(--e-6);background:var(--encre);color:var(--fond);font-size:var(--t-1)}
 .annonce{display:flex;flex-wrap:wrap;gap:12px var(--e-6);align-items:center;justify-content:space-between;padding:14px var(--e-6);background:var(--haut);border-bottom:1px solid var(--bord)}.annonce>div:first-child{flex:1 1 40ch;max-width:90ch}
+/* À régler : la croix et le mot portent le sens, la couleur seule ne suffit pas */
+.souci{box-shadow:inset 0 3px 0 var(--alerte)}.souci .titre,.souci summary{color:var(--alerte)}.souci .titre{display:flex;gap:8px;align-items:baseline}.souci svg{flex:none}
+.souci details{flex:1 1 40ch;max-width:90ch}.souci summary{cursor:pointer;min-height:24px}.souci:has(details){padding-block:6px}
 .bandeau a{min-height:24px;display:inline-flex;align-items:center;text-decoration-color:currentColor}
 .bandeau progress{accent-color:var(--fond);height:8px;width:160px}
 
