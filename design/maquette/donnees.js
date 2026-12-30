@@ -58,6 +58,20 @@ function repondre(r,p,m,rep,alea=hasard){
 LANCEMENTS.forEach((_,r)=>PROMPTS.forEach(p=>MOTEURS.forEach((_,m)=>{for(let k=0;k<REPETITIONS;k++)REPONSES.push(repondre(r,p,m,k))})));
 REPONSES.forEach((x,i)=>x.id=i);
 
+/* Sources consultées sans être citées. Perplexity cite rarement : ses sources sont le plus souvent seulement consultées. */
+REPONSES.forEach(x=>{x.consultes=[];if(!x.web||x.erreur)return;const a=tirage(x.id+7);
+  if(x.m==='perplexity'&&a()<.62){x.consultes=x.sources;x.sources=[]}
+  DOMAINES.forEach(([d,w])=>{if(!x.sources.includes(d)&&!x.consultes.includes(d)&&a()<w*.035)x.consultes.push(d)})});
+const PAGES={'guide-cargo.example':[['/comparatif-velos-cargo','Comparatif des vélos cargo'],['/choisir-son-cargo','Choisir son vélo cargo en 7 questions'],['/budget','Quel budget prévoir']],
+  'essais-velo.example':[['/essais/cargo-compact','Cinq cargos compacts à l\'essai'],['/essais/longtails','Longtails : notre banc d\'essai']],
+  'forum-longtail.example':[['/t/retours-apres-un-an','Vos retours après un an'],['/t/batterie-hiver','Batterie en hiver, que faire']],
+  'mobilite-famille.example':[['/deux-enfants-a-velo','Deux enfants à vélo']],'aides-velo.example':[['/aides-par-region','Les aides par région'],['/prime-cargo','La prime vélo cargo']]};
+const chemin=(x,d)=>{const l=PAGES[d];return l?l[x.p%l.length][0]:'/'};
+const titrePage=k=>{const i=k.indexOf('/');return PAGES[k.slice(0,i)]?.find(p=>p[0]===k.slice(i))?.[1]??`Accueil de ${k.slice(0,i)}`};
+
+/* Recherches du moteur, simulées. L'app affiche celles que l'API renvoie. */
+function recherches(x){const t=PROMPTS[x.p].texte.replace(/[\u00a0 ]\?$/,'').toLowerCase();return[[t,`${t} comparatif 2026`],[`${t} avis`,'vélo cargo électrique famille test'],[t]][(x.id+x.p)%3]}
+
 /* Texte brut simulé, reconstruit depuis l'ordre des marques. */
 const INTRO={info:'Tout dépend de votre usage, mais quelques repères aident à trancher : la charge utile, la hauteur du cadre et la facilité à garer le vélo.',transac:'Voici les pistes à regarder en priorité, avec ce qui les distingue à ce niveau de prix.',concurrent:'Plusieurs marques se placent sur ce terrain. Les différences tiennent surtout au format et au service.',marque:'Voici ce que l\'on peut dire à partir des informations disponibles.'};
 const PHRASE={norvane:'Norvane propose un format compact, avec une batterie amovible et un essai à domicile.',cargolin:'Cargolin reste la référence la plus répandue, avec un large réseau de revendeurs.',brisk:'Maison Brisk mise sur la finition et un cadre bas, à un tarif plus élevé.',tandeo:'Tandeo couvre les besoins familiaux avec un longtail simple à prendre en main.',ostrik:'Ostrik vise les charges lourdes et les usages professionnels.'};

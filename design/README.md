@@ -24,16 +24,22 @@ Maquette interactive : ouvrir `design/maquette/index.html` dans un navigateur, s
 4. **Un rang ou une évolution dit s'il est sûr.** Rang : « derrière » ou « devant » si l'écart est net, sinon « proche de ». Évolution : « écart net » si l'intervalle de la différence exclut zéro, sinon « dans la marge ». Pas de vert ni de rouge.
 5. **Du chiffre à la preuve en un clic.** Présence, case, domaine : tout ouvre les réponses concernées, avec le même compte.
 6. **Pas de cartes.** Des filets de 1 px et un alignement commun. Rayon de 3 px, aucune ombre hors fenêtre de recherche.
-7. **Une question par écran.** Dashboard : où suis-je cité ? Réponses : qu'a dit le moteur ? Analytics : comment ça évolue ? Concurrents : qui me devance, et où ? Un nouveau bloc doit répondre à la question de son écran, sinon il va ailleurs.
+7. **Une question par écran.** Dashboard : où suis-je cité ? Réponses : qu'a dit le moteur ? Analytics : comment ça évolue ? Concurrents : qui me devance, et où ? Sources : que lit le moteur, et où je manque ? Un nouveau bloc doit répondre à la question de son écran, sinon il va ailleurs.
 8. **Le mouvement explique.** L'échogramme se remplit dans l'ordre des lancements, et pendant une mesure la marge se resserre à mesure que les réponses arrivent. Rien d'autre ne bouge. Tout est coupé avec `prefers-reduced-motion`.
 9. **Textes** : phrases courtes, casse normale. Mono réservée aux identifiants de modèle et chemins. 12 px minimum.
 
 ## Accessibilité et formats
 
-- Contraste AA dans les deux thèmes, vérifié avec axe (WCAG 2.2 A et AA) sur les dix écrans.
+- Contraste AA dans les deux thèmes, vérifié avec axe (WCAG 2.2 A et AA) sur les onze écrans.
 - Échogramme : une seule entrée au Tab, puis flèches et Entrée. Liste des réponses : flèches haut et bas. `Ctrl K` : recherche.
 - Chaque case a un libellé lisible par un lecteur d'écran, chaque courbe a son tableau dans Analytics.
 - Moins de 940 px : une colonne, menu replié, l'échogramme garde les derniers lancements. Plus de 1800 px : classement et sources passent à droite.
+
+## Écrans ajoutés le 2026-12-30
+
+- **Sources** : premier ajout choisi. Trois vues, un moteur à la fois. La barre montre qui est nommé quand la source est là, le repère vertical reporte le taux moyen de la marque. Moins de 10 réponses : pas de barre, seulement « x sur n ».
+- **Ce qui a bougé** (Analytics) : proposé. Seuls les écarts nets sont listés, avec le nombre de faux écarts attendus par hasard.
+- **Qui est cité, prompt par prompt** (Concurrents) : proposé, à la place du tableau « Là où un concurrent vous devance ». À ne pas coder avant validation, comme le précédent.
 
 ## Interdits
 
@@ -47,7 +53,9 @@ Dégradés, halos, verre dépoli, pastilles décoratives, majuscules espacées, 
 ## Inspirations
 
 - [Peec AI](https://docs.peec.ai/understanding-your-dashboard) : évolution, puis marques, puis sources, puis réponses. L'ordre est bon, on garde. Vu sur [leurs captures publiques](https://peec.ai/product/ai-visibility) : le rang dit en une phrase et la courbe où l'on change de mesure, repris ici. Sept courbes de couleurs vives à la fois et un axe coupé (48 à 52 %), non.
-- [Profound](https://www.tryprofound.com/blog/go-from-insights-to-action-faster-with-the-refreshed-answer-engine-insights) : un clic sur un point ouvre les réponses derrière. Repris partout.
+- [Profound](https://docs.tryprofound.com/answer-engine-insights/interpret) : un clic sur un point ouvre les réponses derrière, repris partout. Hausses et baisses listées, repris en ne gardant que les écarts nets. Matrice colorée, reprise en une seule teinte. Axe coupé où une baisse de 4 points ressemble à une chute, non.
+- [Ahrefs Brand Radar](https://help.ahrefs.com/en/articles/11064852-what-is-brand-radar-and-how-to-use-it) : barre partagée entre « la marque » et « les autres seulement », repris dans Sources. Douze marques sur une courbe, non.
+- [Semrush](https://www.semrush.com/blog/ai-search-with-semrush-one/) : score sur 100 dans une jauge, sans calcul visible à l'écran, non.
 - [Qwairy](https://digitiz.fr/qwairy-outil-geo/), d'après un test publié et leurs [captures publiques](https://www.qwairy.co) : coût affiché avant de lancer, à garder. À éviter : cinq jauges de couleurs différentes, cinq mesures sur la même courbe, et jusqu'à dix signaux par ligne de prompt (pastilles, logos, barres, badges).
 - [Linear](https://linear.app/now/behind-the-latest-design-refresh) : navigation en retrait, moins de filets et d'icônes.
 - [Représenter l'incertitude](https://data.europa.eu/apps/data-visualisation-guide/more-intuitive-visualisation-of-uncertainty) : montrer les observations et une bande douce plutôt que des barres d'erreur.
