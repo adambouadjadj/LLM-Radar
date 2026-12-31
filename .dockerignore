@@ -1,0 +1,14 @@
+# Liste fermée : aucun historique Git, dossier de mesures ou réglage du poste.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.ts
+!LICENSE
+!docker/copie.mjs
+!src/**/*.ts
+!src/**/*.tsx
+!src/**/*.css
+!src/app/icon.svg
+!src/app/polices/*.woff2
+!src/app/polices/LICENCE-*.txt

@@ -12,17 +12,32 @@ Runs on your computer. French interface. **Try the demo without an API key.**
 
 ## Quick start
 
-Install [Node.js](https://nodejs.org/) 24 or newer and Git. From a terminal, run
+Clone with Git, then choose Docker Compose or [Node.js](https://nodejs.org/) 24 or newer.
 
 ```sh
 git clone https://github.com/adambouadjadj/LLM-Radar.git
 cd LLM-Radar
+```
+
+**Docker Compose** with Linux containers
+
+```sh
+docker compose up --build -d --wait
+```
+
+Stop with `docker compose down`. The named volume keeps its own history and API keys. See [Docker setup, port, time zone and recovery](docs/docker.md#english).
+
+**Node.js** on your computer
+
+```sh
 npm ci
 npm run build
 npm start
 ```
 
-Open [127.0.0.1:3210](http://127.0.0.1:3210) and choose **Ouvrir la démo**. It generates 60 days of fictional data locally. All screenshots here come from that demo. Your results may vary. Stop the server with Ctrl+C.
+Stop the Node.js server with Ctrl+C.
+
+**For either option**, open [127.0.0.1:3210](http://127.0.0.1:3210) and choose **Ouvrir la démo**. It generates 60 days of fictional data locally. All screenshots here come from that demo. Your results may vary.
 
 ## Why is the third brand ranked second?
 

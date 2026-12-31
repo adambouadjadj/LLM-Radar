@@ -2,6 +2,8 @@
 
 [English](#english) · [Français](#français) · [README](README.md)
 
+Using Compose? Follow the [Docker volume instructions](docs/docker.md#english) for storage and recovery. Avec Compose, suivez le [guide du volume Docker](docs/docker.md#français) pour le stockage et la restauration.
+
 ## English
 
 **Use LLM Radar on a trusted, single-user computer.** There is no login. The supplied start command binds to loopback. [Host and origin checks](src/proxy.ts) do not protect against other users or processes on the same machine. Keep the port off public networks and do not forward it through a proxy.

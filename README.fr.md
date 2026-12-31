@@ -12,17 +12,32 @@ L’application tourne sur votre ordinateur, en français. **Essayez la démo sa
 
 ## Installation
 
-Il faut Git et [Node.js](https://nodejs.org/) 24 ou plus. Dans un terminal, exécutez ces commandes.
+Récupérez le projet avec Git, puis choisissez Docker Compose ou [Node.js](https://nodejs.org/) 24 ou plus.
 
 ```sh
 git clone https://github.com/adambouadjadj/LLM-Radar.git
 cd LLM-Radar
+```
+
+**Docker Compose** avec des conteneurs Linux
+
+```sh
+docker compose up --build -d --wait
+```
+
+Arrêtez avec `docker compose down`. Le volume nommé conserve son propre historique et ses clés API. Voir le [guide Docker, port, fuseau et restauration](docs/docker.md#français).
+
+**Node.js** sur votre ordinateur
+
+```sh
 npm ci
 npm run build
 npm start
 ```
 
-Ouvrez [127.0.0.1:3210](http://127.0.0.1:3210) et choisissez **Ouvrir la démo**. L’application crée sur place 60 jours de données fictives. Toutes les captures viennent de cette démo. Vos chiffres peuvent varier. Pour arrêter le serveur, utilisez Ctrl+C.
+Pour arrêter le serveur Node.js, utilisez Ctrl+C.
+
+**Dans les deux cas**, ouvrez [127.0.0.1:3210](http://127.0.0.1:3210) et choisissez **Ouvrir la démo**. L’application crée sur place 60 jours de données fictives. Toutes les captures viennent de cette démo. Vos chiffres peuvent varier.
 
 ## Pourquoi la troisième marque arrive-t-elle deuxième ?
 

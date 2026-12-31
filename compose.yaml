@@ -1,0 +1,21 @@
+services:
+  radar:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:${RADAR_PORT:-3210}:3210"
+    environment:
+      TZ: ${RADAR_TZ:-Europe/Paris}
+    volumes:
+      - donnees:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  donnees:

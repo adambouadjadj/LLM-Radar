@@ -35,6 +35,8 @@ Sur `travail/codex-fiabilite`, en attente de fusion : interruptions accessibles 
 
 Puis `travail/codex-vitrine` présente la démo, les indicateurs et les vérifications dans les README [anglais](../README.md) et [français](../README.fr.md). Voir les [contrôles de publication](journal/2026-12-31-adam-vitrine.md).
 
+Enfin `travail/codex-docker` propose [Docker Compose en local](docker.md#français). Ces quatre branches se suivent dans cet ordre. La dernière contient les trois précédentes. Avant de mettre à jour une installation existante, vérifier une copie de la base, qui passe à la version 7. Aucun hébergement public.
+
 | Quoi | Qui |
 | --- | --- |
 | Dire oui ou non aux lots 2 et 3 de la notation | Adam |

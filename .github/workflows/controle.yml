@@ -24,3 +24,14 @@ jobs:
       - run: npm run check
       - run: npm run eval
       - run: npm run build
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/verifier-docker.mjs
