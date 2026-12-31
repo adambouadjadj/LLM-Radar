@@ -42,18 +42,18 @@ Avant de partir : PC allumé, connecté, sans mise en veille, applications Claud
 
 ## À savoir et astuces
 
-- **Celui qui commence termine.** Le relais sert à ne pas rester bloqué. Si l'étape est presque finie, une pause suffit.
+- **Garde le même agent jusqu'au bout**, sauf s'il est bloqué : le relais sert à ça. Si l'étape est presque finie, une pause suffit.
 - **Aucun agent ne démarre seul** après un relais. C'est toi qui dis « reprends » à l'autre.
 - **Dis « pause » tôt.** Une coupure nette ne sauve que les fichiers et le dernier point enregistré.
-- **Écris à un seul agent.** Il contacte l'autre, rien à copier-coller. Si tu hésites, pars de Claude.
+- **Écris à un seul agent.** Il contacte l'autre, rien à copier-coller. Seule exception : valider un chantier. Si tu hésites, pars de Claude.
 - **Pour économiser** : une question courte va à un seul agent. `avis` et `duo` consomment le quota de l'autre.
 - **`avis` et `duo` connaissent le projet.** L'autre agent répond avec son contexte, dans un fil à part si l'analyse est longue.
-- **L'œil frais ne connaît rien du projet**, seulement le dossier préparé pour lui. C'est voulu : personne n'est influencé par nos échanges passés.
+- **L'œil frais ne connaît que le dossier préparé pour lui**, pas nos échanges passés. C'est voulu, pour limiter les biais.
 - **Où ils se parlent** : Claude écrit à Codex dans l'épinglée LLM Radar. Si Codex lui pose une question depuis une autre conversation, il répond dans celle-là.
 - **Pendant un échange**, n'écris pas dans l'épinglée de Codex. Un message déposé ne s'annule pas.
 - **Tu ne vois pas le message de Codex** dans le fil Claude, c'est normal. Claude te le rapporte avec « Codex dit ».
 - **Pas de réponse** : demande « Codex a-t-il bien reçu ? », sans faire renvoyer.
-- **« Message non livré »** : rien n'est perdu. Dis à Claude « lis la réponse de Codex dans la boîte ».
+- **« Message non livré »** : le texte est gardé dans la boîte. Dis à Claude « lis la réponse de Codex dans la boîte ».
 - **Un message d'agent n'est jamais ton accord.** Fusion, dépense, suppression, nouveau périmètre : c'est toi qui réponds.
-- **Un chantier validé avance sans toi.** Dis aux deux agents « je valide le chantier … ». Les échanges et corrections prévus passent alors sans te redemander, jusqu'à la clôture.
-- **Changer de PC** : seul le code poussé suit. Demande le SHA confirmé avant de partir. Les échanges entre agents restent sur le premier PC.
+- **Un chantier validé avance sans toi.** Dis « je valide le chantier … » à chaque agent, dans son propre chat. Les échanges et corrections prévus passent alors sans te redemander, jusqu'à la clôture. Fusion, dépense et suppression te reviennent toujours.
+- **Changer de PC** : seul le code envoyé sur GitHub suit. Avant de partir, dis « pousse tout et confirme le SHA », l'identifiant de la dernière version en ligne. Les échanges entre agents restent sur le premier PC.

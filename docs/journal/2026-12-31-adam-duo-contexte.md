@@ -9,6 +9,7 @@ sujet: Contexte du projet pour avis et duo
 
 - `avis` et `duo` passent par la conversation qui connaît le projet. `--frais` ouvre des sessions neuves, `--joindre` met des fichiers du repo dans le brief. Voir [relais.md](../relais.md).
 - Copie de l'épinglée de Codex essayée pour de vrai : elle marche, mais relit 160 000 tokens hors cache. Abandonnée.
+- Œil frais essayé en vrai sur [memo.md](../memo.md) : deux avis en 19 secondes, formulations ambiguës corrigées.
 
 ## Décidé
 
