@@ -1,5 +1,9 @@
 // Phrases du dashboard et barrière d'entrée de l'application.
 import { NextRequest } from 'next/server';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Trace } from '@/composants/trace';
+import { Evolution } from '@/composants/base';
 import { describe, expect, it } from 'vitest';
 import { marge, pct, tauxOuCompte, typo } from '@/composants/format';
 import { calendrier, segments, zoneJour } from '@/composants/jours';
@@ -12,6 +16,12 @@ const m = (nom: string, oui: number, n: number, evolution: Ecart | null = null) 
 const dit = (l: ReturnType<typeof m>[], o = {}) => { const p = phrase(l, 30, o); return [p.presence, p.evolution].filter(Boolean).join(' ').replace(/\u00a0%/g, '_%'); };
 
 describe('phrase du dashboard', () => {
+  it('signale les couples écartés à côté du verdict du moteur', () => {
+    const afficher = (ecartes: number) => renderToStaticMarkup(createElement(Evolution, { e: { ...net(0.25), ecartes } }));
+    expect(afficher(0)).not.toContain('écarté');
+    expect(afficher(1)).toMatch(/écart net.*1 couple écarté/);
+    expect(afficher(2)).toContain('2 couples écartés');
+  });
   it('ne présente pas un manque de données comme une stabilité', () => {
     const moteur = { ...m('A', 12, 12), evolution: { ...net(1, false), tropPeu: true } };
     expect(phrase([moteur], 7, { seul: true }).evolution).toMatch(/^Trop peu de réponses/);
@@ -26,7 +36,18 @@ describe('phrase du dashboard', () => {
     expect(marge(wilson(10, 10)!)).toBe('72\u00a0% à 100\u00a0%');
     expect(marge(wilson(1, 10)!)).toBe('2\u00a0% à 40\u00a0%');
   });
-  it('laisse un trou sans point cliquable entre deux mesures, même au changement d’heure', () => {
+  it('relie trois mesures hebdomadaires sans étendre leur intervalle aux jours vides', () => {
+    const points = ['2026-03-22', '2026-03-29', '2026-04-05'].map((jour, i) =>
+      ({ jour, x: i * 70, presence: wilson(i, 4)! }));
+    for (const options of [{}, { mini: true }, { rival: true }]) {
+      const svg = renderToStaticMarkup(createElement(Trace, { points, y: v => 100 - 100 * v, ...options }));
+      expect(svg.match(/<line /g)).toHaveLength(2);
+      expect(svg.match(/<circle /g)).toHaveLength(3);
+      expect(svg.match(/<rect /g) ?? []).toHaveLength('rival' in options ? 0 : 3);
+      expect(svg).not.toContain('<path');
+    }
+  });
+  it('ne crée pas de point cliquable entre deux mesures, même au changement d’heure', () => {
     const jours = calendrier('2026-03-28', '2026-03-31');
     expect(jours).toEqual(['2026-03-28', '2026-03-29', '2026-03-30', '2026-03-31']);
     const points = jours.filter((_, i) => i !== 2).map((jour) => ({ jour, taux: 0 }));

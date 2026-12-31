@@ -8,7 +8,7 @@ import { adresse } from './adresse';
 import { Lien, Seg } from './base';
 import { dec, intervalle, jourCourt, jourLong, pct, tauxOuCompte } from './format';
 import { segments, zoneJour } from './jours';
-import { Trace } from './trace';
+import { Liaisons, Trace } from './trace';
 import { ERREUR, Legende, Trait } from './signes';
 
 function useLargeur(depart: number) {
@@ -97,9 +97,15 @@ export function FaceAuxAutres({ points, prompts, marques, mesure, nom, contre }:
       <div className="graphe face" ref={ref}>
         <svg width={W} height={H} role="img" aria-label={`${nom} de chaque marque, du ${jourCourt(points[0]!.jour)} au ${jourCourt(points.at(-1)!.jour)}. Les valeurs sont dans le tableau qui suit.`}>
           {reperes.map((v) => <g key={v}><line x1={g} x2={droite} y1={y(v)} y2={y(v)} stroke="var(--trait)" /><text x={g - 8} y={y(v) + 4} textAnchor="end">{inverse ? v : Math.round(v * 100)}</text></g>)}
-          {series.map(({ m, pts }) => <g key={m.id}>{segments(pts).map((s) => s.length === 1
-            ? <circle key={s[0]!.jour} cx={s[0]!.x} cy={s[0]!.y} r="3" fill={trait(m)} />
-            : <path key={s[0]!.jour} d={`M${s.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`} fill="none" stroke={trait(m)} strokeWidth={[1.5, 2, 2.5][poids(m)]} strokeLinejoin="round" />)}</g>)}
+          {series.map(({ m, pts }) => {
+            const groupes = segments(pts);
+            return <g key={m.id}>
+              <Liaisons groupes={groupes} hauteur={p => p.y} couleur={trait(m)} />
+              {groupes.map((s) => s.length === 1
+                ? <circle key={s[0]!.jour} cx={s[0]!.x} cy={s[0]!.y} r="3" fill={trait(m)} />
+                : <path key={s[0]!.jour} d={`M${s.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`} fill="none" stroke={trait(m)} strokeWidth={[1.5, 2, 2.5][poids(m)]} strokeLinejoin="round" />)}
+            </g>;
+          })}
           {bouts.map(({ m, der, y: fin }) => (
             <g key={m.id}><path d={`M${der.x + 5} ${der.y}L${droite + 14} ${fin}`} stroke="var(--trait)" fill="none" />
               <circle cx={der.x} cy={der.y} r="4" fill={trait(m)} stroke="var(--surface)" strokeWidth="2" />

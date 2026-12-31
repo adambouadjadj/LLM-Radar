@@ -43,7 +43,7 @@ Sauf mention contraire, un KPI porte sur la période choisie et sur les réponse
 | Page | adresse sans ancre, sans barre finale et sans `gclid`, `fbclid`, `srsltid`, `msclkid`. Regroupement à la lecture, la base garde l'adresse reçue |
 | Recherches | requêtes du moteur, regroupées si elles sont identiques une fois en minuscules et les espaces réduits |
 | Site cité | part des réponses avec recherche web qui citent le domaine de la marque, hors prompts qui contiennent déjà son nom |
-| Évolution | écart en points avec la période précédente de même durée, par moteur. Seuls comptent les couples prompt et modèle présents dans les deux périodes, chacun avec le même poids. Si un couple a moins de 4 réponses dans une période, le dashboard indique « trop peu de réponses ». Sinon, un écart net exige un intervalle à 95 % qui exclut zéro et, pour un seul couple, la confirmation de Fisher comme dans « Ce qui a bougé » |
+| Évolution | écart en points avec la période précédente de même durée, par moteur. Chaque couple prompt et modèle avec au moins 4 réponses dans chaque période a le même poids. Le dashboard signale combien de couples communs sont écartés et indique « trop peu de réponses » si aucun couple commun ne passe ce seuil. Un écart net exige un intervalle à 95 % qui exclut zéro et, pour un seul couple retenu, la confirmation de Fisher comme dans « Ce qui a bougé » |
 | Ce qui a bougé | même écart, pour un seul prompt sur un seul modèle. Listé seulement s'il est net selon la règle de l'évolution et selon un test exact de Fisher à 5 %. Au moins 4 réponses dans chaque période, sinon le couple n'est pas comparé. Le plafond de 5 % de faux écarts suppose des réponses indépendantes. En simulation, avec 30 réponses par période et une présence qui varie d'un jour à l'autre, on en trouve 5 à 12 % |
 | Qui est cité, prompt par prompt | pour chaque marque, réponses du moteur choisi qui la nomment, sur toutes ses réponses au prompt. Écart face au concurrent le plus cité, net selon la règle du rang. Une marque nommée par le prompt est signalée et n'entre pas dans l'écart. Pas d'écart si le prompt nomme la marque suivie. « Concurrent sans vous » : même calcul que sur l'écran Sources. Le concurrent le plus cité est choisi après coup : en simulation, si les marques se valent, 3 à 5 % de faux écarts par prompt avec 3 concurrents, 6 à 7 % avec 6. Les prompts « Marque » n'y sont pas |
 
@@ -53,7 +53,8 @@ Chaque réponse garde l'indication « avec ou sans recherche web ». La recherch
 
 ## Limites à dire à l'écran
 
-- Une journée sans taux mesurable laisse un trou dans la courbe. Elle ne dit rien du calendrier prévu. Un taux de 0 % exige au moins une réponse valide sur la base de la marque.
+- Un trait fin relie les mesures espacées. Les jours sans taux mesurable restent sans point, sans intervalle et sans lien vers des réponses. Un taux de 0 % exige au moins une réponse valide sur la base de la marque.
+- Un refus de clé ou de crédit et les appels non envoyés ne rendent pas le coût partiel. Un appel potentiellement facturé sans coût connu garde cette incertitude après une relance.
 
 - Intervalle de Wilson à 95 %. Pour les prompts suivis, il est plutôt trop large que trop étroit : il traite toutes les réponses comme un seul tirage, alors que chaque prompt a son propre taux. Il ne dit rien des questions non suivies : pour elles, il serait trop étroit.
 - Une réponse d'API n'est pas la réponse exacte de l'application grand public (ChatGPT, Perplexity, Gemini).

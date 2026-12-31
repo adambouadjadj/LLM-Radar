@@ -37,6 +37,8 @@ Puis `travail/codex-vitrine` présente la démo, les indicateurs et les vérific
 
 Enfin `travail/codex-docker` propose [Docker Compose en local](docker.md#français). Ces quatre branches se suivent dans cet ordre. La dernière contient les trois précédentes. Avant de mettre à jour une installation existante, vérifier une copie de la base, qui passe à la version 7. Aucun hébergement public.
 
+Les [corrections après relecture](journal/2026-12-31-adam-corrections-suivi.md) et la nouvelle capture du dashboard sont sur la dernière branche uniquement. Prochaine étape de la revue, vérifier ce dernier commit avant la décision de fusion.
+
 | Quoi | Qui |
 | --- | --- |
 | Dire oui ou non aux lots 2 et 3 de la notation | Adam |

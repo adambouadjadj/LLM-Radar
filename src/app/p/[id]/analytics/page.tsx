@@ -41,7 +41,7 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
       <Filtres chemin={`${projet.chemin}/analytics`} jours={v.jours} moteur={moteur} moteurs={v.moteurs.map((m) => m.moteur)} />
       <div className="cols" style={{ '--n': ms.length } as React.CSSProperties}>
         {ms.map((m) => (
-          <section key={m.moteur}><div className="entete"><h2>{nom(m)}</h2><p>présence en %, bande à 95 %</p></div>
+          <section key={m.moteur}><div className="entete"><h2>{nom(m)}</h2><p>présence en %, intervalle à 95 %</p></div>
             <Courbe points={m.serie} du={v.bornes.du} au={v.bornes.au} h={220} titre={`Présence de ${v.cible.nom} chez ${nom(m)}`} vers={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique' })} /></section>
         ))}
       </div>

@@ -221,6 +221,20 @@ export function reprendre(id: number) {
   if (pris) void executerLancement(id);
 }
 
+// Même règle pour le bilan et la relance, y compris les refus déjà enregistrés.
+// Les lignes restées dans la file n'ont ni durée ni brut. Un délai dépassé, une
+// réponse illisible ou une génération refusée par le modèle restent incertains.
+export const COUT_INCONNU = `CASE
+  WHEN r.cout IS NOT NULL THEN 0
+  WHEN r.statut='ok' THEN 1
+  WHEN r.duree_ms IS NULL AND r.brut IS NULL THEN 0
+  WHEN r.erreur GLOB 'Clé refusée*' OR r.erreur='Clé manquante.'
+    OR r.erreur GLOB 'Crédit épuisé*' OR r.erreur GLOB 'Plafond de dépense*'
+    OR r.erreur GLOB 'Quota atteint*' OR r.erreur GLOB 'Limite du jour*'
+    OR r.erreur GLOB 'Trop d''appels par minute*' OR r.erreur GLOB 'Modèle introuvable*'
+    OR r.erreur GLOB 'Pays non pris en charge*' OR r.erreur GLOB 'Offre gratuite non disponible*' THEN 0
+  ELSE 1 END`;
+
 // Redemande seulement les appels en échec de la dernière mesure, avec le modèle choisi aujourd'hui.
 export function relancerEchecs(id: number) {
   nettoyerOrphelins();
@@ -237,7 +251,7 @@ export function relancerEchecs(id: number) {
     if (sansCle.length) throw new Error(`Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.`);
     // Un échec peut avoir été facturé : son coût reste dans celui de la mesure.
     executer(`UPDATE lancements SET (cout_echecs, cout_incertain) = (
-      SELECT cout_echecs + total(cout), cout_incertain OR count(cout)<count(*) FROM reponses
+      SELECT cout_echecs + total(r.cout), cout_incertain OR max(${COUT_INCONNU}) FROM reponses r
       WHERE lancement_id=lancements.id AND statut='erreur') WHERE id=?`, id);
     for (const m of moteurs) {
       executer("UPDATE reponses SET statut='attente', modele=?, texte=NULL, brut=NULL, erreur=NULL, cout=NULL, duree_ms=NULL, recu_le=NULL WHERE lancement_id=? AND moteur=? AND statut='erreur'", modeleChoisi(m), id, m);

@@ -8,7 +8,7 @@ L’application tourne sur votre ordinateur, en français. **Essayez la démo sa
 
 [![Démo sur 30 jours chez Perplexity, avec les intervalles par jour et le nombre de réponses retenues pour Escale Bleue et Cap Horizon](docs/captures/dashboard.png)](docs/captures/dashboard.png)
 
-*Dans cette simulation, Perplexity nomme Escale Bleue dans 184 réponses sur 293 (63 %). Le total diffère pour Cap Horizon, car on écarte de son calcul les questions qui le nomment déjà.*
+*Dans cette simulation, Perplexity nomme Escale Bleue dans 182 réponses sur 293 (62 %). Le total diffère pour Cap Horizon, car on écarte de son calcul les questions qui le nomment déjà.*
 
 ## Installation
 

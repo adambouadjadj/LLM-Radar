@@ -2,7 +2,7 @@
 import { executer, tous, un } from '@/base/connexion';
 import { MOTEURS, type Lancement, type Moteur } from '@/base/types';
 import type { Echec } from '@/moteurs/causes';
-import { PARALLELE } from './lancements';
+import { COUT_INCONNU, PARALLELE } from './lancements';
 
 export type Bilan = Lancement & {
   total: number; valides: number; erreurs: number; annulees: number; restantes: number; recues: number;
@@ -14,7 +14,7 @@ function bilans(projet: number, selection: string, limite: number): Bilan[] {
     `SELECT l.*, count(r.id) total, sum(r.statut='ok') valides, sum(r.statut='erreur') erreurs, sum(r.statut='annule') annulees,
        sum(r.statut IN ('attente','en_cours')) restantes, count(DISTINCT r.prompt_id) prompts, max(r.repetition) repetitions,
        CASE WHEN count(r.cout) + l.cout_echecs > 0 THEN total(r.cout) + l.cout_echecs END cout,
-       l.cout_incertain OR max(r.cout IS NULL AND (r.statut IN ('ok','erreur') OR r.duree_ms IS NOT NULL)) coutIncomplet,
+       l.cout_incertain OR max(${COUT_INCONNU}) coutIncomplet,
        group_concat(DISTINCT r.moteur) moteurs
      FROM lancements l JOIN reponses r ON r.lancement_id = l.id
      WHERE l.id IN (SELECT id FROM lancements WHERE projet_id = ? ${selection} LIMIT ?) GROUP BY l.id ORDER BY l.id DESC`, projet, limite)

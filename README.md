@@ -8,7 +8,7 @@ Runs on your computer. French interface. **Try the demo without an API key.**
 
 [![Fictional 30-day Perplexity dashboard comparing Escale Bleue with Cap Horizon, including daily intervals and the number of eligible answers per brand](docs/captures/dashboard.png)](docs/captures/dashboard.png)
 
-*In this simulated run, Perplexity names Escale Bleue in 184 of 293 eligible answers (63%). Cap Horizon has a different denominator. Questions that already name it are excluded for that brand.*
+*In this simulated run, Perplexity names Escale Bleue in 182 of 293 eligible answers (62%). Cap Horizon has a different denominator. Questions that already name it are excluded for that brand.*
 
 ## Quick start
 

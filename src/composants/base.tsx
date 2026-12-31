@@ -50,10 +50,13 @@ export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = 
 
 // Un écart n'est dit net que si son intervalle à 95 % ne contient pas zéro. Ni vert ni rouge.
 // `peu` : trop peu de réponses pour qu'un écart puisse être net, même total.
-export function Evolution({ e, peu = false, precedente }: { e: (Pick<Ecart, 'points' | 'net'> & { tropPeu?: boolean }) | null; peu?: boolean; precedente?: boolean }) {
+export function Evolution({ e, peu = false, precedente }: { e: (Pick<Ecart, 'points' | 'net'> & { tropPeu?: boolean; ecartes?: number }) | null; peu?: boolean; precedente?: boolean }) {
   if (!e || e.tropPeu) return <>{'\u2013'} <small className="sous">{e ? 'trop peu de réponses' : precedente ? 'rien de comparable' : 'aucune réponse avant'}</small></>;
   const p = Math.round(e.points * 100);
-  return <>{p > 0 ? '+' : p < 0 ? '\u2212' : ''}{Math.abs(p)}&nbsp;pts <small className="sous">{peu ? 'trop peu de réponses' : e.net ? 'écart net' : 'dans la marge'}</small></>;
+  return <>
+    {p > 0 ? '+' : p < 0 ? '\u2212' : ''}{Math.abs(p)}&nbsp;pts <small className="sous">{peu ? 'trop peu de réponses' : e.net ? 'écart net' : 'dans la marge'}</small>
+    {!!e.ecartes && <small className="sous autre">{pluriel(e.ecartes, 'couple écarté')}</small>}
+  </>;
 }
 
 export const Barres = ({ lignes }: { lignes: { cle: string | number; nom: string; valeur: number; texte: string; moi?: boolean; href: string }[] }) => {

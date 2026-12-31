@@ -131,13 +131,15 @@ export function couplesCommuns(avant: Ligne[], apres: Ligne[], marque: number) {
   });
 }
 
-// Garder tous les couples dans la moyenne. Un seul couple fragile pèse autant que les autres.
-// Quand il n'y en a qu'un, le verdict est exactement celui de « Ce qui a bougé ».
-export function ecartPeriodes(paires: ReturnType<typeof couplesCommuns>): Ecart & { tropPeu: boolean } {
-  const e = ecartMoyen(paires)!;
-  const tropPeu = paires.some((p) => p.tropPeu);
-  const net = !tropPeu && e.net && (paires.length > 1 || tauxDifferents(paires[0]!.avant, paires[0]!.apres));
-  return { ...e, net, tropPeu };
+// Même sélection que « Ce qui a bougé ». S'il reste un seul couple, Fisher doit confirmer.
+export function ecartPeriodes(paires: ReturnType<typeof couplesCommuns>): Ecart & { tropPeu: boolean; ecartes: number } {
+  const retenues = paires.filter((p) => !p.tropPeu);
+  const ecartes = paires.length - retenues.length;
+  // Sans couple suffisant, conserver l'écart descriptif interne, jamais affiché ni qualifié de net.
+  const tropPeu = retenues.length === 0;
+  const e = ecartMoyen(tropPeu ? paires : retenues)!;
+  const net = !tropPeu && e.net && (retenues.length > 1 || tauxDifferents(retenues[0]!.avant, retenues[0]!.apres));
+  return { ...e, net, tropPeu, ecartes };
 }
 
 export function evolution(avant: Ligne[], apres: Ligne[], marque: number) {

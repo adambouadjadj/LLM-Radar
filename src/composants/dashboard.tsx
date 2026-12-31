@@ -181,7 +181,7 @@ function Partages({ v, chemin }: { v: Vue; chemin: string }) {
 }
 
 const Conseil = () => <>
-  <p className="aide">L’évolution compare les mêmes prompts sur les mêmes modèles à la période précédente. Il faut au moins {MIN_PAR_PERIODE} réponses par couple et par période pour conclure.</p>
+  <p className="aide">L’évolution compare les mêmes prompts sur les mêmes modèles à la période précédente. Les couples prompt et modèle avec moins de {MIN_PAR_PERIODE} réponses sur l’une des périodes sont écartés.</p>
   <p className="aide">Être cité ne veut pas dire être recommandé : une réponse qui vous déconseille compte aussi. {REGLE}</p>
 </>;
 const Deux = ({ gauche, droite }: { gauche: ReactNode; droite: ReactNode }) => <div className="appui"><div>{gauche}</div><aside aria-label="Pistes et sources">{droite}</aside></div>;
@@ -221,7 +221,7 @@ export function Ensemble({ v, chemin, etat }: Props) {
           })}</tbody>
         </table>
         {erreurs.length > 0 && <p className="etat err erreurs"><Croix /><span>Appels en erreur, hors calcul : {erreurs.map((m, i) => <span key={m.moteur}>{i > 0 && ', '}<Lien href={adresse(`${chemin}/reponses`, { jours: v.jours, moteur: m.moteur, etat: 'erreur' })}>{nom(m)} {nb(m.erreurs)}</Lien></span>)}</span></p>}
-        <p className="aide">Les courbes s’interrompent les jours sans taux mesurable. <Lien href={adresse(`${chemin}/analytics`, { jours: v.jours }) + '#jours'}>Voir chaque jour</Lien></p>
+        <p className="aide">Un trait fin relie les mesures espacées. La marge ne couvre que les jours mesurés. <Lien href={adresse(`${chemin}/analytics`, { jours: v.jours }) + '#jours'}>Voir chaque jour</Lien></p>
         <Conseil />
         <p className="aide">Note sur 100 : votre place parmi les marques suivies, seulement quand vous êtes nommé. {typo(`Barème : ${bareme()}.`)}</p>
       </section>
@@ -259,7 +259,7 @@ export function UnMoteur({ v, chemin, etat, m }: Props & { m: Mesure }) {
               <p>{nb(p.oui)} sur {nb(p.n)}{rival?.presence ? <> pour vous, {nb(rival.presence.oui)} sur {nb(rival.presence.n)} pour {rival.marque.nom}. <Lien href={adresse(chemin, { ...etat, contre: undefined })} replace scroll={false}>Voir ma marque seule</Lien></> : ' pendant la période.'}</p></div>
               <div className="legende"><span><i className="tl soi" />{v.cible.nom}</span>{rival?.presence && <span><i className="tl" />{rival.marque.nom}</span>}</div></div>
             <CourbeDuel points={duel} nom={v.cible.nom} rival={rival?.presence ? rival.marque.nom : undefined} moteur={nom(m)} vers={adresse(reponses, { ...ici, base: 'organique' })} />
-            <p className="aide">{pluriel(v.jours - m.serie.length, 'jour')} sans taux mesurable sur {v.jours}. <Lien href={adresse(`${chemin}/analytics`, ici) + '#jours'}>Voir chaque jour</Lien></p>
+            <p className="aide">{pluriel(v.jours - m.serie.length, 'jour')} sans taux mesurable sur {v.jours}. {m.serie.length < v.jours && m.serie.length > 1 && 'Le trait fin relie les mesures. '}<Lien href={adresse(`${chemin}/analytics`, ici) + '#jours'}>Voir chaque jour</Lien></p>
           </section>
           <section>
             <div className="entete"><h2>Face aux autres</h2>{autres.length > 0 && <span className="colr"><span>Présence</span><span>Part de voix</span></span>}</div>

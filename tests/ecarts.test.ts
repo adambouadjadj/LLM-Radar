@@ -28,11 +28,18 @@ describe('ce qui a bougé', () => {
       expect(evolution(avant, apres, 1)).toMatchObject({ net: detail.nets.length === 1, tropPeu: detail.tropPeu === 1 });
     }
   });
-  it('ne masque pas un couple fragile derrière de nombreux autres appels', () => {
-    const avant = [...fois(20, []), ...fois(1, [], { prompt_id: 2 })];
-    const apres = [...fois(20, [1]), ...fois(20, [1], { prompt_id: 2 })];
-    expect(evolution(avant, apres, 1)).toMatchObject({ points: 1, net: false, tropPeu: true });
-    expect(comparerPeriodes(avant, apres, 1)).toMatchObject({ comparaisons: 1, tropPeu: 1 });
+  it('écarte le douzième couple trop fragile sans diluer les onze autres', () => {
+    const onze = (marques: number[]) => Array.from({ length: 11 }, (_, i) => fois(4, marques, { prompt_id: i + 1 })).flat();
+    const avant = [...onze([]), ...fois(3, [1], { prompt_id: 12 })];
+    const apres = [...onze([1]), ...fois(20, [], { prompt_id: 12 })];
+    expect(evolution(avant, apres, 1)).toMatchObject({ points: 1, net: true, tropPeu: false, ecartes: 1 });
+    expect(evolution(apres, avant, 1)).toMatchObject({ points: -1, net: true, tropPeu: false, ecartes: 1 });
+    expect(comparerPeriodes(avant, apres, 1)).toMatchObject({ comparaisons: 11, tropPeu: 1 });
+  });
+  it('conserve le test de Fisher quand un seul couple reste comparable', () => {
+    const avant = [...fois(4, []), ...fois(3, [], { modele: 'ancien' })];
+    const apres = [...fois(3, [1]), ...fois(1, []), ...fois(4, [1], { modele: 'ancien' })];
+    expect(evolution(avant, apres, 1)).toMatchObject({ points: 0.75, net: false, tropPeu: false, ecartes: 1 });
   });
   it('suit le test exact de Fisher', () => {
     const t = (a: number, na: number, b: number, nb: number) => tauxDifferents({ oui: a, n: na }, { oui: b, n: nb });

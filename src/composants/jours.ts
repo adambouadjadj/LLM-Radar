@@ -6,7 +6,7 @@ export const calendrier = (du: string, au: string) => {
     new Date(debut + i * JOUR).toISOString().slice(0, 10));
 };
 
-// Ni trait, ni bande de confiance entre deux jours non consécutifs.
+// La bande de confiance s'arrête dès qu'il manque un jour.
 export function segments<T extends { jour: string }>(points: T[]): T[][] {
   const groupes: T[][] = [];
   for (const p of points) {

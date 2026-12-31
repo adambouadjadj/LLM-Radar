@@ -312,6 +312,33 @@ describe('lancement', () => {
     expect(vue(projet, 7).lignes.map((l) => l.jour)).toEqual([jourLocal(avant), jourLocal(avant)]);
   });
 
+  const paye = (r: Recu) => ({ statut: 200, corps: { ...ok('Escale Bleue')(r).corps, usage: { cost: { total_cost: 0.01 } } } });
+  it.each([401, 402, 429])('ne marque pas le coût partiel pour un refus %i et les appels non envoyés', async (statut) => {
+    repondre = (r, n) => n === 1 ? paye(r) : { statut, corps: { error: { code: 'insufficient_quota' } } };
+    const id = creerLancement(projet, { moteurs: ['perplexity'], repetitions: 6, origine: 'manuel' });
+    await executerLancement(id);
+    expect(recus.length).toBeLessThan(12);
+    expect(derniereFin(projet)).toMatchObject({ valides: 1, erreurs: 11, cout: 0.01, coutIncomplet: 0 });
+    repondre = paye;
+    relancerEchecs(id);
+    await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
+    expect(derniereFin(projet)).toMatchObject({ valides: 12, coutIncomplet: 0 });
+    expect(derniereFin(projet)!.cout).toBeCloseTo(0.12);
+  });
+
+  it('distingue un appel jamais envoyé d’un délai dépassé, même après relance', async () => {
+    const id = creerLancement(projet, { moteurs: ['perplexity'], repetitions: 1, origine: 'manuel' });
+    executer("UPDATE lancements SET statut='termine' WHERE id=?", id);
+    executer("UPDATE reponses SET statut='erreur', erreur='Appel non envoyé : le moteur ne répondait plus.'");
+    expect(derniereFin(projet)).toMatchObject({ coutIncomplet: 0 });
+    executer("UPDATE reponses SET erreur='Pas de réponse après 3 minutes.', duree_ms=180000 WHERE id=1");
+    expect(derniereFin(projet)).toMatchObject({ coutIncomplet: 1 });
+    repondre = paye;
+    relancerEchecs(id);
+    await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
+    expect(derniereFin(projet)).toMatchObject({ valides: 2, cout: 0.02, coutIncomplet: 1 });
+  });
+
   it('annonce la fin, puis ne relance que les échecs et garde leur coût', async () => {
     const tronquee = { statut: 200, corps: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [], usage: { cost: { total_cost: 0.07 } } } };
     repondre = (r) => (r.chemin.includes('perplexity') ? tronquee : ok('Escale Bleue')(r));
