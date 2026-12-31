@@ -59,7 +59,7 @@ try {
   await retrouver(demarrer(projet));
   console.log('Démo retrouvée après recréation du conteneur.');
   const chemin = commande(projet, 'exec', '-T', 'radar', 'node', 'copie.mjs', 'exporter');
-  assert.match(chemin, /^\/tmp\/radar-[\w-]+\/copie\.sqlite$/);
+  assert.equal(chemin, '/app/data/export.sqlite');
   commande(projet, 'cp', 'radar:' + chemin, copie);
   commande(reprise, 'build');
   const restaurer = () => commande(reprise, 'run', '--rm', '--no-deps', '-v',

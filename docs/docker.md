@@ -39,13 +39,13 @@ docker compose logs --tail 30 radar
 
 ### 2. Export / Copie
 
-Run while the service is healthy. Replace `XXXXXX` with the printed suffix. Use an unused private destination **outside the repository**. Copy before stopping the container because the temporary file lives in memory.
+The first command replaces the last manual export on the volume only after checking the new copy. Wait for it to print `/app/data/export.sqlite` before running the second command. Choose an unused private destination **outside the repository**.
 
-Lancez sur un service en bon état. Remplacez `XXXXXX` par le suffixe affiché. Choisissez une destination privée et libre **hors du dépôt**. Copiez avant l’arrêt du conteneur car le fichier temporaire est en mémoire.
+La première commande remplace le dernier export manuel du volume après vérification de la nouvelle copie. Attendez l’affichage de `/app/data/export.sqlite` avant la seconde commande. Choisissez une destination privée et libre **hors du dépôt**.
 
 ```sh
 docker compose exec -T radar node copie.mjs exporter
-docker compose cp radar:/tmp/radar-XXXXXX/copie.sqlite ../radar-copie.sqlite
+docker compose cp radar:/app/data/export.sqlite ../radar-copie.sqlite
 ```
 
 ### 3. Restore / Restauration

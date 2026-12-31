@@ -1,10 +1,10 @@
 // Dans le conteneur uniquement. La base copiée reste indépendante du journal WAL.
-import { copyFileSync, constants, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, constants, existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { DatabaseSync, backup } from 'node:sqlite';
 
-const base = join(process.env.LLM_RADAR_DATA, 'radar.sqlite');
+const dossier = process.env.LLM_RADAR_DATA;
+const base = join(dossier, 'radar.sqlite');
 const action = process.argv[2];
 const entree = '/copie.sqlite';
 
@@ -18,8 +18,10 @@ function verifier(chemin) {
 }
 
 if (action === 'exporter') {
-  const dir = mkdtempSync(join(tmpdir(), 'radar-'));
+  // Compose peut copier depuis le volume nommé, mais pas depuis le tmpfs.
+  const dir = mkdtempSync(join(dossier, 'export-'));
   const sortie = join(dir, 'copie.sqlite');
+  const destination = join(dossier, 'export.sqlite');
   try {
     const db = new DatabaseSync(base, { readOnly: true });
     try { await backup(db, sortie); } finally { db.close(); }
@@ -27,10 +29,10 @@ if (action === 'exporter') {
     const copie = new DatabaseSync(sortie);
     try { copie.exec('PRAGMA journal_mode=DELETE'); } finally { copie.close(); }
     verifier(sortie);
-    console.log(sortie);
-  } catch (e) {
+    renameSync(sortie, destination);
+    console.log(destination);
+  } finally {
     rmSync(dir, { recursive: true, force: true });
-    throw e;
   }
 } else if (action === 'restaurer') {
   // Ne jamais écraser une base ou lui associer le journal d'une autre.
