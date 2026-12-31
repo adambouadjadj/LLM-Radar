@@ -13,6 +13,7 @@
     "start": "next start -H 127.0.0.1 -p 3210",
     "types": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "eval": "node scripts/eval.mjs",
     "check": "npm run types && npm test && npm run test:relais && node scripts/suivi.mjs verifie",
     "test:relais": "node --test scripts/ia.test.mjs",
     "suivi": "node scripts/suivi.mjs reprise",

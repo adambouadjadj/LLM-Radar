@@ -6,6 +6,7 @@ Point d'entrée. Se lit sur GitHub, ou dans Obsidian en ouvrant le dossier `docs
 | --- | --- |
 | Où on en est, qui attend quoi | [etat.md](etat.md) |
 | Ce que le produit doit faire, comment chaque KPI est calculé | [brief.md](brief.md) |
+| Comment évaluer les mentions, les citations et leur rang hors ligne | [evaluation.md](evaluation.md) |
 | Ce qui a été décidé, et pourquoi | [decisions.md](decisions.md) |
 | Ce qui s'est passé, session par session | [journal/](journal/README.md) |
 | Les commandes et phrases pour piloter les agents | [memo.md](memo.md) |

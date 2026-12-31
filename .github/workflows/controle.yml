@@ -1,4 +1,4 @@
-# Types, tests, contrôle de docs/ et compilation. Aucune clé API, aucun appel payant.
+# Types, tests, contrôle de docs/, évaluation hors ligne et compilation. Aucune clé API.
 name: Contrôle
 on:
   push:
@@ -22,4 +22,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run eval
       - run: npm run build
