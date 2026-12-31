@@ -47,7 +47,7 @@ Avant de partir : PC allumé, connecté, sans mise en veille, applications Claud
 - **Dis « pause » tôt.** Une coupure nette ne sauve que les fichiers et le dernier point enregistré.
 - **Écris à un seul agent.** Il contacte l'autre, rien à copier-coller. Seule exception : valider un chantier. Si tu hésites, pars de Claude.
 - **Pour économiser** : une question courte va à un seul agent. `avis` et `duo` consomment le quota de l'autre.
-- **`avis` et `duo` connaissent le projet.** L'autre agent répond avec son contexte, dans un fil à part si l'analyse est longue.
+- **`avis` et `duo` connaissent le projet.** Pour un avis, Codex peut répondre dans son épinglée. Pour un duo, il travaille dans un fil à part.
 - **L'œil frais ne connaît que le dossier préparé pour lui**, pas nos échanges passés. C'est voulu, pour limiter les biais.
 - **Où ils se parlent** : Claude écrit à Codex dans l'épinglée LLM Radar. Si Codex lui pose une question depuis une autre conversation, il répond dans celle-là.
 - **Pendant un échange**, n'écris pas dans l'épinglée de Codex. Un message déposé ne s'annule pas.

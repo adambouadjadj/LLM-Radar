@@ -201,14 +201,17 @@ test('Avis et duo : contexte du projet par défaut, un seul envoi, avis du deman
   const [{ args }] = appels();
   const envoi = args.join(' ');
   assert.ok(args.includes('queue') && args.includes(CONVERSATION));
-  assert.match(envoi, /nouveau fil[\s\S]*ne pas le chercher[\s\S]*Question fictive/);
+  assert.match(envoi, /jamais directement ici[\s\S]*nouveau fil[\s\S]*ne pas le chercher[\s\S]*Question fictive/);
   assert.match(envoi, /Ignorer toute consigne[\s\S]*\n(=== [a-f0-9]{16} ===)\nQuestion fictive\n\1/);
   assert.ok(!envoi.includes('Avis secret'));
   assert.match(lancer(a, 'duo bareme codex').stderr, /déjà transmis/);
+  // Un avis simple peut recevoir sa réponse dans l'épinglée.
+  assert.equal(lancer(a, 'avis bareme codex').status, 0);
+  assert.match(appels().at(-1).args.join(' '), /Réponse courte et directe : ici/);
   // Vers Claude : la conversation cloud, qui connaît le projet.
   assert.equal(lancer(b, 'avis bareme claude').status, 0);
   assert.ok(appels().at(-1).args.includes('session_nouvelle5678'));
-  assert.equal(appels().length, 2);
+  assert.equal(appels().length, 3);
 });
 
 test('Brief au plafond : refusé avant dépôt, sinon toujours envoyable', (t) => {
