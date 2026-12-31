@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { consulter, deposer, filtrer } from './avis.mjs';
 
 const racine = join(import.meta.dirname, '..');
@@ -156,6 +156,21 @@ test('Réglage : absent, incomplet, boîte dans un clone ou disparue, jamais de 
   assert.match(ia(a, 'etat', '', true), /non réglé/);
   // Sans réglage, le repo public reste utilisable : le push marche, sans verrou.
   sync(a, 'pousser');
+});
+
+test('Boîte cachée dans un clone : dossier au nom trompeur ou jonction parente refusés', (t) => {
+  const { a, dir, conf } = monter(t);
+  mkdirSync(join(a, '..notes'));
+  regler(a, { ...conf, boite: join(a, '..notes') });
+  assert.match(ia(a, 'etat', '', true), /hors des clones/);
+  mkdirSync(join(a, 'docs', 'boite'), { recursive: true });
+  symlinkSync(join(a, 'docs'), join(dir, 'lien'), 'junction');
+  regler(a, { ...conf, boite: join(dir, 'lien', 'boite') });
+  assert.match(ia(a, 'etat', '', true), /hors des clones/);
+  // Un voisin dont le nom prolonge celui du clone reste accepté.
+  mkdirSync(`${a}-prive`);
+  regler(a, { ...conf, boite: `${a}-prive` });
+  ia(a, 'etat');
 });
 
 test('Identifiants et chemins du relais bloqués au push, même après ajout forcé', (t) => {

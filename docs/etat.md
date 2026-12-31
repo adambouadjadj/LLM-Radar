@@ -25,13 +25,12 @@ Et la notation des réponses :
 
 Essayé avec des données fictives, sans vraie clé. Restent les lots 2 (marques nommées mais non suivies) et 3 (Claude comme moteur) de la notation, qui attendent l'accord d'Adam.
 
-Sur `travail/relais`, pas encore dans `master` : [travail à deux entre Claude et Codex](relais.md), avec boîte commune hors du repo, verrou, avis, pause et reprise. Testé sur des dépôts fictifs. Restent la relecture par Codex et un aller-retour réel depuis le téléphone.
+Sur `travail/relais`, pas encore dans `master` : [travail à deux entre Claude et Codex](relais.md), avec boîte commune hors du repo, verrou, avis, pause et reprise. Testé sur des dépôts fictifs. Relu par Codex, son point bloquant est corrigé. Reste un aller-retour réel depuis le téléphone.
 
 ## En attente
 
 | Quoi | Qui |
 | --- | --- |
-| Relire la version finale de `travail/relais` et l'essayer de son côté | Codex |
 | Essayer un aller-retour depuis le téléphone, puis fusionner `travail/relais` | Adam |
 | Dire oui ou non aux lots 2 et 3 de la notation | Adam |
 | Essayer l'écran Sources | Adam |

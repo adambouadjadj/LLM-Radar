@@ -2,7 +2,7 @@
 // .relais.json n'est jamais publié : sans lui, le relais est simplement inactif.
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 // Sous Windows, récupérer la casse du disque quelle que soit celle reçue par le terminal.
 export const racine = realpathSync.native(join(import.meta.dirname, '..'));
@@ -29,6 +29,14 @@ function clonePrincipal(dir) {
   return resolve(dir, propre) === resolve(dir, commun) ? undefined : dirname(resolve(dir, commun));
 }
 
+// Emplacement réel, jonctions et liens parents compris. Un dossier absent garde son chemin écrit.
+const reel = (chemin) => stat(chemin) ? realpathSync.native(chemin) : resolve(chemin);
+// `..notes` est un sous-dossier ordinaire : seul le segment `..` exact, ou un autre volume, est dehors.
+function dehors(chemin, dossier) {
+  const r = relative(reel(dossier), reel(chemin));
+  return r === '..' || r.startsWith(`..${sep}`) || isAbsolute(r);
+}
+
 // Rien si le relais n'est pas réglé ici. Une erreur si le réglage existe mais ne tient pas.
 export function configuration(ici = racine) {
   const principal = clonePrincipal(ici);
@@ -44,10 +52,7 @@ export function configuration(ici = racine) {
   if (new Set(noms).size !== noms.length) erreur(`${FICHIER_CONFIG} : deux clones portent le même nom.`);
   if (!clones.some((c) => stat(c) && realpathSync.native(c) === ici)) erreur(`Ce dossier n'est pas dans la liste des clones de ${FICHIER_CONFIG}.`);
   // Le repo est public : la boîte ne doit se trouver dans aucun clone.
-  for (const c of clones) {
-    const r = relative(c, boite);
-    if (!r || (!r.startsWith('..') && !isAbsolute(r))) erreur('La boîte doit être hors des clones.');
-  }
+  if (clones.some((c) => !dehors(boite, c))) erreur('La boîte doit être hors des clones.');
   return conf;
 }
 
