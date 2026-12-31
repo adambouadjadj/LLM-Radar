@@ -25,7 +25,7 @@ Et la notation des réponses :
 
 Essayé avec des données fictives, sans vraie clé. Restent les lots 2 (marques nommées mais non suivies) et 3 (Claude comme moteur) de la notation, qui attendent l'accord d'Adam.
 
-`master` contient aussi le [travail à deux entre Claude et Codex](relais.md) et son [mémo des commandes](memo.md). Relu par Codex, corrigé, essayé dans les deux sens depuis le téléphone. La pause suivie d'une reprise par l'autre agent n'a été testée que sur des dépôts fictifs.
+`master` contient aussi le [travail à deux entre Claude et Codex](relais.md) et son [mémo des commandes](memo.md). `avis` et `duo` utilisent le contexte du projet, ou des sessions neuves en mode œil frais. Relu par Codex, corrigé, essayé dans les deux sens depuis le téléphone. La pause suivie d'une reprise par l'autre agent n'a été testée que sur des dépôts fictifs.
 
 ## En attente
 

@@ -147,6 +147,8 @@ function envoyer(conf, dir, contenu) {
   }
   console.log('Déposé chez ' + agent + ', référence ' + reference + '. Réponse non attendue ici. Trace : ' + trace);
 }
+// Un brief déposé est figé : garder la place de l'en-tête et des consignes sous la limite d'envoi de 24 000.
+const MAX_BRIEF = 22_000;
 // Avis d'une session neuve, qui ne voit que le brief. Déjà obtenu : gardé, jamais redemandé.
 function consulterNeuf(agent, fichier) {
   const sortie = fichier(agent + '-frais');
@@ -154,6 +156,8 @@ function consulterNeuf(agent, fichier) {
   const attente = sortie + '.attente';
   writeFileSync(attente, date(), { flag: 'wx' });
   try {
+    // Une demande concurrente a pu répondre entre le premier contrôle et la réservation.
+    if (existsSync(sortie)) return console.log('Avis neuf de ' + agent + ' déjà disponible, utiliser lire.');
     const avis = consulter(agent, lire(fichier('brief')));
     writeFileSync(sortie, avis + '\n', { flag: 'wx' });
     console.log('Avis neuf non validé de ' + agent + '\n' + avis);
@@ -228,6 +232,7 @@ function main() {
     if (!['brief', 'claude', 'codex', 'synthese'].includes(agent)) erreur('Type attendu : brief, claude, codex ou synthese.');
     if (args.length && agent !== 'brief') erreur('Extraits réservés au brief.');
     const contenu = filtrer(readFileSync(0, 'utf8') + extraits(args));
+    if (agent === 'brief' && contenu.length > MAX_BRIEF) erreur('Brief trop long : ' + contenu.length + ' caractères, ' + MAX_BRIEF + ' maximum avec les extraits.');
     writeFileSync(fichier(agent), contenu + '\n', { flag: 'wx' });
     console.log(fichier(agent));
     return;
@@ -245,7 +250,7 @@ function main() {
     // Par défaut, l'avis vient d'un agent qui connaît le projet, dans un fil à part.
     const consigne = [
       'Avis demandé, non une tâche : ne rien modifier.',
-      agent === 'codex' ? 'Répondre avec le contexte de cette conversation. Réponse courte et directe : ici. Analyse à faire ou fichiers à lire : dans le fil du projet déjà adapté, sinon un nouveau fil avec un brief court. Ce fil répond lui-même, une seule fois.'
+      agent === 'codex' ? 'Répondre avec le contexte de cette conversation. Réponse courte et directe : ici. Analyse à faire ou fichiers à lire : dans le fil du projet déjà adapté, sinon un nouveau fil avec un brief court, qui répond lui-même. Si l’ouverture ou la transmission est refusée : ici. Une seule réponse.'
         : 'Répondre avec le contexte du projet, dans un fil adapté. Une seule réponse.',
       'Si l’avis de ' + (autre === 'claude' ? 'Claude' : 'Codex') + ' sur cette question est déjà connu, le dire en première ligne.',
       ...(action === 'duo' ? ['Son avis est déjà déposé dans la boîte : ne pas le chercher ni le lire avant d’avoir répondu.'] : []),

@@ -210,6 +210,16 @@ test('Avis et duo : contexte du projet par défaut, un seul envoi, avis du deman
   assert.equal(appels().length, 2);
 });
 
+test('Brief au plafond : refusé avant dépôt, sinon toujours envoyable', (t) => {
+  const { a, dir } = monter(t);
+  const { lancer } = simuler(dir);
+  assert.match(ia(a, 'partage long brief', 'mot '.repeat(5600), true), /trop long/);
+  ia(a, 'partage long brief', 'x'.repeat(22_000));
+  ia(a, 'partage long claude', 'Avis');
+  const r = lancer(a, 'duo long codex --retour session_nouvelle5678');
+  assert.equal(r.status, 0, r.stderr);
+});
+
 test('Œil frais : deux sessions neuves, même brief et mêmes extraits, chaque avis demandé une fois', (t) => {
   const { a, dir } = monter(t);
   const { appels, lancer } = simuler(dir);
