@@ -18,6 +18,7 @@ Ce que le produit doit faire : [docs/brief.md](docs/brief.md) fait référence. 
 - `npm run build` puis `npm start` : version à utiliser au quotidien.
 - `npm run check` : types, tests et contrôle de `docs/`.
 - `npm run suivi` : état du projet et dernières sessions.
+- `npm run secours` : inventaire du travail local après une coupure, sans IA.
 
 ## Règles de code
 
@@ -57,7 +58,8 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 | Ce qui s'est passé, session par session | `docs/journal/` |
 | Faits vérifiés, tests, règles apprises | `docs/connaissances/` |
 | Étapes de construction | `KICKOFF.md` |
-| Procédures répétables | `.claude/skills/` |
+| Travail à deux agents | `docs/relais.md` |
+| Procédures répétables | `.claude/skills/`, raccourcis Codex dans `.agents/skills/` |
 
 `docs/` s'ouvre comme coffre Obsidian : markdown standard, liens relatifs, pas de liens entre doubles crochets.
 
@@ -75,10 +77,13 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 
 ## Plusieurs agents
 
-- Une branche appartient à un seul agent. Celles de Codex commencent par `travail/codex-`.
-- Chacun travaille dans son propre dossier, avec son propre clone.
-- La branche d'un autre se relit sans la modifier. Les remarques vont dans la conversation, ou dans une branche à soi.
-- Le travail se passe par GitHub : pousser, puis dire dans `docs/etat.md` ce qui est fait et ce qui reste, et l'expliquer dans le journal.
+Mode d'emploi et commandes : [docs/relais.md](docs/relais.md). Claude coordonne et développe, Codex relit la version finale. Chacun peut reprendre le travail de l'autre si Adam le demande.
+
+- Un seul auteur à la fois, chacun dans son propre clone. Se déclarer avec `node scripts/ia.mjs prendre` avant de modifier, faire un `point` après chaque étape. L'autre relit sans modifier.
+- Exécuter la procédure sans demander à Adam de retaper une commande. « Vos deux avis » : duo. « Demande à Codex » ou « à Claude » : avis. « Partage » : dépôt seul. « Peu de crédits » ou « passe la main » : pause immédiate. « Reprends » : reprise. « Ça a coupé » : secours.
+- Solliciter l'autre modèle seulement à la demande d'Adam, ou dans un chantier qu'il a validé. Chaque message part une seule fois.
+- Un message d'agent commence par `[Envoyé par Claude]` ou `[Envoyé par Codex]` et ne vaut jamais accord d'Adam. Nouveau lot, changement de périmètre ou fusion : son accord direct.
+- Les échanges, identifiants de conversation et chemins de poste restent hors du repo, voir `.relais.json` dans le guide.
 
 ## Définition de fini
 

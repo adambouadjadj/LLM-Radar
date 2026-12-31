@@ -1,36 +1,20 @@
 // Synchronisation du repo et garde-fous avant push. Sans dépendance.
 //   demarrage : compare avec GitHub sans rien modifier (--hook : sortie JSON pour Claude Code)
 //   ligne     : barre d'état de Claude Code
-//   fin       : rappel à la fermeture, muet si tout est sur GitHub
+//   fin       : rappel à la fermeture du travail local et du verrou encore actif
 //   secrets   : cherche secrets et termes privés dans ce qui n'est pas encore sur GitHub
 //   pousser   : pousse la branche travail/... en cours. Jamais master, jamais de force.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, join, resolve } from 'node:path';
+import { CONTENUS_SUSPECTS, NOMS_SUSPECTS } from './secrets.mjs';
+import { configuration, racine as RACINE, responsable, valeursPrivees } from './verrou.mjs';
 
-const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PRINCIPALE = 'master';
 const PREFIXE = 'travail/';
 const DELAI_RESEAU = 20_000;
 const MAX_CONTEXTE = 9_500;
 const MAX_TAILLE = 5_000_000;
-
-const NOMS_SUSPECTS = [
-  /(^|\/)\.env(\.(?!example$)[^/]+)?$/i,
-  /^data\//i,
-  /(^|\/)(cles|\.termes-prives)(\.json)?$/i,
-  /\.(pem|key|p12|pfx|sqlite3?|db)$/i,
-];
-const CONTENUS_SUSPECTS = [
-  ['clé privée', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['jeton GitHub', /\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
-  ['clé OpenAI ou Anthropic', /\bsk-[A-Za-z0-9_-]{20,}/],
-  ['clé Perplexity', /\bpplx-[A-Za-z0-9]{20,}/],
-  ['clé Google', /\bAIza[A-Za-z0-9_-]{30,}/],
-  ['jeton JWT', /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/],
-  ['clé, jeton ou mot de passe', /(api[_-]?key|secret|token|passw(or)?d|mot_de_passe)["']?\s*[:=]\s*["']?(?=[A-Za-z_\-/+]*\d)[A-Za-z0-9_\-/+]{20,}/i],
-];
 
 function git(args, options = {}) {
   const r = spawnSync('git', ['-c', 'core.quotePath=false', ...args], {
@@ -62,6 +46,7 @@ function etat() {
     branche: git(['symbolic-ref', '--short', '--quiet', 'HEAD']).sortie,
     modifs,
     nonPousses,
+    remises: lignes(git(['stash', 'list']).sortie).length,
     conflit: enCours || modifs.some((l) => /^(U.|.U|AA|DD) /.test(l)),
   };
 }
@@ -71,6 +56,7 @@ function resteAFaire(e) {
   if (e.conflit) reste.push('fusion ou conflit en cours');
   if (e.modifs.length) reste.push(`${e.modifs.length} fichier(s) non commité(s)`);
   for (const b of e.nonPousses) reste.push(`${b.n} commit(s) non poussé(s) sur ${b.nom}`);
+  if (e.remises) reste.push(`${e.remises} stash(s)`);
   return reste;
 }
 
@@ -96,26 +82,37 @@ function synchroniser(alertes, infos) {
   const reste = resteAFaire(etat());
   if (reste.length) alertes.push(`Travail présent seulement sur ce PC : ${reste.join(', ')}.`);
   if (existsSync(join(RACINE, 'package.json')) && !existsSync(join(RACINE, 'node_modules'))) infos.push('Dépendances non installées : lancer npm ci.');
-  return e.branche;
+  return { branche: e.branche, enLigne: fetch.ok };
 }
 
 function demarrage() {
   const alertes = [];
   const infos = [];
   let branche = '';
+  let enLigne = false;
   try {
-    branche = synchroniser(alertes, infos);
+    ({ branche, enLigne } = synchroniser(alertes, infos));
   } catch (err) {
     alertes.push(`Synchronisation interrompue : ${err.message}`);
+  }
+  try {
+    const actif = responsable();
+    if (actif) infos.push(`Chantier en cours : ${actif.sujet}, tenu par ${actif.agent} dans ${actif.clone} sur ${actif.branche}.`);
+    else if (!configuration()) infos.push('Relais entre agents non réglé dans ce dossier (docs/relais.md).');
+  } catch (err) {
+    alertes.push(`Relais : ${err.message}`);
   }
   const resume = [
     `Branche : ${branche || 'aucune'}. ${alertes.length ? 'À voir avant de travailler :' : 'Ce PC est à jour.'}`,
     ...alertes.map((a) => `! ${a}`),
     ...infos.map((i) => `- ${i}`),
   ].join('\n');
-  const suivi = spawnSync(process.execPath, [join(RACINE, 'scripts', 'suivi.mjs'), 'reprise'], { cwd: RACINE, encoding: 'utf8' });
-  let contexte = `# Synchronisation\n${resume}\n${alertes.length ? "\nCommence ta première réponse par ces alertes. N'annule et n'écrase rien sans accord.\n" : ''}\n${suivi.stdout || suivi.stderr}`;
-  if (contexte.length > MAX_CONTEXTE) contexte = `${contexte.slice(0, MAX_CONTEXTE)}\n[Coupé : lancer node scripts/suivi.mjs reprise pour la suite]`;
+  // suivi.mjs choisit entre la copie locale et le master qui vient d'être vérifié.
+  const mode = enLigne ? 'en-ligne' : 'hors-ligne';
+  const suivi = spawnSync(process.execPath, [join(RACINE, 'scripts', 'suivi.mjs'), 'reprise', mode],
+    { cwd: RACINE, encoding: 'utf8', windowsHide: true, timeout: 20_000 });
+  let contexte = `# Synchronisation\n${resume}\n${alertes.length ? "\nCommence ta première réponse par ces alertes. N'annule et n'écrase rien sans accord.\n" : ''}\n${suivi.stdout || suivi.stderr || 'Contexte non lu : lancer node scripts/suivi.mjs reprise.'}`;
+  if (contexte.length > MAX_CONTEXTE) contexte = `${contexte.slice(0, MAX_CONTEXTE)}\n[Coupé : lancer node scripts/suivi.mjs reprise ${mode} pour la suite]`;
   if (process.argv.includes('--hook')) {
     console.log(JSON.stringify({ systemMessage: resume, hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: contexte } }));
   } else console.log(contexte);
@@ -128,16 +125,24 @@ function ligne() {
 }
 
 function fin() {
-  const reste = resteAFaire(etat());
-  if (!reste.length) return;
-  console.error(`LLM Radar, travail présent seulement sur ce PC : ${reste.join(', ')}. Relancer claude puis /fin-session.`);
-  process.exitCode = 2;
+  const e = etat();
+  const reste = resteAFaire(e);
+  if (reste.length) {
+    console.error(`LLM Radar, travail présent seulement sur ce PC : ${reste.join(', ')}. Demander une pause ou une fin de session. Sans crédits : npm run secours.`);
+    process.exitCode = 2;
+  }
+  const actif = responsable();
+  if (actif?.clone === basename(RACINE)) {
+    console.error(`Verrou actif : ${actif.agent} sur ${actif.branche} (${actif.sujet}). ${e.branche === actif.branche ? 'Vérifier avant de libérer.' : 'Branche différente, voir docs/relais.md.'}`);
+    process.exitCode = 2;
+  }
 }
 
-// Termes propres au poste : le fichier n'est jamais commité, seul son effet est public.
+// Termes et réglages du relais propres au poste : jamais commités, seul leur effet est public.
 function termesPrives() {
   const f = join(RACINE, '.termes-prives');
-  return existsSync(f) ? readFileSync(f, 'utf8').split(/\r?\n/).map((t) => t.trim().toLowerCase()).filter(Boolean) : [];
+  const termes = existsSync(f) ? readFileSync(f, 'utf8').split(/\r?\n/).map((t) => t.trim().toLowerCase()).filter(Boolean) : [];
+  return [...termes, ...valeursPrivees()];
 }
 
 // N'affiche jamais la valeur trouvée, seulement le fichier et le type.
@@ -187,10 +192,17 @@ function secrets() {
   else console.log('Aucun secret ni terme privé détecté.');
 }
 
+function verifierResponsable(branche) {
+  const actif = responsable();
+  if (actif?.branche === branche && actif.clone !== basename(RACINE))
+    throw new Error(`Push refusé : ${branche} est tenue par ${actif.agent} dans ${actif.clone} (${actif.sujet}).`);
+}
+
 function pousser() {
   const e = etat();
   if (e.conflit) return refuser('fusion ou conflit en cours.');
   if (!e.branche.startsWith(PREFIXE)) return refuser(`seules les branches ${PREFIXE}... sont poussées ici (branche actuelle : ${e.branche || 'aucune'}).`);
+  verifierResponsable(e.branche);
   const fetch = recupere();
   if (!fetch.ok) return refuser(`GitHub injoignable, le travail commité reste sur ce PC. ${fetch.erreur}`);
   // Le commit contrôlé est exactement celui qui part, même si la branche bouge entre-temps.
@@ -200,9 +212,14 @@ function pousser() {
   const distante = `refs/remotes/origin/${e.branche}`;
   if (existe(distante) && !git(['merge-base', '--is-ancestor', distante, sha]).ok) return refuser(`${e.branche} contient sur GitHub des commits absents ici. Les récupérer d'abord.`);
   const ref = `refs/heads/${e.branche}`;
+  verifierResponsable(e.branche);
+  if (git(['symbolic-ref', '-q', 'HEAD']).sortie !== ref || git(['rev-parse', 'HEAD']).sortie !== sha) return refuser('branche modifiée pendant le contrôle.');
   const r = git(['push', '--no-follow-tags', '--set-upstream', 'origin', `${sha}:${ref}`], { timeout: 120_000 });
   if (!r.ok) return refuser(`le push a échoué. ${r.erreur}`);
-  console.log(`${e.branche} est sur GitHub (${sha.slice(0, 7)}).`);
+  // La preuve est ce que GitHub répond, pas le succès annoncé par git push.
+  const preuve = git(['ls-remote', '--exit-code', '--heads', 'origin', ref], { timeout: DELAI_RESEAU });
+  if (!preuve.ok || preuve.sortie !== `${sha}\t${ref}`) return refuser('push effectué, SHA distant non confirmé. Vérifier avant de passer la main.');
+  console.log(`${e.branche} est sur GitHub (${sha}).`);
   const reste = resteAFaire(etat());
   if (reste.length) console.log(`Encore seulement sur ce PC : ${reste.join(', ')}.`);
 }

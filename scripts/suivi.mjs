@@ -15,7 +15,8 @@ const CERTITUDES = ['verifie', 'probable', 'hypothese'];
 const MAX_ETAT = 80;
 const SESSIONS_AFFICHEES = 3;
 
-const lire = (f) => readFileSync(f, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+const normaliser = (t) => t.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+const lire = (f) => normaliser(readFileSync(f, 'utf8'));
 const nomCourt = (f) => relative(RACINE, f).replaceAll('\\', '/');
 const sansCode = (t) => t.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
 
@@ -47,23 +48,59 @@ function entreesJournal() {
   return readdirSync(JOURNAL).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
 }
 
-function modifications() {
+function git(...args) {
   try {
-    return execFileSync('git', ['status', '--short'], {
-      cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    return execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+      cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, timeout: 5000,
     }).trimEnd();
   } catch {
     return null;
   }
 }
 
+// Où lire l'état et le journal, sans jamais déplacer HEAD. master sur GitHub remplace une copie
+// locale en retard, sauf hors ligne ou si cette branche a ses propres notes, plus récentes.
+function choisirSource(reseau) {
+  const local = (message) => ({ ref: null, message });
+  const head = git('rev-parse', 'HEAD');
+  const master = git('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/master');
+  if (!head || !master) return local('Contexte local, origin/master introuvable.');
+  const cache = reseau === 'en-ligne' ? '' : ' (dernière version récupérée)';
+  const shas = `HEAD local ${head.slice(0, 7)}, origin/master ${master.slice(0, 7)}${cache}.`;
+  if (reseau === 'hors-ligne') return local(`${shas} Hors ligne : contexte local, peut-être ancien.`);
+  const retard = git('rev-list', '--count', `${head}..${master}`);
+  if (retard === null) return local(`${shas} Contexte local, écart avec master non vérifié.`);
+  if (retard === '0') return local(`${shas} Contexte local à jour.`);
+  const base = git('merge-base', head, master);
+  const notes = ['--', 'docs/etat.md', 'docs/journal'];
+  // Un échec de git (null) compte comme une modification : dans le doute, montrer le local.
+  const intactes = base && git('diff', '--name-only', base, ...notes) === '' &&
+    git('ls-files', '--others', '--exclude-standard', ...notes) === '';
+  if (intactes) return { ref: master, message: `${shas} Contexte local ancien (retard : ${retard}) : lecture depuis origin/master, fichiers locaux inchangés.` };
+  return local(`${shas} Contexte local affiché, car cette branche modifie l'état ou le journal. master a avancé (retard : ${retard}), à lire aussi : git show origin/master:docs/etat.md`);
+}
+
 function reprise() {
-  const etat = join(DOCS, 'etat.md');
-  console.log(existsSync(etat) ? lire(etat).trim() : 'docs/etat.md est absent.');
-  const recentes = entreesJournal().filter((f) => NOM_JOURNAL.test(f)).reverse().slice(0, SESSIONS_AFFICHEES);
+  const { ref, message } = choisirSource(process.argv[3]);
+  console.log(`# Source du contexte\n${message}\n`);
+  const document = (chemin) => {
+    if (!ref) return existsSync(join(RACINE, chemin)) ? lire(join(RACINE, chemin)) : null;
+    const contenu = git('show', `${ref}:${chemin}`);
+    return contenu === null ? null : normaliser(contenu);
+  };
+  console.log(document('docs/etat.md')?.trim() ?? 'docs/etat.md est absent.');
+  const journal = ref
+    ? (git('ls-tree', '--name-only', ref, 'docs/journal/') ?? '').split('\n').map((f) => f.slice('docs/journal/'.length))
+    : entreesJournal();
+  // Même jour : le dernier ajouté dans Git d'abord, avant lui une entrée pas encore commitée.
+  const ajouts = (git('log', '--no-renames', '--diff-filter=A', '--format=', '--name-only', ref ?? 'HEAD', '--', 'docs/journal') ?? '').split('\n');
+  const rang = (f) => ajouts.indexOf(`docs/journal/${f}`);
+  const recentes = journal.filter((f) => NOM_JOURNAL.test(f))
+    .sort((a, b) => b.slice(0, 10).localeCompare(a.slice(0, 10)) || rang(a) - rang(b) || b.localeCompare(a))
+    .slice(0, SESSIONS_AFFICHEES);
   console.log(`\n# Dernières sessions (${recentes.length})`);
-  for (const f of recentes) console.log(`\n--- docs/journal/${f}\n${sansEntete(lire(join(JOURNAL, f)))}`);
-  const modifs = modifications();
+  for (const f of recentes) console.log(`\n--- docs/journal/${f}\n${sansEntete(document(`docs/journal/${f}`) ?? 'Illisible.')}`);
+  const modifs = git('status', '--short');
   console.log('\n# Modifications non commitées');
   console.log(modifs === null ? 'État git indisponible.' : modifs || 'Aucune.');
 }

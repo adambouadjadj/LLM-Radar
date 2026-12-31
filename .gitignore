@@ -27,3 +27,6 @@ coverage/
 Thumbs.db
 desktop.ini
 *.log
+
+# Relais entre agents : boîte commune et conversations, propre à chaque poste
+/.relais.json
