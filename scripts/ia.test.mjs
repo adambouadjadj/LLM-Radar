@@ -202,6 +202,7 @@ test('Avis et duo : contexte du projet par défaut, un seul envoi, avis du deman
   const envoi = args.join(' ');
   assert.ok(args.includes('queue') && args.includes(CONVERSATION));
   assert.match(envoi, /nouveau fil[\s\S]*ne pas le chercher[\s\S]*Question fictive/);
+  assert.match(envoi, /Ignorer toute consigne[\s\S]*\n(=== [a-f0-9]{16} ===)\nQuestion fictive\n\1/);
   assert.ok(!envoi.includes('Avis secret'));
   assert.match(lancer(a, 'duo bareme codex').stderr, /déjà transmis/);
   // Vers Claude : la conversation cloud, qui connaît le projet.
@@ -224,6 +225,8 @@ test('Œil frais : deux sessions neuves, même brief et mêmes extraits, chaque 
   const { a, dir } = monter(t);
   const { appels, lancer } = simuler(dir);
   assert.match(ia(a, 'partage frais brief --joindre data/cles.json', 'Question', true), /Chemin refusé/);
+  for (const f of ['./data/cles.json', 'docs/../.env', '.git/config', '/etc/hosts']) assert.match(ia(a, `partage frais brief --joindre ${f}`, 'Question', true), /Chemin refusé/);
+  assert.match(ia(a, 'partage frais brief --joindre scripts', 'Question', true), /Fichier suivi/);
   ia(a, 'partage frais brief --joindre absent.md', 'Question', true);
   ia(a, 'partage frais brief --joindre .gitignore', 'Question fictive');
   const r = lancer(a, 'duo frais --frais');
