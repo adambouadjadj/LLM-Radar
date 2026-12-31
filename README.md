@@ -1,84 +1,117 @@
 # LLM Radar
 
-Outil local qui mesure si ChatGPT, Perplexity et Gemini parlent de votre marque, à quel rang, avec quelles sources, et comment cela évolue. Vous branchez vos propres clés API. Tout reste sur votre machine : ni compte, ni serveur, ni statistique d'usage envoyée par LLM Radar.
+**English** · [Français](README.fr.md) · [Quick start](#quick-start) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Roadmap](ROADMAP.md)
 
-## Installer
+**Does an AI answer name your brand, cite your website, or both?** Run the same questions over time with the OpenAI, Perplexity and Gemini APIs. Compare competitors within each engine and open the answers behind a percentage.
 
-Il faut [Node.js](https://nodejs.org) 24 ou plus.
+Runs on your computer. French interface. **Try the demo without an API key.**
 
-```
+[![Fictional 30-day Perplexity dashboard comparing Escale Bleue with Cap Horizon, including daily intervals and the number of eligible answers per brand](docs/captures/dashboard.png)](docs/captures/dashboard.png)
+
+*In this simulated run, Perplexity names Escale Bleue in 184 of 293 eligible answers (63%). Cap Horizon has a different denominator. Questions that already name it are excluded for that brand.*
+
+## Quick start
+
+Install [Node.js](https://nodejs.org/) 24 or newer and Git. From a terminal, run
+
+```sh
 git clone https://github.com/adambouadjadj/LLM-Radar.git
 cd LLM-Radar
-npm install
+npm ci
 npm run build
 npm start
 ```
 
-Ouvrir ensuite http://127.0.0.1:3210.
+Open [127.0.0.1:3210](http://127.0.0.1:3210) and choose **Ouvrir la démo**. It generates 60 days of fictional data locally. All screenshots here come from that demo. Your results may vary. Stop the server with Ctrl+C.
 
-Pour regarder sans clé, choisir « Ouvrir la démo » : marques, sites et réponses y sont inventés, et un bandeau le rappelle.
+## Why is the third brand ranked second?
 
-## Première mesure
+1. In **Dashboard**, select **Perplexity**, then **Cap Horizon** under **Face aux autres** to compare the two series above.
+2. In the prompt table, open the Perplexity percentage for the question asking for alternatives to Cap Horizon. Use **Suivante** to step through individual answers.
+3. In the example below, the question already names Cap Horizon. Skip it when ranking the tracked brands. Croisia comes first and Escale Bleue second.
 
-1. **Réglages** : coller au moins une clé API, OpenAI, Perplexity ou Gemini.
-2. **Nouveau suivi** : donner l'adresse du site, puis corriger la fiche, les concurrents et le persona. Un concurrent s'ajoute aussi par son site.
-3. **Prompts** : garder, modifier ou ajouter des questions, réparties en quatre catégories.
-4. **Moniteurs** : choisir les moteurs et le nombre de répétitions. La marge attendue et le coût estimé s'affichent avant le lancement.
+[![Demo answer to a question about Mediterranean cruises. Cap Horizon is excluded, Croisia ranks first and Escale Bleue second. Three sites are cited and one more was consulted.](docs/captures/answer.png)](docs/captures/answer.png)
 
-Les appels sont facturés par chaque fournisseur sur votre compte. Le coût affiché est une estimation. Chez OpenAI et Perplexity, chaque appel est limité à 25 000 tokens écrits, mais le texte lu pendant la recherche ne l'est pas. Le « Coût connu » de l'historique compte les réponses tronquées, pas les appels sans réponse ni l'assistant de création : fixez aussi une limite de dépense chez chaque fournisseur.
+<details>
+<summary><strong>Which sites appear when a competitor gets mentioned and you don't?</strong></summary>
 
-## Écrans
+In **Sources**, select **Perplexity** and **Là où vous manquez**. Open a count in **Concurrent sans vous** to inspect the answers. In this example, `mag-evasion.example` appears in 83 such answers. The engine may only have consulted the page. Even a citation does not establish which brand the page discusses.
 
-| Écran | Ce qu'on y lit |
+[![Demo Sources view separating citations from pages only consulted, with answer counts for competitors mentioned without Escale Bleue](docs/captures/domains.png)](docs/captures/domains.png)
+
+</details>
+
+## Track your brand
+
+1. Add one provider key in **Réglages**. In **Nouveau suivi**, enter your site or fill in the profile manually. Review the brand name, aliases, competitors and persona.
+2. Edit **Prompts**. Include questions a customer might actually ask. In **Moniteurs**, select engines and repetitions, then review the call count and estimated cost before starting.
+3. Compare periods in **Analytics**, inspect individual answers in **Réponses** or export a CSV from **Réglages**.
+
+Daily and weekly schedules require the local server to run. After downtime, several missed runs become one catch-up run. Resume or abandon interrupted runs separately in **Moniteurs**.
+
+**Costs and privacy.** Providers bill your account. Live runs send your prompts to the selected APIs. Importing a site contacts that site. Optional AI assistance sends site content or profile details to a provider and can incur separate charges. The displayed cost can be incomplete. Retrying a timed-out request may incur a second charge. Set spending limits with each provider.
+
+The local server listens on `127.0.0.1` and has no login. SQLite history and **plaintext API keys** live in `data/` by default. Keep this folder private. See [data flows, backup and recovery](SECURITY.md).
+
+## Reading the numbers
+
+| Metric | What counts |
 | --- | --- |
-| Dashboard | Présence par moteur, évolution, part de voix, position, site cité, détail prompt par prompt |
-| Réponses | Le texte exact de chaque réponse, les marques repérées, les sources, les recherches faites par le moteur |
-| Analytics | Courbes, écarts nets avec la période d'avant prompt par prompt, présence par type de prompt, rang d'apparition |
-| Concurrents | Classement, évolution face aux autres, et qui est cité prompt par prompt |
-| Sources | Sites et pages cités ou consultés, ceux qui reviennent quand un concurrent est nommé sans vous, recherches faites par le moteur |
-| Prompts, Moniteurs | Questions suivies, lancements, relances programmées, historique |
-| Brand book, Personas | Ce que l'outil cherche, et pour qui les questions sont écrites |
+| Presence | Eligible answers naming the brand at least once, divided by all eligible answers. Errors are excluded. Brand-type prompts are set aside for everyone. Other prompts exclude only the brands they name. |
+| Share of voice | One brand’s presence rate divided by the sum of all tracked brands’ rates for that engine. |
+| Position and score | Rank by first appearance among eligible tracked brands. Average the points for first (100), second (75), third (50) or later (25) across answers naming the brand. The score stays hidden until ten answers name it. |
+| Site cited | Share of eligible web answers citing the brand’s domain or a subdomain. A page returned by search alone does not count. |
 
-La présence, la part de voix, les rangs et les sources s'ouvrent sur les réponses comptées. L'évolution, la position moyenne et le site cité sont des calculs sans lien direct. L'export CSV donne toutes les réponses.
+The 95% Wilson interval describes uncertainty for the prompts you tested. It cannot tell you what customers ask. A negative mention still counts, and name matching can miss variants or pick up homonyms.
 
-## Lire les chiffres
+Each engine has its own results. OpenAI and Perplexity are asked to search the web. Gemini runs without web search here. API answers can differ from consumer apps. See the [full definitions and period comparison rules](docs/brief.md) and [provider test notes](docs/connaissances/api-moteurs.md) (French).
 
-- La **présence** est la part des réponses qui citent la marque, hors questions qui la nomment déjà. Même règle pour chaque concurrent, sur ses propres questions.
-- Elle vient toujours avec un intervalle à 95 % : une IA ne répond pas deux fois pareil. Pour les prompts suivis, il est plutôt trop large que trop étroit. Il ne dit rien des questions non suivies.
-- La **note** sur 100 dit à quelle place la marque apparaît quand elle est nommée. Elle se lit toujours à côté de la présence, et reste masquée sous 10 réponses.
-- **Nommé, source, ou les deux** : une IA peut citer votre site sans vous nommer, ou l'inverse.
-- Les moteurs ne sont jamais additionnés, car ils ne travaillent pas dans les mêmes conditions.
-- Un appel en erreur est exclu des calculs, jamais compté comme une absence.
+## Architecture
 
-Définitions complètes : [docs/brief.md](docs/brief.md).
+One Next.js process serves the React interface, runs scheduled work and reads SQLite through Node’s built-in `node:sqlite`. The code uses strict TypeScript. Charts are SVG.
 
-## Limites
-
-- L'outil interroge les API, pas les applications grand public. Les réponses peuvent différer de celles de ChatGPT, de Perplexity ou de Gemini à l'écran.
-- Gemini est interrogé sans recherche web, car les conditions de Google interdisent d'analyser ses réponses appuyées sur Search. Il n'a donc pas de sources.
-- Les relances programmées partent seulement si l'application est ouverte. Plusieurs passages manqués sont rattrapés par une seule mesure à la réouverture, datée de ce moment. Dans **Moniteurs**, chaque mesure interrompue reste à reprendre ou à abandonner, même après un rattrapage. Les réponses déjà reçues sont conservées. Un appel coupé avant réception peut être facturé deux fois si vous le renvoyez. Un coût partiel ne comprend que les montants connus.
-- La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
-- OpenAI, Perplexity et Gemini ont été essayés avec de vraies clés, sur peu de mesures. Une partie des refus et des limites n'a été essayée qu'avec des réponses simulées.
-- Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les sites consultés sont comptés à part, sur le dashboard et dans Sources.
-- Une source présente quand un concurrent est nommé n'est pas forcément la page qui parle de lui. Les sources de l'API peuvent aussi être très différentes de celles de l'application du moteur.
-
-## Données et sécurité
-
-- Base et clés sont dans le dossier `data/`, ignoré par git. Les clés y sont **en clair** : protégez votre session et ne partagez pas ce dossier.
-- L'application n'écoute que sur votre machine et refuse les requêtes adressées à un autre nom d'hôte.
-- Une clé enregistrée n'est jamais renvoyée au navigateur.
-- Next.js collecte des statistiques techniques anonymes. Pour les couper : `npx next telemetry disable`.
-- La base est copiée chaque semaine et avant chaque mise à jour qui la modifie, dans `data/sauvegardes/`, sans les clés. Après les premières réponses hors démo, une copie est faite au prochain contrôle, même si une copie récente existe déjà. Les 4 dernières copies courantes et les 2 dernières d'avant mise à jour sont gardées. Elles sont sur le même disque : copiez-les ailleurs pour vous protéger d'une panne.
-- Pour restaurer, fermer l'application, supprimer `radar.sqlite`, `radar.sqlite-wal` et `radar.sqlite-shm` dans `data/`, puis y copier une sauvegarde sous le nom `radar.sqlite`.
-- Pour tout effacer, supprimer `data/`.
-
-## Développer
-
-```
-npm run dev
-npm run check
+```mermaid
+flowchart TD
+    A["Manual or scheduled run"] --> B["SQLite queue · one row per expected answer"]
+    B --> C["Provider API or local simulator"]
+    C --> D["Provider reader · save compressed raw response"]
+    D --> E["Extract mentions and sources"]
+    E --> F["Valid answers · metrics by engine"]
+    F --> G["Dashboard · answer detail · CSV"]
+    D -.-> H["Replay from local history"]
+    H -.-> E
 ```
 
-Licence [MIT](LICENSE). La police Martian Grotesk garde sa propre licence, dans `src/app/polices/`.
+Follow one answer through the code.
 
-Règles du projet dans [AGENTS.md](AGENTS.md), avancement dans [docs/etat.md](docs/etat.md), choix et raisons dans [docs/decisions.md](docs/decisions.md).
+1. The [queue](src/execution/lancements.ts) sends the prompt unchanged via an [engine adapter](src/moteurs/index.ts). The [simulator](src/moteurs/demo.ts) feeds the same readers.
+2. The worker saves the [compressed response](src/base/brut.ts) before [brand and source analysis](src/analyse/analyser.ts). A transaction commits the results and valid status together. If the run stops before validation, it can replay the stored response without a new API call.
+3. The [KPI queries](src/kpi/lignes.ts) and [calculations](src/kpi/calcul.ts) feed the dashboard. The [answer panel](src/composants/volet.tsx) opens the records matching a selected figure.
+
+## Evaluation
+
+After `npm ci`, run the offline evaluation in memory. No server or key is needed.
+
+```sh
+npm run eval
+npm run --silent eval -- --json
+```
+
+The [hand-labelled corpus](evaluation/corpus.ts) contains 36 fictional French cases. Two errors are excluded. Each eligible answer and brand form one pair.
+
+| Detection | Eligible pairs | Precision | Recall |
+| --- | ---: | ---: | ---: |
+| Brand mention | 128 | 29/31 (93.5%) | 29/30 (96.7%) |
+| Site citation | 52 | 16/17 (94.1%) | 16/17 (94.1%) |
+
+**28 of 30** expected mentions have the exact rank. The seven [known discrepancies](docs/evaluation.md) across five cases count against the scores. A passing run means the regression checks passed. This small, deliberately selected set cannot estimate production accuracy or compare providers.
+
+### Local performance
+
+In a [documented Windows test](docs/connaissances/charge.md), 12 prompts, three repetitions and three simulated engines over 365 days yielded 39,046 answers. The production build opened 30-day views in **0.1 to 0.3 seconds**. The first full-year Sources view by page took **1.5 seconds**. The database with compressed responses occupied 396 MB. One machine, simulated data, no provider latency. A comparison reading two full years was not measured.
+
+## Project
+
+[Contributing and tests](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Technical notes in French](docs/README.md) · [CI workflow](.github/workflows/controle.yml)
+
+[MIT](LICENSE). Separate font licenses apply to [Martian Grotesk](src/app/polices/LICENCE-martian-grotesk.txt) and [Martian Mono](src/app/polices/LICENCE-martian-mono.txt).

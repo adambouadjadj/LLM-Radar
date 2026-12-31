@@ -33,6 +33,8 @@ Sur `travail/codex-fiabilite`, en attente de fusion : interruptions accessibles 
 
 À sa suite, `travail/codex-evaluation` ajoute [l’évaluation hors ligne](evaluation.md) et son contrôle dans GitHub Actions. Les limites du détecteur restent visibles dans le rapport.
 
+Puis `travail/codex-vitrine` présente la démo, les indicateurs et les vérifications dans les README [anglais](../README.md) et [français](../README.fr.md). Voir les [contrôles de publication](journal/2026-12-31-adam-vitrine.md).
+
 | Quoi | Qui |
 | --- | --- |
 | Dire oui ou non aux lots 2 et 3 de la notation | Adam |

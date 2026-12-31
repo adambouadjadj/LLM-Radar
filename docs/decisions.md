@@ -4,6 +4,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-31 | [README anglais](../README.md) et [version française](../README.fr.md) de même portée, avec captures de la démo et liens vers les définitions et essais du dépôt | Rendre le parcours vérifiable dès la page GitHub et distinguer simulation, évaluation du détecteur et essai de charge | Adam pour le périmètre, agent pour la présentation |
 | 2026-12-31 | [Évaluation hors ligne](evaluation.md) sur réponses fictives annotées à la main. Compter les rangs manquants parmi les échecs et contrôler chaque écart connu ainsi que les effectifs minimaux | Une mention oubliée ne doit pas réduire le dénominateur. Un score global stable peut cacher une nouvelle erreur | Agent, à valider |
 | 2026-12-31 | Garder chaque interruption jusqu’à la reprise ou à l’abandon manuel, indépendamment des passages programmés. Signaler les coûts partiels, y compris après reprise (migration 7) | Un rattrapage pouvait masquer les appels restants. Un appel coupé avant réception peut avoir été facturé | Agent, à valider |
 | 2026-12-31 | Déclencher une copie après la première mesure hors démo ayant des réponses valides, même en présence d’une copie récente | Une sauvegarde de la configuration seule pouvait laisser les premiers résultats sans copie pendant une semaine | Agent, à valider |

@@ -4,6 +4,8 @@ Point d'entrée. Se lit sur GitHub, ou dans Obsidian en ouvrant le dossier `docs
 
 | Je cherche | Fichier |
 | --- | --- |
+| Installer et essayer sans clé | [Guide français](../README.fr.md) ou [anglais](../README.md) |
+| Contribuer, protéger les données ou comprendre les pistes envisagées | [Contributions](../CONTRIBUTING.md#français), [sécurité](../SECURITY.md#français), [feuille de route](../ROADMAP.md#français) |
 | Où on en est, qui attend quoi | [etat.md](etat.md) |
 | Ce que le produit doit faire, comment chaque KPI est calculé | [brief.md](brief.md) |
 | Comment évaluer les mentions, les citations et leur rang hors ligne | [evaluation.md](evaluation.md) |
