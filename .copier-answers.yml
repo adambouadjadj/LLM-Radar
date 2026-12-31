@@ -1,0 +1,8 @@
+# Écrit par le kit. Ne pas modifier à la main.
+_commit: v1.0.0
+_src_path: gh:adambouadjadj/ai-project-kit
+principale: master
+projet: LLM Radar
+sensibles:
+- data/
+- cles.json

@@ -1,0 +1,5 @@
+{
+  "nom": "LLM Radar",
+  "principale": "master",
+  "sensibles": ["data/", "cles.json"]
+}

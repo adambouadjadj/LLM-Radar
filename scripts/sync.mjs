@@ -3,14 +3,14 @@
 //   ligne     : barre d'état de Claude Code
 //   fin       : rappel à la fermeture du travail local et du verrou encore actif
 //   secrets   : cherche secrets et termes privés dans ce qui n'est pas encore sur GitHub
-//   pousser   : pousse la branche travail/... en cours. Jamais master, jamais de force.
+//   pousser   : pousse la branche travail/... en cours. Jamais la branche principale, jamais de force.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { NOM, PRINCIPALE } from './projet.mjs';
 import { CONTENUS_SUSPECTS, NOMS_SUSPECTS } from './secrets.mjs';
 import { configuration, racine as RACINE, responsable, valeursPrivees } from './verrou.mjs';
 
-const PRINCIPALE = 'master';
 const PREFIXE = 'travail/';
 const DELAI_RESEAU = 20_000;
 const MAX_CONTEXTE = 9_500;
@@ -107,7 +107,7 @@ function demarrage() {
     ...alertes.map((a) => `! ${a}`),
     ...infos.map((i) => `- ${i}`),
   ].join('\n');
-  // suivi.mjs choisit entre la copie locale et le master qui vient d'être vérifié.
+  // suivi.mjs choisit entre la copie locale et la branche principale qui vient d'être vérifié.
   const mode = enLigne ? 'en-ligne' : 'hors-ligne';
   const suivi = spawnSync(process.execPath, [join(RACINE, 'scripts', 'suivi.mjs'), 'reprise', mode],
     { cwd: RACINE, encoding: 'utf8', windowsHide: true, timeout: 20_000 });
@@ -121,14 +121,14 @@ function demarrage() {
 function ligne() {
   const e = etat();
   const reste = resteAFaire(e);
-  console.log(`llm-radar | ${e.branche || 'aucune branche'} | ${reste.length ? reste.join(', ') : 'tout est sur GitHub'}`);
+  console.log(`${NOM} | ${e.branche || 'aucune branche'} | ${reste.length ? reste.join(', ') : 'tout est sur GitHub'}`);
 }
 
 function fin() {
   const e = etat();
   const reste = resteAFaire(e);
   if (reste.length) {
-    console.error(`LLM Radar, travail présent seulement sur ce PC : ${reste.join(', ')}. Demander une pause ou une fin de session. Sans crédits : npm run secours.`);
+    console.error(`${NOM}, travail présent seulement sur ce PC : ${reste.join(', ')}. Demander une pause ou une fin de session. Sans crédits : node scripts/ia.mjs secours.`);
     process.exitCode = 2;
   }
   const actif = responsable();

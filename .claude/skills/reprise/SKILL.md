@@ -1,6 +1,6 @@
 ---
 name: reprise
-description: Reprend le contexte du projet LLM Radar. Utiliser quand on dit « reprends ton contexte », « où on en est », ou quand on revient sur un chantier.
+description: Reprend le contexte du projet. Utiliser quand on dit « reprends ton contexte », « où on en est », ou quand on revient sur un chantier.
 ---
 
 # /reprise

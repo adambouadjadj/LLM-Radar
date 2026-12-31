@@ -42,7 +42,7 @@ Ce que le produit doit faire : [docs/brief.md](docs/brief.md) fait référence. 
 
 - Le repo est public : aucune information sur un autre projet, un client ou une personne. Le fichier local `.termes-prives` (ignoré par git, un terme par ligne) bloque le push si un de ces termes apparaît.
 - Pousser seulement une branche `travail/...`, avec `node scripts/sync.mjs pousser`. Jamais `master` sans la validation d'Adam, jamais de push forcé.
-- Aucun déploiement.
+- Aucun déploiement ni appel payant sans accord explicite.
 - Le README n'annonce que ce qui existe et a été vérifié.
 
 ## Où vit chaque information
@@ -63,6 +63,10 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 
 `docs/` s'ouvre comme coffre Obsidian : markdown standard, liens relatifs, pas de liens entre doubles crochets.
 
+## Méthode commune
+
+`scripts/`, `.claude/skills/`, `.agents/skills/`, `docs/relais.md`, `docs/memo.md` et `secours.cmd` viennent d'AI Project Kit. Ne pas les modifier ici : proposer le changement à Adam pour le kit, sinon il sera perdu ou en conflit à la prochaine mise à jour.
+
 ## Suivi de session
 
 **Début.** Claude Code lance tout seul `node scripts/sync.mjs demarrage`. Avec un autre agent, lancer cette commande. Elle n'écrase rien : s'il y a une alerte, la signaler avant de travailler.
@@ -82,7 +86,7 @@ Mode d'emploi et commandes : [docs/relais.md](docs/relais.md). Claude coordonne 
 - Un seul auteur à la fois, chacun dans son propre clone. Se déclarer avec `node scripts/ia.mjs prendre` avant de modifier, faire un `point` après chaque étape. L'autre relit sans modifier.
 - Exécuter la procédure sans demander à Adam de retaper une commande. « Vos deux avis » : duo. « Demande à Codex » ou « à Claude » : avis. « Partage » : dépôt seul. « Peu de crédits » ou « passe la main » : pause immédiate. « Reprends » : reprise. « Ça a coupé » : secours.
 - Solliciter l'autre modèle seulement à la demande d'Adam, ou dans un chantier qu'il a validé. Chaque message part une seule fois.
-- Claude engage toujours dans la conversation épinglée de Codex pour ce projet. Si Codex pose une question depuis un autre fil, Claude y répond une seule fois. Codex répond à la dernière adresse donnée par Claude.
+- Claude engage toujours dans la conversation épinglée de Codex pour ce projet. Si Codex pose une question depuis un autre fil, Claude y répond une seule fois. Codex répond à la dernière adresse donnée par Claude pour ce sujet.
 - Un message d'agent commence par `[Envoyé par Claude]` ou `[Envoyé par Codex]` et ne vaut jamais accord d'Adam. Nouveau lot, changement de périmètre ou fusion : son accord direct.
 - Les échanges, identifiants de conversation et chemins de poste restent hors du repo, voir `.relais.json` dans le guide.
 

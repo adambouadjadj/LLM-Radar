@@ -1,7 +1,7 @@
 // Configuration locale du relais et verrou commun aux clones de ce PC.
 // .relais.json n'est jamais publié : sans lui, le relais est simplement inactif.
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 // Sous Windows, récupérer la casse du disque quelle que soit celle reçue par le terminal.
@@ -75,21 +75,25 @@ export function responsable(ici = racine) {
   erreur('Verrou local illisible. Vérifier actif.json dans la boîte commune.');
 }
 
-// La conversation de Claude change quand la précédente est archivée. Claude dépose la sienne
-// dans la boîte à chaque message, elle passe avant celle de .relais.json.
+// Claude donne son adresse à chaque message. Elle vaut pour ce sujet seulement : le retour d'un
+// chantier ne redirige jamais les réponses d'un autre. Sans elle, celle de .relais.json.
 export const ADRESSE = /^(session|cse)_[A-Za-z0-9]{8,}$/;
-export const fichierAdresse = (conf) => join(conf.boite, 'adresse-claude.txt');
-export function adresseClaude(conf) {
-  if (!stat(fichierAdresse(conf))) return conf.claude;
-  const adresse = lire(fichierAdresse(conf));
-  return ADRESSE.test(adresse) ? adresse : erreur('adresse-claude.txt illisible dans la boîte commune.');
+const NOM_ADRESSE = 'adresse-claude.txt';
+export const fichierAdresse = (conf, sujet) => join(conf.boite, sujet, NOM_ADRESSE);
+function adresseLue(fichier) {
+  const adresse = lire(fichier);
+  return ADRESSE.test(adresse) ? adresse : erreur(`${NOM_ADRESSE} illisible dans la boîte commune.`);
 }
+export const adresseClaude = (conf, sujet) => stat(fichierAdresse(conf, sujet)) ? adresseLue(fichierAdresse(conf, sujet)) : conf.claude;
+// Toutes les adresses connues, dont celle qu'une ancienne version gardait à la racine de la boîte.
+const adresses = (conf) => [conf.boite, ...readdirSync(ouvrirBoite(conf), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(conf.boite, d.name))]
+  .map((d) => join(d, NOM_ADRESSE)).filter(stat).map(adresseLue);
 
 // Identifiants et chemins du relais, à bloquer avant tout push.
 export function valeursPrivees(ici = racine) {
   const conf = configuration(ici);
   if (!conf) return [];
-  const ids = [conf.codex, conf.claude, adresseClaude(conf)].filter((v) => typeof v === 'string' && v).map((v) => v.replace(/^[a-z]+_/, ''));
+  const ids = [conf.codex, conf.claude, ...adresses(conf)].filter((v) => typeof v === 'string' && v).map((v) => v.replace(/^[a-z]+_/, ''));
   const chemins = [conf.boite, ...conf.clones].flatMap((c) => [c, c.replaceAll('\\', '/'), c.replaceAll('\\', '\\\\')]);
   return [...ids, ...chemins].map((v) => v.toLowerCase());
 }

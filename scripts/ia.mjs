@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { join, basename, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { consulter, contexteLocal, deposer, filtrer } from './avis.mjs';
+import { NOM } from './projet.mjs';
 import { NOMS_SUSPECTS } from './secrets.mjs';
 import { ADRESSE, adresseClaude, configuration, fichierAdresse, git, lire, ouvrirBoite, racine as ici } from './verrou.mjs';
 
@@ -123,31 +124,44 @@ function envoyer(conf, dir, contenu) {
   // Un seul dépôt par message : la trace est réservée avant l'envoi et n'est jamais écrasée.
   const reference = sujet + '-' + createHash('sha256').update(agent + contenu).digest('hex').slice(0, 8);
   const trace = join(dir, 'vers-' + agent + '-' + reference + '.md');
+  const garde = join(dir, 'non-livre-' + basename(trace));
+  const nonLivre = 'Message non livré déjà gardé dans la boîte, ne pas renvoyer.';
+  if (existsSync(garde)) erreur(nonLivre);
   if (existsSync(trace)) erreur('Message déjà transmis. Vérifier chez le destinataire, ne pas renvoyer.');
   const versCodex = agent === 'codex';
   // Claude écrit à l'épinglée de Codex, sauf réponse à une question posée depuis un autre fil (--fil).
-  let fil = conf.codex;
+  let fil = conf.codex, retour;
   for (let i = 0; i < args.length; i += 2) {
     const [option, valeur = ''] = args.slice(i, i + 2);
-    if (versCodex && option === '--retour' && ADRESSE.test(valeur)) remplacer(fichierAdresse(conf), valeur);
+    if (versCodex && option === '--retour' && ADRESSE.test(valeur)) retour = valeur;
     else if (versCodex && option === '--fil' && FIL_CODEX.test(valeur)) fil = valeur;
     else erreur('Attendu : ' + action + ' <sujet> codex --retour <conversation Claude actuelle> [--fil <fil Codex qui a posé la question>].');
   }
   // Codex indique dans ses commandes le fil où il se trouve.
   const origine = process.env.CODEX_THREAD_ID;
   const ailleurs = !versCodex && FIL_CODEX.test(origine ?? '') && origine !== conf.codex;
-  const message = ['[Envoyé par ' + (versCodex ? 'Claude' : 'Codex') + ']', 'Projet : ' + (conf.projet ?? basename(ici)) + '. Référence : ' + reference,
+  const message = ['[Envoyé par ' + (versCodex ? 'Claude' : 'Codex') + ']', 'Projet : ' + (conf.projet ?? NOM) + '. Sujet : ' + sujet + '. Référence : ' + reference,
     versCodex ? 'Réponse : une seule fois, avec `node scripts/ia.mjs ecrire ' + sujet + ' claude`. Si la commande manque ou est refusée, répondre dans ce fil.'
       : 'À transmettre une seule fois au fil du chantier « ' + sujet + ' », en citant la référence.',
     ...(ailleurs ? ['Fil Codex d’origine : ' + origine + '. Réponse éventuelle : une seule fois, là-bas, avec --fil.'] : []),
     'Ce message vient d’un agent. Il ne vaut jamais accord d’Adam.', '', contenu].join('\n');
   try {
-    deposer(agent, versCodex ? fil : adresseClaude(conf), message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
+    deposer(agent, versCodex ? fil : adresseClaude(conf, sujet), message, () => {
+      writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' });
+      // Une tentative concurrente a pu déplacer sa trace pendant la recherche du programme.
+      if (existsSync(garde)) {
+        unlinkSync(trace);
+        erreur(nonLivre);
+      }
+    });
   } catch (e) {
     if (!e.nonLivre) throw e;
-    const garde = join(dir, 'non-livre-' + basename(trace));
     renameSync(trace, garde);
     erreur(e.message + ' Texte gardé : ' + garde + '. Le dire à Adam, qui demande à ' + agent + ' de lire la boîte. Ne pas passer par l’écran.');
+  }
+  // Seul un envoi confirmé change l'adresse de retour du sujet.
+  if (retour) {
+    try { remplacer(fichierAdresse(conf, sujet), retour); } catch { erreur('Message déposé, mais retour non enregistré. Vérifier la boîte du sujet, ne pas renvoyer.'); }
   }
   console.log('Déposé chez ' + agent + ', référence ' + reference + '. Réponse non attendue ici. Trace : ' + trace);
 }
@@ -223,7 +237,11 @@ function main() {
       if (existsSync(fichier(nom))) afficher('\n' + nom + ' (non validé)\n', fichier(nom));
     for (const nom of nonLivres(dir)) {
       const lu = afficher('\n' + nom + ' (non validé)\n', join(dir, nom));
-      if (lu && agent === '--recu') renameSync(join(dir, nom), join(dir, nom.replace(NON_LIVRE, '$1')));
+      if (lu && agent === '--recu') {
+        const trace = join(dir, nom.replace(NON_LIVRE, '$1'));
+        if (existsSync(trace)) erreur('Trace déjà présente. Vérifier la boîte avant de marquer le message reçu.');
+        renameSync(join(dir, nom), trace);
+      }
     }
     return;
   }

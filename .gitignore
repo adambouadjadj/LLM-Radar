@@ -1,11 +1,16 @@
 # Secrets et données locales (clés API, base SQLite)
 .env
 .env.*
+!.env.example
+.dev.vars*
 /data/
 *.sqlite*
 
-# Termes à ne jamais publier (lu par scripts/sync.mjs, propre à chaque poste)
+# Termes à ne jamais publier, propres à chaque poste (lus par scripts/sync.mjs)
 .termes-prives
+
+# Relais entre agents : boîte commune et conversations, propres à chaque poste
+/.relais.json
 
 # Dépendances et build
 node_modules/
@@ -27,6 +32,3 @@ coverage/
 Thumbs.db
 desktop.ini
 *.log
-
-# Relais entre agents : boîte commune et conversations, propre à chaque poste
-/.relais.json

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PRINCIPALE } from './projet.mjs';
 
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = join(RACINE, 'docs');
@@ -58,26 +59,26 @@ function git(...args) {
   }
 }
 
-// Où lire l'état et le journal, sans jamais déplacer HEAD. master sur GitHub remplace une copie
+// Où lire l'état et le journal, sans jamais déplacer HEAD. La branche principale de GitHub remplace une copie
 // locale en retard, sauf hors ligne ou si cette branche a ses propres notes, plus récentes.
 function choisirSource(reseau) {
   const local = (message) => ({ ref: null, message });
   const head = git('rev-parse', 'HEAD');
-  const master = git('rev-parse', '--verify', '--quiet', 'refs/remotes/origin/master');
-  if (!head || !master) return local('Contexte local, origin/master introuvable.');
+  const distante = git('rev-parse', '--verify', '--quiet', `refs/remotes/origin/${PRINCIPALE}`);
+  if (!head || !distante) return local(`Contexte local, origin/${PRINCIPALE} introuvable.`);
   const cache = reseau === 'en-ligne' ? '' : ' (dernière version récupérée)';
-  const shas = `HEAD local ${head.slice(0, 7)}, origin/master ${master.slice(0, 7)}${cache}.`;
+  const shas = `HEAD local ${head.slice(0, 7)}, origin/${PRINCIPALE} ${distante.slice(0, 7)}${cache}.`;
   if (reseau === 'hors-ligne') return local(`${shas} Hors ligne : contexte local, peut-être ancien.`);
-  const retard = git('rev-list', '--count', `${head}..${master}`);
-  if (retard === null) return local(`${shas} Contexte local, écart avec master non vérifié.`);
+  const retard = git('rev-list', '--count', `${head}..${distante}`);
+  if (retard === null) return local(`${shas} Contexte local, écart avec ${PRINCIPALE} non vérifié.`);
   if (retard === '0') return local(`${shas} Contexte local à jour.`);
-  const base = git('merge-base', head, master);
+  const base = git('merge-base', head, distante);
   const notes = ['--', 'docs/etat.md', 'docs/journal'];
   // Un échec de git (null) compte comme une modification : dans le doute, montrer le local.
   const intactes = base && git('diff', '--name-only', base, ...notes) === '' &&
     git('ls-files', '--others', '--exclude-standard', ...notes) === '';
-  if (intactes) return { ref: master, message: `${shas} Contexte local ancien (retard : ${retard}) : lecture depuis origin/master, fichiers locaux inchangés.` };
-  return local(`${shas} Contexte local affiché, car cette branche modifie l'état ou le journal. master a avancé (retard : ${retard}), à lire aussi : git show origin/master:docs/etat.md`);
+  if (intactes) return { ref: distante, message: `${shas} Contexte local ancien (retard : ${retard}) : lecture depuis origin/${PRINCIPALE}, fichiers locaux inchangés.` };
+  return local(`${shas} Contexte local affiché, car cette branche modifie l'état ou le journal. ${PRINCIPALE} a avancé (retard : ${retard}), à lire aussi : git show origin/${PRINCIPALE}:docs/etat.md`);
 }
 
 function reprise() {

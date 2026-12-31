@@ -6,11 +6,14 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { consulter, deposer, filtrer } from './avis.mjs';
+import { CONTENUS_SUSPECTS } from './secrets.mjs';
 
 const racine = join(import.meta.dirname, '..');
-const SCRIPTS = ['sync', 'suivi', 'ia', 'avis', 'secrets', 'verrou'].map((n) => `scripts/${n}.mjs`);
+const SCRIPTS = ['sync', 'suivi', 'ia', 'avis', 'secrets', 'verrou', 'projet'].map((n) => `scripts/${n}.mjs`);
 const env = { ...process.env, GIT_ALLOW_PROTOCOL: 'file', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1', RELAIS_CONSULTATION: '1' };
+// Réglage volontairement étrange : le moteur ne doit supposer ni main ni master.
+const PRINCIPALE = 'tronc';
 const CONVERSATION = '0000aaaa-1111-2222-3333-444455556666';
 
 function run(cwd, prog, args, input = '', echec = false) {
@@ -27,6 +30,7 @@ function simuler(dir) {
 cp.spawnSync = (p, args, o) => {
   if (p === 'git') return vrai(p, args, o);
   const rendu = (stdout) => ({ status: 0, stdout, stderr: '' });
+  if (process.env.ARCHIVEE && (args.includes('--cloud') || args.includes('queue')) && !args.includes('--help')) { fs.appendFileSync(${JSON.stringify(journal)}, JSON.stringify({ p, args }) + '\\n'); return { status: 1, stdout: '', stderr: 'cloud session is archived and cannot accept new messages' }; }
   if (args.includes('--help') || args.includes('--version') || p === 'powershell.exe') return rendu('');
   if (args[0] === 'auth') return rendu(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }));
   if (args[0] === 'login') return rendu('Logged in using ChatGPT');
@@ -52,9 +56,10 @@ function monter(t) {
   mkdirSync(join(a, 'scripts'), { recursive: true });
   mkdirSync(boite, { recursive: true });
   const identite = (d, nom) => { git(d, 'config', 'user.name', nom); git(d, 'config', 'user.email', `${nom}@localhost`); };
-  git(a, 'init', '-b', 'master');
+  git(a, 'init', '-b', PRINCIPALE);
   identite(a, 'claude');
   for (const nom of ['.gitignore', ...SCRIPTS]) cpSync(join(racine, nom), join(a, nom));
+  writeFileSync(join(a, 'scripts/projet.json'), JSON.stringify({ nom: 'Fictif', principale: PRINCIPALE, sensibles: ['data/', 'cles.json'] }));
   git(a, 'add', '--', '.gitignore', 'scripts');
   git(a, 'commit', '-m', 'Base fictive');
   git(dir, 'clone', '--bare', a, origin);
@@ -144,7 +149,7 @@ test('Conversation archivée : refus certain signalé, les autres échecs resten
   assert.equal(essai('ECONNRESET').nonLivre, undefined);
 }));
 
-test('Adresse de Claude : la dernière déposée prime, bloquée au push, message non livré gardé puis lu', (t) => {
+test('Adresse de Claude : celle du sujet prime, bloquée au push, message non livré gardé puis lu', (t) => {
   const { a, b, boite, dir } = monter(t);
   // Faux programme claude : refuse l'ancienne conversation, accepte la nouvelle.
   const bin = join(dir, 'bin');
@@ -164,7 +169,7 @@ require('node:module').syncBuiltinESMExports();`);
   assert.match(ia(a, 'lire essai --recu'), /Réponse fictive/);
   assert.ok(!/non livré/.test(ia(a, 'etat')));
   assert.match(ecrire('Réponse fictive').stderr, /déjà transmis/);
-  writeFileSync(join(boite, 'adresse-claude.txt'), 'session_nouvelle5678\n');
+  writeFileSync(join(boite, 'essai', 'adresse-claude.txt'), 'session_nouvelle5678\n');
   assert.equal(ecrire('Autre réponse').status, 0);
   git(a, 'switch', '-c', 'travail/adresse');
   writeFileSync(join(a, 'note.md'), 'nouvelle5678');
@@ -188,6 +193,50 @@ test('Destinataire : épinglée par défaut, fil d’origine pour répondre à u
   assert.ok(!envoyer(b, 'claude', 'Trois', { CODEX_THREAD_ID: CONVERSATION })[1].includes('Fil Codex'));
   const reponse = envoyer(a, `codex --fil ${autre}`, 'Quatre');
   assert.ok(reponse.includes(autre) && !reponse.includes(CONVERSATION));
+});
+
+test('Retour propre au sujet : deux demandes en cours ne se croisent pas', (t) => {
+  const { a, b, dir } = monter(t);
+  const { appels, lancer } = simuler(dir);
+  for (const sujet of ['site', 'offre']) {
+    ia(a, `partage ${sujet} brief`, 'Question');
+    assert.equal(lancer(a, `avis ${sujet} codex --retour session_${sujet}12345678`).status, 0);
+  }
+  for (const [sujet, cible] of [['site', 'session_site12345678'], ['offre', 'session_offre12345678'], ['neuf', 'session_abcdefgh1234']]) {
+    assert.equal(lancer(b, `ecrire ${sujet} claude`, 'Réponse').status, 0);
+    assert.equal(appels().at(-1).args.at(-1), cible);
+  }
+  // L'adresse d'un sujet reste bloquée au push, comme celle du réglage.
+  writeFileSync(join(a, 'note.md'), 'offre12345678');
+  assert.match(sync(a, 'secrets', true), /terme privé/);
+});
+
+test('Envoi refusé : le retour du sujet ne change pas', (t) => {
+  const { a, b, dir } = monter(t);
+  const { appels, lancer } = simuler(dir);
+  assert.match(lancer(a, 'ecrire site codex --retour session_autre1234', 'Question', { ARCHIVEE: '1' }).stderr, /archivée/);
+  assert.equal(lancer(b, 'ecrire site claude', 'Réponse').status, 0);
+  assert.equal(appels().at(-1).args.at(-1), 'session_abcdefgh1234');
+});
+
+test('Message non livré : pas de second envoi, ni avant ni après sa lecture', (t) => {
+  const { a, b, dir } = monter(t);
+  const { appels, lancer } = simuler(dir);
+  const envoi = () => lancer(b, 'ecrire site claude', 'Réponse', { ARCHIVEE: '1' });
+  assert.match(envoi().stderr, /archivée/);
+  assert.match(envoi().stderr, /non livré.*ne pas renvoyer/i);
+  assert.match(ia(a, 'lire site --recu'), /Réponse/);
+  assert.match(envoi().stderr, /déjà transmis/);
+  assert.equal(appels().length, 1);
+});
+
+test('Clés courantes reconnues même sans nom de variable, texte ordinaire accepté', () => {
+  const cle = 'a1B2'.repeat(8);
+  for (const s of ['sk_live_' + cle, 'ghp_' + cle, 'npm_' + 'a1B2'.repeat(9), 'pat-eu1-' + '1234abcd-12ab-34cd-56ef-1234567890ab', 'AKIA' + 'A1B2'.repeat(4),
+    'https://discord.com/api/webhooks/123456/' + cle, 'https://moi:' + 'motdepasse1@exemple.test', 'STRIPE_SECRET_KEY=' + cle, 'eyJ' + cle + '.' + cle])
+    assert.ok(CONTENUS_SUSPECTS.some(([, m]) => m.test(s)), s.slice(0, 12));
+  for (const s of ['const token = lireToken();', 'https://exemple.test/a:b/c@2x.png', 'secret: voir le coffre'])
+    assert.ok(!CONTENUS_SUSPECTS.some(([, m]) => m.test(s)), s);
 });
 
 test('Avis et duo : contexte du projet par défaut, un seul envoi, avis du demandeur jamais transmis', (t) => {
@@ -355,7 +404,7 @@ test('Aller-retour entre clones : SHA complet confirmé, note gardée hors de Gi
   assert.ok(!existsSync(join(boite, 'actif.json')));
   // L'autre agent reprend sans que le démarrage déplace sa branche.
   sync(b, 'demarrage');
-  assert.equal(git(b, 'branch', '--show-current'), 'master');
+  assert.equal(git(b, 'branch', '--show-current'), PRINCIPALE);
   git(b, 'switch', '--track', 'origin/travail/site');
   ia(b, 'prendre site codex');
   writeFileSync(join(b, page), 'v2');
@@ -454,7 +503,7 @@ test('Worktree lié refusé, pour ne pas contourner le verrou', (t) => {
   assert.match(sync(w, 'pousser', true), /Worktree lié/);
 });
 
-test('Démarrage : une copie en retard affiche l’état de master sans bouger, les journaux les plus récents d’abord', (t) => {
+test('Démarrage : une copie en retard affiche l’état de la branche principale sans bouger, les journaux les plus récents d’abord', (t) => {
   const { a, b } = monter(t);
   const ajouter = (f, texte) => {
     mkdirSync(join(a, 'docs/journal'), { recursive: true });
@@ -464,7 +513,7 @@ test('Démarrage : une copie en retard affiche l’état de master sans bouger, 
   };
   ajouter('docs/etat.md', 'État récent');
   for (const n of ['zebre', 'milieu', 'autre', 'abeille']) ajouter(`docs/journal/2026-01-01-adam-${n}.md`, `Journal ${n}`);
-  git(a, 'push', 'origin', 'master');
+  git(a, 'push', 'origin', PRINCIPALE);
   const avant = git(b, 'rev-parse', 'HEAD');
   const sortie = sync(b, 'demarrage');
   assert.match(sortie, /État récent[\s\S]*abeille[\s\S]*autre[\s\S]*milieu/);

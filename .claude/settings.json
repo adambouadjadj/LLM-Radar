@@ -21,7 +21,11 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/scripts/sync.mjs", "demarrage", "--hook"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/sync.mjs",
+              "demarrage",
+              "--hook"
+            ],
             "timeout": 60
           }
         ]
@@ -32,7 +36,10 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/scripts/suivi.mjs", "reprise"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/suivi.mjs",
+              "reprise"
+            ],
             "timeout": 20
           }
         ]
@@ -44,7 +51,10 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/scripts/sync.mjs", "fin"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/sync.mjs",
+              "fin"
+            ],
             "timeout": 10
           }
         ]
