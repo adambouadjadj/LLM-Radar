@@ -19,6 +19,27 @@ function run(cwd, prog, args, input = '', echec = false) {
   return (r.stdout + r.stderr).trim();
 }
 const git = (cwd, ...args) => run(cwd, 'git', args);
+// Remplace les deux programmes par un journal de leurs appels. Git reste réel.
+function simuler(dir) {
+  const journal = join(dir, 'appels.jsonl');
+  const crochet = join(dir, 'crochet.cjs');
+  writeFileSync(crochet, `const cp = require('node:child_process'); const fs = require('node:fs'); const vrai = cp.spawnSync;
+cp.spawnSync = (p, args, o) => {
+  if (p === 'git') return vrai(p, args, o);
+  const rendu = (stdout) => ({ status: 0, stdout, stderr: '' });
+  if (args.includes('--help') || args.includes('--version') || p === 'powershell.exe') return rendu('');
+  if (args[0] === 'auth') return rendu(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }));
+  if (args[0] === 'login') return rendu('Logged in using ChatGPT');
+  fs.appendFileSync(${JSON.stringify(journal)}, JSON.stringify({ p, args, input: o.input }) + '\\n');
+  return rendu(p === 'claude' ? JSON.stringify({ subtype: 'success', result: 'Avis neuf A' }) : 'Avis neuf B');
+};
+require('node:module').syncBuiltinESMExports();`);
+  const propre = Object.fromEntries(Object.entries(env).filter(([k]) => !/^(ANTHROPIC|CLAUDE|OPENAI|CODEX|RELAIS)/i.test(k)));
+  return {
+    appels: () => existsSync(journal) ? readFileSync(journal, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [],
+    lancer: (cwd, cmd, input = '', plus = {}) => spawnSync(process.execPath, ['--require', crochet, 'scripts/ia.mjs', ...cmd.split(' ')], { cwd, env: { ...propre, ...plus }, input, encoding: 'utf8' }),
+  };
+}
 const ia = (cwd, cmd, input, echec) => run(cwd, process.execPath, ['scripts/ia.mjs', ...cmd.split(' ')], input, echec);
 const sync = (cwd, cmd, echec) => run(cwd, process.execPath, ['scripts/sync.mjs', cmd], '', echec);
 const regler = (clone, conf) => writeFileSync(join(clone, '.relais.json'), JSON.stringify(conf));
@@ -154,21 +175,12 @@ require('node:module').syncBuiltinESMExports();`);
 
 test('Destinataire : épinglée par défaut, fil d’origine pour répondre à une question posée ailleurs', (t) => {
   const { a, b, dir } = monter(t);
-  const journal = join(dir, 'appels.jsonl');
-  const crochet = join(dir, 'crochet.cjs');
-  writeFileSync(crochet, `const cp = require('node:child_process'); const fs = require('node:fs'); const vrai = cp.spawnSync;
-cp.spawnSync = (p, args, o) => {
-  if (p === 'git') return vrai(p, args, o);
-  if (!args.includes('--help') && !args.includes('--version')) fs.appendFileSync(${JSON.stringify(journal)}, JSON.stringify(args) + '\\n');
-  return { status: 0, stdout: '', stderr: '' };
-};
-require('node:module').syncBuiltinESMExports();`);
-  const propre = Object.fromEntries(Object.entries(env).filter(([k]) => !/^(ANTHROPIC|CLAUDE|OPENAI|CODEX|RELAIS)/i.test(k)));
+  const { appels, lancer } = simuler(dir);
   const autre = '9999bbbb-1111-2222-3333-444455556666';
-  const envoyer = (cwd, cmd, texte, plus = {}) => {
-    const r = spawnSync(process.execPath, ['--require', crochet, 'scripts/ia.mjs', 'ecrire', 'essai', ...cmd.split(' ')], { cwd, env: { ...propre, ...plus }, input: texte, encoding: 'utf8' });
+  const envoyer = (cwd, cmd, texte, plus) => {
+    const r = lancer(cwd, `ecrire essai ${cmd}`, texte, plus);
     assert.equal(r.status, 0, r.stderr);
-    return JSON.parse(readFileSync(journal, 'utf8').trim().split('\n').at(-1)).filter((x) => !x.startsWith('('));
+    return appels().at(-1).args;
   };
   assert.ok(envoyer(a, 'codex --retour session_nouvelle5678', 'Un').includes(CONVERSATION));
   const question = envoyer(b, 'claude', 'Deux', { CODEX_THREAD_ID: autre });
@@ -176,6 +188,43 @@ require('node:module').syncBuiltinESMExports();`);
   assert.ok(!envoyer(b, 'claude', 'Trois', { CODEX_THREAD_ID: CONVERSATION })[1].includes('Fil Codex'));
   const reponse = envoyer(a, `codex --fil ${autre}`, 'Quatre');
   assert.ok(reponse.includes(autre) && !reponse.includes(CONVERSATION));
+});
+
+test('Avis et duo : contexte du projet par défaut, un seul envoi, avis du demandeur jamais transmis', (t) => {
+  const { a, b, dir } = monter(t);
+  const { appels, lancer } = simuler(dir);
+  ia(a, 'partage bareme brief', 'Question fictive');
+  assert.match(lancer(a, 'duo bareme codex').stderr, /indépendant/);
+  ia(a, 'partage bareme claude', 'Avis secret de Claude');
+  const r = lancer(a, 'duo bareme codex --retour session_nouvelle5678');
+  assert.equal(r.status, 0, r.stderr);
+  const [{ args }] = appels();
+  const envoi = args.join(' ');
+  assert.ok(args.includes('queue') && args.includes(CONVERSATION));
+  assert.match(envoi, /nouveau fil[\s\S]*ne pas le chercher[\s\S]*Question fictive/);
+  assert.ok(!envoi.includes('Avis secret'));
+  assert.match(lancer(a, 'duo bareme codex').stderr, /déjà transmis/);
+  // Vers Claude : la conversation cloud, qui connaît le projet.
+  assert.equal(lancer(b, 'avis bareme claude').status, 0);
+  assert.ok(appels().at(-1).args.includes('session_nouvelle5678'));
+  assert.equal(appels().length, 2);
+});
+
+test('Œil frais : deux sessions neuves, même brief et mêmes extraits, chaque avis demandé une fois', (t) => {
+  const { a, dir } = monter(t);
+  const { appels, lancer } = simuler(dir);
+  assert.match(ia(a, 'partage frais brief --joindre data/cles.json', 'Question', true), /Chemin refusé/);
+  ia(a, 'partage frais brief --joindre absent.md', 'Question', true);
+  ia(a, 'partage frais brief --joindre .gitignore', 'Question fictive');
+  const r = lancer(a, 'duo frais --frais');
+  assert.equal(r.status, 0, r.stderr);
+  const [un, deux] = appels();
+  assert.equal(un.p, 'claude');
+  for (const x of [un, deux]) assert.match(x.input, /Question fictive[\s\S]*Extrait de \.gitignore, commit [a-f0-9]{7}/);
+  assert.ok(!deux.input.includes('Avis neuf A'));
+  assert.match(ia(a, 'lire frais'), /Avis neuf A[\s\S]*Avis neuf B/);
+  assert.match(lancer(a, 'duo frais --frais').stdout, /déjà disponible/);
+  assert.equal(appels().length, 2);
 });
 
 test('Écrire : le même message ne part pas deux fois', (t) => {

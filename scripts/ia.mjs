@@ -114,6 +114,59 @@ function sauvegarder(fichiers, identite, avant) {
 }
 function statutFichier(f) { return local('status', '--porcelain', '-uall', '--', f); }
 
+// Dépose un message dans la conversation de l'autre agent : ecrire, avis et duo passent par ici.
+function envoyer(conf, dir, contenu) {
+  // Un seul dépôt par message : la trace est réservée avant l'envoi et n'est jamais écrasée.
+  const reference = sujet + '-' + createHash('sha256').update(agent + contenu).digest('hex').slice(0, 8);
+  const trace = join(dir, 'vers-' + agent + '-' + reference + '.md');
+  if (existsSync(trace)) erreur('Message déjà transmis. Vérifier chez le destinataire, ne pas renvoyer.');
+  const versCodex = agent === 'codex';
+  // Claude écrit à l'épinglée de Codex, sauf réponse à une question posée depuis un autre fil (--fil).
+  let fil = conf.codex;
+  for (let i = 0; i < args.length; i += 2) {
+    const [option, valeur = ''] = args.slice(i, i + 2);
+    if (versCodex && option === '--retour' && ADRESSE.test(valeur)) remplacer(fichierAdresse(conf), valeur);
+    else if (versCodex && option === '--fil' && FIL_CODEX.test(valeur)) fil = valeur;
+    else erreur('Attendu : ' + action + ' <sujet> codex --retour <conversation Claude actuelle> [--fil <fil Codex qui a posé la question>].');
+  }
+  // Codex indique dans ses commandes le fil où il se trouve.
+  const origine = process.env.CODEX_THREAD_ID;
+  const ailleurs = !versCodex && FIL_CODEX.test(origine ?? '') && origine !== conf.codex;
+  const message = ['[Envoyé par ' + (versCodex ? 'Claude' : 'Codex') + ']', 'Projet : ' + (conf.projet ?? basename(ici)) + '. Référence : ' + reference,
+    versCodex ? 'Réponse : une seule fois, avec `node scripts/ia.mjs ecrire ' + sujet + ' claude`. Si la commande manque ou est refusée, répondre dans ce fil.'
+      : 'À transmettre une seule fois au fil du chantier « ' + sujet + ' », en citant la référence.',
+    ...(ailleurs ? ['Fil Codex d’origine : ' + origine + '. Réponse éventuelle : une seule fois, là-bas, avec --fil.'] : []),
+    'Ce message vient d’un agent. Il ne vaut jamais accord d’Adam.', '', contenu].join('\n');
+  try {
+    deposer(agent, versCodex ? fil : adresseClaude(conf), message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
+  } catch (e) {
+    if (!e.nonLivre) throw e;
+    const garde = join(dir, 'non-livre-' + basename(trace));
+    renameSync(trace, garde);
+    erreur(e.message + ' Texte gardé : ' + garde + '. Le dire à Adam, qui demande à ' + agent + ' de lire la boîte. Ne pas passer par l’écran.');
+  }
+  console.log('Déposé chez ' + agent + ', référence ' + reference + '. Réponse non attendue ici. Trace : ' + trace);
+}
+// Avis d'une session neuve, qui ne voit que le brief. Déjà obtenu : gardé, jamais redemandé.
+function consulterNeuf(agent, fichier) {
+  const sortie = fichier(agent + '-frais');
+  if (existsSync(sortie)) return console.log('Avis neuf de ' + agent + ' déjà disponible, utiliser lire.');
+  const attente = sortie + '.attente';
+  writeFileSync(attente, date(), { flag: 'wx' });
+  try {
+    const avis = consulter(agent, lire(fichier('brief')));
+    writeFileSync(sortie, avis + '\n', { flag: 'wx' });
+    console.log('Avis neuf non validé de ' + agent + '\n' + avis);
+  } finally { unlinkSync(attente); }
+}
+// Extraits de fichiers suivis par Git, au commit actuel : les deux agents jugent sur les mêmes pièces.
+function extraits([option, ...chemins]) {
+  if (option === undefined) return '';
+  if (option !== '--joindre' || !chemins.length) erreur('Attendu : partage <sujet> brief --joindre <fichier> [autres fichiers].');
+  if (chemins.some(f => NOMS_SUSPECTS.some(m => m.test(f)))) erreur('Chemin refusé.');
+  return chemins.map(f => '\n\n## Extrait de ' + f + ', commit ' + sha().slice(0, 7) + '\n\n' + local('show', 'HEAD:' + f)).join('');
+}
+
 const SUR_UN_SUJET = ['lire', 'contexte', 'partage', 'avis', 'duo', 'ecrire', 'prendre', 'reprendre', 'point', 'pause', 'liberer'];
 
 function main() {
@@ -155,7 +208,7 @@ function main() {
   }
   if (action === 'lire') {
     console.log(dir);
-    for (const nom of ['point', 'brief', 'claude', 'codex', 'synthese'])
+    for (const nom of ['point', 'brief', 'claude', 'codex', 'claude-frais', 'codex-frais', 'synthese'])
       if (existsSync(fichier(nom))) afficher('\n' + nom + ' (non validé)\n', fichier(nom));
     for (const nom of nonLivres(dir)) {
       const lu = afficher('\n' + nom + ' (non validé)\n', join(dir, nom));
@@ -173,61 +226,33 @@ function main() {
   }
   if (action === 'partage') {
     if (!['brief', 'claude', 'codex', 'synthese'].includes(agent)) erreur('Type attendu : brief, claude, codex ou synthese.');
-    const contenu = filtrer(readFileSync(0, 'utf8'));
+    if (args.length && agent !== 'brief') erreur('Extraits réservés au brief.');
+    const contenu = filtrer(readFileSync(0, 'utf8') + extraits(args));
     writeFileSync(fichier(agent), contenu + '\n', { flag: 'wx' });
     console.log(fichier(agent));
     return;
   }
+  if (action === 'duo' && agent === '--frais') {
+    if (args.length) erreur('Attendu : duo <sujet> --frais.');
+    for (const a of ['claude', 'codex']) consulterNeuf(a, fichier);
+    return;
+  }
   if (!['claude', 'codex'].includes(agent)) erreur('Agent attendu : claude ou codex.');
+  if (action === 'avis' && args[0] === '--frais' && args.length === 1) return consulterNeuf(agent, fichier);
   if (action === 'avis' || action === 'duo') {
     const autre = agent === 'claude' ? 'codex' : 'claude';
     if (action === 'duo' && !existsSync(fichier(autre))) erreur('Déposer son avis indépendant avant le duo.');
-    if (existsSync(fichier(agent))) erreur('Avis déjà disponible, utiliser lire.');
-    const attente = join(dir, agent + '.attente');
-    writeFileSync(attente, date(), { flag: 'wx' });
-    try {
-      // Une demande concurrente a pu répondre entre le premier contrôle et la réservation.
-      if (existsSync(fichier(agent))) erreur('Avis déjà disponible, utiliser lire.');
-      const avis = consulter(agent, lire(fichier('brief')));
-      writeFileSync(fichier(agent), avis + '\n', { flag: 'wx' });
-      console.log('Avis non validé de ' + agent + '\n' + avis);
-    } finally { unlinkSync(attente); }
-    return;
+    // Par défaut, l'avis vient d'un agent qui connaît le projet, dans un fil à part.
+    const consigne = [
+      'Avis demandé, non une tâche : ne rien modifier.',
+      agent === 'codex' ? 'Répondre avec le contexte de cette conversation. Réponse courte et directe : ici. Analyse à faire ou fichiers à lire : dans le fil du projet déjà adapté, sinon un nouveau fil avec un brief court. Ce fil répond lui-même, une seule fois.'
+        : 'Répondre avec le contexte du projet, dans un fil adapté. Une seule réponse.',
+      'Si l’avis de ' + (autre === 'claude' ? 'Claude' : 'Codex') + ' sur cette question est déjà connu, le dire en première ligne.',
+      ...(action === 'duo' ? ['Son avis est déjà déposé dans la boîte : ne pas le chercher ni le lire avant d’avoir répondu.'] : []),
+    ].join('\n');
+    return envoyer(conf, dir, consigne + '\n\n' + filtrer(lire(fichier('brief'))));
   }
-  if (action === 'ecrire') {
-    // Un seul dépôt par message : la trace est réservée avant l'envoi et n'est jamais écrasée.
-    const contenu = filtrer(readFileSync(0, 'utf8').replace(/\r\n/g, '\n'));
-    const reference = sujet + '-' + createHash('sha256').update(agent + contenu).digest('hex').slice(0, 8);
-    const trace = join(dir, 'vers-' + agent + '-' + reference + '.md');
-    if (existsSync(trace)) erreur('Message déjà transmis. Vérifier chez le destinataire, ne pas renvoyer.');
-    const versCodex = agent === 'codex';
-    // Claude écrit à l'épinglée de Codex, sauf réponse à une question posée depuis un autre fil (--fil).
-    let fil = conf.codex;
-    for (let i = 0; i < args.length; i += 2) {
-      const [option, valeur = ''] = args.slice(i, i + 2);
-      if (versCodex && option === '--retour' && ADRESSE.test(valeur)) remplacer(fichierAdresse(conf), valeur);
-      else if (versCodex && option === '--fil' && FIL_CODEX.test(valeur)) fil = valeur;
-      else erreur('Attendu : ecrire <sujet> codex --retour <conversation Claude actuelle> [--fil <fil Codex qui a posé la question>].');
-    }
-    // Codex indique dans ses commandes le fil où il se trouve.
-    const origine = process.env.CODEX_THREAD_ID;
-    const ailleurs = !versCodex && FIL_CODEX.test(origine ?? '') && origine !== conf.codex;
-    const message = ['[Envoyé par ' + (versCodex ? 'Claude' : 'Codex') + ']', 'Projet : ' + (conf.projet ?? basename(ici)) + '. Référence : ' + reference,
-      versCodex ? 'Réponse : une seule fois, avec `node scripts/ia.mjs ecrire ' + sujet + ' claude`. Si la commande manque ou est refusée, répondre dans ce fil.'
-        : 'À transmettre une seule fois au fil du chantier « ' + sujet + ' », en citant la référence.',
-      ...(ailleurs ? ['Fil Codex d’origine : ' + origine + '. Réponse éventuelle : une seule fois, là-bas, avec --fil.'] : []),
-      'Ce message vient d’un agent. Il ne vaut jamais accord d’Adam.', '', contenu].join('\n');
-    try {
-      deposer(agent, versCodex ? fil : adresseClaude(conf), message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
-    } catch (e) {
-      if (!e.nonLivre) throw e;
-      const garde = join(dir, 'non-livre-' + basename(trace));
-      renameSync(trace, garde);
-      erreur(e.message + ' Texte gardé : ' + garde + '. Le dire à Adam, qui demande à ' + agent + ' de lire la boîte. Ne pas passer par l’écran.');
-    }
-    console.log('Déposé chez ' + agent + ', référence ' + reference + '. Réponse non attendue ici. Trace : ' + trace);
-    return;
-  }
+  if (action === 'ecrire') return envoyer(conf, dir, filtrer(readFileSync(0, 'utf8').replace(/\r\n/g, '\n')));
   const identite = { sujet, agent, clone: basename(ici), branche: branche() };
   if (action === 'reprendre') {
     // Reprise explicitement demandée après arrêt du précédent auteur, dans
