@@ -4,6 +4,7 @@ La plus récente en haut. « Agent, à valider » : choix pris pendant le travai
 
 | Date | Décision | Raison | Qui |
 | --- | --- | --- | --- |
+| 2026-12-31 | [Vérifier l’état après fusion](../AGENTS.md#suivi-de-session) et au démarrage suivant | Une clôture avant fusion peut laisser des chantiers déjà publiés dans « En attente » | Adam |
 | 2026-12-31 | [Relier les mesures espacées et filtrer les couples avant comparaison](brief.md) | Garder une courbe hebdomadaire lisible sans inventer d’intervalle. Un seul couple trop peu mesuré ne doit pas masquer les autres | Adam |
 | 2026-12-31 | Distinguer les refus avant génération des appels potentiellement facturés, dans le bilan et lors des relances | Une clé refusée ou un crédit épuisé rendait le coût partiel même après une relance réussie | Adam |
 | 2026-12-31 | [Docker Compose en local](docker.md#français) avec un seul serveur autonome non privilégié, port sur la boucle locale et volume privé distinct. Restauration dans un volume neuf | Lancement reproductible sans Node sur le poste, sans exposer une interface sans authentification ni écraser l’historique existant | Adam pour Docker, agent pour la mise en œuvre, à valider |

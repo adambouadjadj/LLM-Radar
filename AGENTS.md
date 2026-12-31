@@ -65,7 +65,7 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 
 ## Suivi de session
 
-**Début.** Claude Code lance tout seul `node scripts/sync.mjs demarrage`. Avec un autre agent, lancer cette commande. Elle n'écrase rien : s'il y a une alerte, la signaler avant de travailler.
+**Début.** Claude Code lance tout seul `node scripts/sync.mjs demarrage`. Avec un autre agent, lancer cette commande. Elle n'écrase rien : s'il y a une alerte, la signaler avant de travailler. Vérifier si une fusion intervenue entre deux sessions a rendu [l’état](docs/etat.md) obsolète.
 
 **Avant la première modification.** Travailler sur une branche `travail/sujet-court`. Si une branche est déjà en cours, la continuer.
 
@@ -74,6 +74,10 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 **Fin** (« fin de session »). Suivre `.claude/skills/fin-session/SKILL.md`.
 
 **Passer sur `master`.** Après validation, Adam fusionne lui-même.
+
+**Après une fusion.** Dès qu’Adam annonce une fusion ou qu’elle est repérée au démarrage, actualiser les références avec `git fetch origin`. Vérifier les changements intégrés sur `origin/master` et leur SHA. Un push sur une branche de travail ne suffit pas.
+
+Si [l’état](docs/etat.md) est en retard, l’auteur du chantier ou l’agent qui a pris le relais le corrige sur une branche de travail en respectant le verrou. Déplacer les éléments livrés de « En attente » vers les éléments publiés, conserver les vérifications restantes et actualiser la date. En lecture seule, signaler le décalage. Si l’état est déjà juste, aucune nouvelle clôture n’est nécessaire.
 
 ## Plusieurs agents
 
