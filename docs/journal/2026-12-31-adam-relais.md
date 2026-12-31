@@ -12,8 +12,9 @@ sujet: Relais entre Claude et Codex
 - Démarrage : une copie en retard affiche l'état de `master`. Les journaux d'un même jour sortent dans l'ordre d'ajout, plus dans l'ordre alphabétique.
 - Relecture de Codex : un dossier du clone nommé `..notes`, ou une jonction, pouvait passer pour une boîte externe. Corrigé sur les chemins réels, avec un test. Guide précisé pour la reprise après une coupure.
 - [Mémo des commandes](../memo.md) pour Adam, en favori dans Obsidian.
-- 20 tests sur des dépôts fictifs, avec les deux agents simulés. Ils font partie de `npm run check`.
+- 21 tests sur des dépôts fictifs, avec les deux agents simulés. Ils font partie de `npm run check`.
 - Panne après la fusion : une réponse de Codex refusée. Cause vérifiée : la conversation cloud de Claude avait été remplacée et l'ancienne archivée, alors que son adresse était fixe dans `.relais.json`. Claude donne maintenant son adresse à chaque message, le refus est nommé et le texte reste lisible dans la boîte.
+- Destinataire : épinglée de Codex par défaut, ou fil d'origine pour répondre à une question posée ailleurs.
 
 ## Décidé
 

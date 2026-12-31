@@ -82,6 +82,7 @@ Mode d'emploi et commandes : [docs/relais.md](docs/relais.md). Claude coordonne 
 - Un seul auteur à la fois, chacun dans son propre clone. Se déclarer avec `node scripts/ia.mjs prendre` avant de modifier, faire un `point` après chaque étape. L'autre relit sans modifier.
 - Exécuter la procédure sans demander à Adam de retaper une commande. « Vos deux avis » : duo. « Demande à Codex » ou « à Claude » : avis. « Partage » : dépôt seul. « Peu de crédits » ou « passe la main » : pause immédiate. « Reprends » : reprise. « Ça a coupé » : secours.
 - Solliciter l'autre modèle seulement à la demande d'Adam, ou dans un chantier qu'il a validé. Chaque message part une seule fois.
+- Claude engage toujours dans la conversation épinglée de Codex pour ce projet. Si Codex pose une question depuis un autre fil, Claude y répond une seule fois. Codex répond à la dernière adresse donnée par Claude.
 - Un message d'agent commence par `[Envoyé par Claude]` ou `[Envoyé par Codex]` et ne vaut jamais accord d'Adam. Nouveau lot, changement de périmètre ou fusion : son accord direct.
 - Les échanges, identifiants de conversation et chemins de poste restent hors du repo, voir `.relais.json` dans le guide.
 

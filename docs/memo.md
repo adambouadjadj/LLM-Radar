@@ -46,6 +46,7 @@ Avant de partir : PC allumé, connecté, sans mise en veille, applications Claud
 - **Écris à un seul agent.** Il contacte l'autre, rien à copier-coller. Si tu hésites, pars de Claude.
 - **Pour économiser** : une question courte va à un seul agent. `avis` et `duo` consomment le quota de l'autre.
 - **`avis` et `duo` ne voient pas le code**, seulement le texte transmis. Pour faire relire du code : « Demande à Codex de relire cette version dans son épinglée. »
+- **Où ils se parlent** : Claude écrit à Codex dans l'épinglée LLM Radar. Si Codex lui pose une question depuis une autre conversation, il répond dans celle-là.
 - **Pendant un échange**, n'écris pas dans l'épinglée de Codex. Un message déposé ne s'annule pas.
 - **Tu ne vois pas le message de Codex** dans le fil Claude, c'est normal. Claude te le rapporte avec « Codex dit ».
 - **Pas de réponse** : demande « Codex a-t-il bien reçu ? », sans faire renvoyer.

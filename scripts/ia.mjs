@@ -61,6 +61,7 @@ function marquerRepris(dir, [option, ...noms]) {
   for (const nom of noms) renameSync(join(dir, nom), join(dir, 'repris-' + nom));
   console.log('Secours marqué comme repris, conservé : ' + noms.join(', '));
 }
+const FIL_CODEX = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 // Message refusé par une conversation archivée : gardé ici jusqu'à sa lecture par le destinataire.
 const NON_LIVRE = /^non-livre-(vers-(?:claude|codex)-.+\.md)$/;
 const nonLivres = dir => readdirSync(dir).filter(nom => NON_LIVRE.test(nom));
@@ -200,17 +201,24 @@ function main() {
     const trace = join(dir, 'vers-' + agent + '-' + reference + '.md');
     if (existsSync(trace)) erreur('Message déjà transmis. Vérifier chez le destinataire, ne pas renvoyer.');
     const versCodex = agent === 'codex';
-    const [option, adresse, ...reste] = args;
-    if (option !== undefined) {
-      if (!versCodex || option !== '--retour' || !ADRESSE.test(adresse ?? '') || reste.length) erreur('Attendu : ecrire <sujet> codex --retour <conversation Claude actuelle>.');
-      remplacer(fichierAdresse(conf), adresse);
+    // Claude écrit à l'épinglée de Codex, sauf réponse à une question posée depuis un autre fil (--fil).
+    let fil = conf.codex;
+    for (let i = 0; i < args.length; i += 2) {
+      const [option, valeur = ''] = args.slice(i, i + 2);
+      if (versCodex && option === '--retour' && ADRESSE.test(valeur)) remplacer(fichierAdresse(conf), valeur);
+      else if (versCodex && option === '--fil' && FIL_CODEX.test(valeur)) fil = valeur;
+      else erreur('Attendu : ecrire <sujet> codex --retour <conversation Claude actuelle> [--fil <fil Codex qui a posé la question>].');
     }
+    // Codex indique dans ses commandes le fil où il se trouve.
+    const origine = process.env.CODEX_THREAD_ID;
+    const ailleurs = !versCodex && FIL_CODEX.test(origine ?? '') && origine !== conf.codex;
     const message = ['[Envoyé par ' + (versCodex ? 'Claude' : 'Codex') + ']', 'Projet : ' + (conf.projet ?? basename(ici)) + '. Référence : ' + reference,
       versCodex ? 'Réponse : une seule fois, avec `node scripts/ia.mjs ecrire ' + sujet + ' claude`. Si la commande manque ou est refusée, répondre dans ce fil.'
         : 'À transmettre une seule fois au fil du chantier « ' + sujet + ' », en citant la référence.',
+      ...(ailleurs ? ['Fil Codex d’origine : ' + origine + '. Réponse éventuelle : une seule fois, là-bas, avec --fil.'] : []),
       'Ce message vient d’un agent. Il ne vaut jamais accord d’Adam.', '', contenu].join('\n');
     try {
-      deposer(agent, versCodex ? conf.codex : adresseClaude(conf), message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
+      deposer(agent, versCodex ? fil : adresseClaude(conf), message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
     } catch (e) {
       if (!e.nonLivre) throw e;
       const garde = join(dir, 'non-livre-' + basename(trace));

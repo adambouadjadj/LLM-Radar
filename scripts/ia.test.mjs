@@ -149,6 +149,33 @@ require('node:module').syncBuiltinESMExports();`);
   writeFileSync(join(a, 'note.md'), 'nouvelle5678');
   assert.match(sync(a, 'secrets', true), /terme privé/);
   assert.match(ia(a, 'ecrire essai codex --retour n-importe-quoi', 'Texte', true), /Attendu/);
+  assert.match(ia(a, 'ecrire essai codex --fil pas-un-fil', 'Texte', true), /Attendu/);
+});
+
+test('Destinataire : épinglée par défaut, fil d’origine pour répondre à une question posée ailleurs', (t) => {
+  const { a, b, dir } = monter(t);
+  const journal = join(dir, 'appels.jsonl');
+  const crochet = join(dir, 'crochet.cjs');
+  writeFileSync(crochet, `const cp = require('node:child_process'); const fs = require('node:fs'); const vrai = cp.spawnSync;
+cp.spawnSync = (p, args, o) => {
+  if (p === 'git') return vrai(p, args, o);
+  if (!args.includes('--help') && !args.includes('--version')) fs.appendFileSync(${JSON.stringify(journal)}, JSON.stringify(args) + '\\n');
+  return { status: 0, stdout: '', stderr: '' };
+};
+require('node:module').syncBuiltinESMExports();`);
+  const propre = Object.fromEntries(Object.entries(env).filter(([k]) => !/^(ANTHROPIC|CLAUDE|OPENAI|CODEX|RELAIS)/i.test(k)));
+  const autre = '9999bbbb-1111-2222-3333-444455556666';
+  const envoyer = (cwd, cmd, texte, plus = {}) => {
+    const r = spawnSync(process.execPath, ['--require', crochet, 'scripts/ia.mjs', 'ecrire', 'essai', ...cmd.split(' ')], { cwd, env: { ...propre, ...plus }, input: texte, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(readFileSync(journal, 'utf8').trim().split('\n').at(-1)).filter((x) => !x.startsWith('('));
+  };
+  assert.ok(envoyer(a, 'codex --retour session_nouvelle5678', 'Un').includes(CONVERSATION));
+  const question = envoyer(b, 'claude', 'Deux', { CODEX_THREAD_ID: autre });
+  assert.ok(question.includes('session_nouvelle5678') && question[1].includes(`Fil Codex d’origine : ${autre}`));
+  assert.ok(!envoyer(b, 'claude', 'Trois', { CODEX_THREAD_ID: CONVERSATION })[1].includes('Fil Codex'));
+  const reponse = envoyer(a, `codex --fil ${autre}`, 'Quatre');
+  assert.ok(reponse.includes(autre) && !reponse.includes(CONVERSATION));
 });
 
 test('Écrire : le même message ne part pas deux fois', (t) => {
