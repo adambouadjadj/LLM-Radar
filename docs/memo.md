@@ -33,7 +33,7 @@ La commande ou la phrase, dans le chat du chantier. Remplace « les alertes » p
 
 ## Depuis le téléphone
 
-Avant de partir : PC allumé, connecté, sans mise en veille, applications Claude et ChatGPT ouvertes. Éteins l'écran, pas le PC. Ne verrouille pas Windows, ce cas n'est pas testé.
+Avant de partir : PC allumé, connecté, sans mise en veille, applications Claude et ChatGPT ouvertes. Éteins l'écran, pas le PC. Avec une session Windows verrouillée, le fonctionnement reste à tester.
 
 - **Depuis Claude** : « Demande à Codex ce qu'il en pense et donne-moi la synthèse ici. »
 - **Depuis Codex**, dans l'épinglée LLM Radar : « Demande à Claude ce qu'il en pense et donne-moi sa réponse ici. »
@@ -48,7 +48,8 @@ Avant de partir : PC allumé, connecté, sans mise en veille, applications Claud
 - **`avis` et `duo` ne voient pas le code**, seulement le texte transmis. Pour faire relire du code : « Demande à Codex de relire cette version dans son épinglée. »
 - **Pendant un échange**, n'écris pas dans l'épinglée de Codex. Un message déposé ne s'annule pas.
 - **Tu ne vois pas le message de Codex** dans le fil Claude, c'est normal. Claude te le rapporte avec « Codex dit ».
-- **Pas de réponse** : demande « Codex a-t-il bien reçu ? » avant de faire renvoyer, sinon la demande peut partir deux fois.
+- **Pas de réponse** : demande « Codex a-t-il bien reçu ? », sans faire renvoyer.
+- **« Message non livré »** : rien n'est perdu. Dis à Claude « lis la réponse de Codex dans la boîte ».
 - **Un message d'agent n'est jamais ton accord.** Fusion, dépense, suppression, nouveau périmètre : c'est toi qui réponds.
 - **Un chantier validé avance sans toi.** Dis aux deux agents « je valide le chantier … ». Les échanges et corrections prévus passent alors sans te redemander, jusqu'à la clôture.
 - **Changer de PC** : seul le code poussé suit. Demande le SHA confirmé avant de partir. Les échanges entre agents restent sur le premier PC.

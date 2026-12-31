@@ -113,6 +113,44 @@ test('Dépôt : application Codex préférée, trace réservée juste avant un e
   assert.throws(() => deposer('codex', undefined, 'Bonjour', () => {}, simuler), /non réglée/);
 }));
 
+test('Conversation archivée : refus certain signalé, les autres échecs restent incertains', () => sansFournisseur(() => {
+  const refuser = (stderr) => (n, args) => args[0] === '--version' ? { status: 0 } : { status: 1, stdout: '', stderr };
+  const essai = (stderr) => { try { deposer('claude', 'session_abcdefgh', 'Bonjour', () => {}, refuser(stderr), 'linux'); } catch (e) { return e; } };
+  const e = essai('Error: failed to send message: cloud session session_abcdefgh is archived and cannot accept new messages');
+  assert.equal(e.nonLivre, true);
+  assert.match(e.message, /archivée/);
+  assert.ok(!e.message.includes('session_abcdefgh'));
+  assert.equal(essai('ECONNRESET').nonLivre, undefined);
+}));
+
+test('Adresse de Claude : la dernière déposée prime, bloquée au push, message non livré gardé puis lu', (t) => {
+  const { a, b, boite, dir } = monter(t);
+  // Faux programme claude : refuse l'ancienne conversation, accepte la nouvelle.
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  const faux = join(dir, 'claude.mjs');
+  writeFileSync(faux, `if (process.argv.includes('session_abcdefgh1234')) { console.error('cloud session is archived and cannot accept new messages'); process.exitCode = 1; }`);
+  const crochet = join(dir, 'crochet.cjs');
+  writeFileSync(crochet, `const cp = require('node:child_process'); const vrai = cp.spawnSync;
+cp.spawnSync = (p, args, o) => p === 'claude' ? vrai(process.execPath, [${JSON.stringify(faux)}, ...args], { ...o, env: {} }) : vrai(p, args, o);
+require('node:module').syncBuiltinESMExports();`);
+  const propre = Object.fromEntries(Object.entries(env).filter(([k]) => !/^(ANTHROPIC|CLAUDE|OPENAI|CODEX|RELAIS)/i.test(k)));
+  const ecrire = (texte) => spawnSync(process.execPath, ['--require', crochet, 'scripts/ia.mjs', 'ecrire', 'essai', 'claude'], { cwd: b, env: propre, input: texte, encoding: 'utf8' });
+  const refus = ecrire('Réponse fictive');
+  assert.equal(refus.status, 1);
+  assert.match(refus.stderr, /archivée[\s\S]*Texte gardé/);
+  assert.match(ia(a, 'etat'), /Message non livré : non-livre-vers-claude-essai-/);
+  assert.match(ia(a, 'lire essai --recu'), /Réponse fictive/);
+  assert.ok(!/non livré/.test(ia(a, 'etat')));
+  assert.match(ecrire('Réponse fictive').stderr, /déjà transmis/);
+  writeFileSync(join(boite, 'adresse-claude.txt'), 'session_nouvelle5678\n');
+  assert.equal(ecrire('Autre réponse').status, 0);
+  git(a, 'switch', '-c', 'travail/adresse');
+  writeFileSync(join(a, 'note.md'), 'nouvelle5678');
+  assert.match(sync(a, 'secrets', true), /terme privé/);
+  assert.match(ia(a, 'ecrire essai codex --retour n-importe-quoi', 'Texte', true), /Attendu/);
+});
+
 test('Écrire : le même message ne part pas deux fois', (t) => {
   const { a, boite } = monter(t);
   const args = ['ecrire essai codex', 'Question'];

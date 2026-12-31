@@ -75,11 +75,21 @@ export function responsable(ici = racine) {
   erreur('Verrou local illisible. Vérifier actif.json dans la boîte commune.');
 }
 
+// La conversation de Claude change quand la précédente est archivée. Claude dépose la sienne
+// dans la boîte à chaque message, elle passe avant celle de .relais.json.
+export const ADRESSE = /^(session|cse)_[A-Za-z0-9]{8,}$/;
+export const fichierAdresse = (conf) => join(conf.boite, 'adresse-claude.txt');
+export function adresseClaude(conf) {
+  if (!stat(fichierAdresse(conf))) return conf.claude;
+  const adresse = lire(fichierAdresse(conf));
+  return ADRESSE.test(adresse) ? adresse : erreur('adresse-claude.txt illisible dans la boîte commune.');
+}
+
 // Identifiants et chemins du relais, à bloquer avant tout push.
 export function valeursPrivees(ici = racine) {
   const conf = configuration(ici);
   if (!conf) return [];
-  const ids = [conf.codex, conf.claude].filter((v) => typeof v === 'string' && v).map((v) => v.replace(/^[a-z]+_/, ''));
+  const ids = [conf.codex, conf.claude, adresseClaude(conf)].filter((v) => typeof v === 'string' && v).map((v) => v.replace(/^[a-z]+_/, ''));
   const chemins = [conf.boite, ...conf.clones].flatMap((c) => [c, c.replaceAll('\\', '/'), c.replaceAll('\\', '\\\\')]);
   return [...ids, ...chemins].map((v) => v.toLowerCase());
 }

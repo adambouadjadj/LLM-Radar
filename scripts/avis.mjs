@@ -67,9 +67,12 @@ function trouverCodex(args, lancer, executer, plateforme) {
   throw Error("Aucun Codex compatible dans l'application installée ni dans le PATH. Mettre l'application à jour.");
 }
 
+// Seul refus qui prouve que rien n'est parti.
+const ARCHIVEE = /is archived and cannot accept/i;
 function cause(r) {
   const msg = (r.stdout || '') + (r.stderr || '');
-  return /hit your limit|usage limit|rate.limit.exceeded|out of.*credits|weekly limit|quota exceeded|spending limit|session limit/i.test(msg) ? 'limite atteinte'
+  return ARCHIVEE.test(msg) ? 'conversation archivée'
+    : /hit your limit|usage limit|rate.limit.exceeded|out of.*credits|weekly limit|quota exceeded|spending limit|session limit/i.test(msg) ? 'limite atteinte'
     : /not logged in|authentication.failed|invalid api key|401/i.test(msg) ? 'authentification refusée'
     : /unknown option|unrecognized|unexpected argument|cannot be used/i.test(msg) ? 'options incompatibles'
     : /ENOTFOUND|ECONN|unable to connect|network error/i.test(msg) ? 'réseau inaccessible'
@@ -128,5 +131,7 @@ export function deposer(cible, conversation, message, reserver, executer = spawn
   if (claude && lancer(programme, ['--version']).status !== 0) throw Error('claude introuvable dans le PATH.');
   reserver();
   const r = lancer(programme, claude ? ['-p', texte, '--cloud', conversation] : ['queue', '--thread', conversation, '--message', texte], '', 60_000);
+  if (r.status !== 0 && ARCHIVEE.test(r.stderr || ''))
+    throw Object.assign(Error(`Message non livré : la conversation ${cible} réglée est archivée.`), { nonLivre: true });
   if (r.status !== 0) throw Error(`Envoi à ${cible} non confirmé (${cause(r)}). Vérifier chez le destinataire avant tout nouvel envoi.`);
 }

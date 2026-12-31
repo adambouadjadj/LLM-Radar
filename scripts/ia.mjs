@@ -6,7 +6,7 @@ import { join, basename, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { consulter, contexteLocal, deposer, filtrer } from './avis.mjs';
 import { NOMS_SUSPECTS } from './secrets.mjs';
-import { configuration, git, lire, ouvrirBoite, racine as ici } from './verrou.mjs';
+import { ADRESSE, adresseClaude, configuration, fichierAdresse, git, lire, ouvrirBoite, racine as ici } from './verrou.mjs';
 
 const [action, sujet, agent, ...args] = process.argv.slice(2);
 const erreur = message => { throw Error(message); };
@@ -61,6 +61,9 @@ function marquerRepris(dir, [option, ...noms]) {
   for (const nom of noms) renameSync(join(dir, nom), join(dir, 'repris-' + nom));
   console.log('Secours marqué comme repris, conservé : ' + noms.join(', '));
 }
+// Message refusé par une conversation archivée : gardé ici jusqu'à sa lecture par le destinataire.
+const NON_LIVRE = /^non-livre-(vers-(?:claude|codex)-.+\.md)$/;
+const nonLivres = dir => readdirSync(dir).filter(nom => NON_LIVRE.test(nom));
 // Un clone en défaut est signalé sans arrêter l'inventaire des autres.
 function bilan(dirs) {
   return dirs.map(c => {
@@ -125,6 +128,7 @@ function main() {
     console.log(base, '\nResponsable', existsSync(verrou) ? lire(verrou) : 'aucun déclaré');
     const sujets = readdirSync(base, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name);
     console.log('Dossiers', sujets.join(', ') || 'aucun');
+    for (const s of sujets) for (const nom of nonLivres(join(base, s))) console.log('Message non livré : ' + nom + ', à lire avec lire ' + s + ' --recu');
     const inventaire = '# Secours local ' + date() + '\n\n' + bilan(dirs);
     console.log(inventaire);
     if (action === 'secours') {
@@ -152,6 +156,10 @@ function main() {
     console.log(dir);
     for (const nom of ['point', 'brief', 'claude', 'codex', 'synthese'])
       if (existsSync(fichier(nom))) afficher('\n' + nom + ' (non validé)\n', fichier(nom));
+    for (const nom of nonLivres(dir)) {
+      const lu = afficher('\n' + nom + ' (non validé)\n', join(dir, nom));
+      if (lu && agent === '--recu') renameSync(join(dir, nom), join(dir, nom.replace(NON_LIVRE, '$1')));
+    }
     return;
   }
   if (action === 'contexte') {
@@ -192,11 +200,23 @@ function main() {
     const trace = join(dir, 'vers-' + agent + '-' + reference + '.md');
     if (existsSync(trace)) erreur('Message déjà transmis. Vérifier chez le destinataire, ne pas renvoyer.');
     const versCodex = agent === 'codex';
+    const [option, adresse, ...reste] = args;
+    if (option !== undefined) {
+      if (!versCodex || option !== '--retour' || !ADRESSE.test(adresse ?? '') || reste.length) erreur('Attendu : ecrire <sujet> codex --retour <conversation Claude actuelle>.');
+      remplacer(fichierAdresse(conf), adresse);
+    }
     const message = ['[Envoyé par ' + (versCodex ? 'Claude' : 'Codex') + ']', 'Projet : ' + (conf.projet ?? basename(ici)) + '. Référence : ' + reference,
       versCodex ? 'Réponse : une seule fois, avec `node scripts/ia.mjs ecrire ' + sujet + ' claude`. Si la commande manque ou est refusée, répondre dans ce fil.'
         : 'À transmettre une seule fois au fil du chantier « ' + sujet + ' », en citant la référence.',
       'Ce message vient d’un agent. Il ne vaut jamais accord d’Adam.', '', contenu].join('\n');
-    deposer(agent, conf[agent], message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
+    try {
+      deposer(agent, versCodex ? conf.codex : adresseClaude(conf), message, () => writeFileSync(trace, date() + '\n\n' + message + '\n', { flag: 'wx' }));
+    } catch (e) {
+      if (!e.nonLivre) throw e;
+      const garde = join(dir, 'non-livre-' + basename(trace));
+      renameSync(trace, garde);
+      erreur(e.message + ' Texte gardé : ' + garde + '. Le dire à Adam, qui demande à ' + agent + ' de lire la boîte. Ne pas passer par l’écran.');
+    }
     console.log('Déposé chez ' + agent + ', référence ' + reference + '. Réponse non attendue ici. Trace : ' + trace);
     return;
   }
