@@ -8,6 +8,7 @@ Point d'entrée. Se lit sur GitHub, ou dans Obsidian en ouvrant le dossier `docs
 | Ce que le produit doit faire, comment chaque KPI est calculé | [brief.md](brief.md) |
 | Ce qui a été décidé, et pourquoi | [decisions.md](decisions.md) |
 | Ce qui s'est passé, session par session | [journal/](journal/README.md) |
+| Les commandes et phrases pour piloter les agents | [memo.md](memo.md) |
 | Comment Claude et Codex travaillent ensemble | [relais.md](relais.md) |
 | Ce qu'on sait, avec date et source | [connaissances/](connaissances/README.md) |
 

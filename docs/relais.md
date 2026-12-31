@@ -1,29 +1,6 @@
 # Relais entre Claude et Codex
 
-## Ce qu'Adam peut dire
-
-La commande ou la phrase, dans le chat du chantier. Remplacer « les alertes » par le sujet.
-
-| Claude Code | Codex | En langage naturel |
-| --- | --- | --- |
-| `/pause` | `$pause` | « Il me reste peu de crédits, sauvegarde maintenant. » |
-| `/relais` | `$relais` | « Sauvegarde et passe la main à l'autre agent. » |
-| `/secours` | `$secours` | « Ça a coupé, retrouve le travail en cours sans rien modifier. » |
-| `/reprise` | `$reprise` | « Où en sont les alertes ? », puis « continue » pour relancer le travail. |
-| `/fin-session` | `$fin-session` | « Fin de session. » |
-| `/partage` | `$partage` | « Dépose cette analyse pour l'autre agent, sans le solliciter. » |
-| `/avis` | `$avis` | « Demande à l'autre agent de critiquer cette proposition. » |
-| `/duo` | `$duo` | « Je veux vos deux avis indépendants, puis une synthèse. » |
-
-**Si aucune IA ne répond** : double-cliquer sur `secours.cmd` à la racine du projet, puis dire « reprends le secours » au premier agent disponible. Le bouton fait l'inventaire du travail local, il ne copie pas le code.
-
-**À savoir**
-
-- L'agent qui commence un chantier le termine. Le relais est l'exception, pour ne pas rester bloqué.
-- Aucun agent ne démarre seul après un relais : dire « reprends » à l'autre.
-- Une coupure nette ne sauve que les fichiers et le dernier point. Dès que les crédits baissent, dire « pause ».
-- Écrire à un seul agent : il contacte l'autre. Le PC doit rester allumé, sans veille, applications ouvertes.
-- `avis` et `duo` ouvrent une session neuve qui ne voit que le brief, pas le code. Pour relire du code, donner une branche et un SHA à l'agent dans sa conversation.
+Commandes, phrases et astuces pour Adam : [memo.md](memo.md). Ici, le réglage d'un poste et la procédure des agents.
 
 ## Réglage d'un poste, une fois
 

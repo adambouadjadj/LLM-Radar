@@ -8,7 +8,7 @@ Mis à jour le 2026-12-31.
 
 Étape 5 préparée : licence MIT et contrôle automatique GitHub Actions. Trois relectures prises en compte, avec ajout du rang sur le dashboard et de l'évolution face aux concurrents. Étape 6 commencée : l'outil est utilisé avec de vraies clés, voir [les repères de coût](connaissances/api-moteurs.md).
 
-Publié : `master` est à `a4734aa`, avec les retours d'Adam sur son premier parcours réel : création guidée, mesure en cours et fin annoncée, échecs relançables, concurrents ajoutés par leur site, prompts à date passée signalés, chiffres cliquables et réponses mises en forme, chiffres vérifiés depuis de vraies réponses brutes, phrases trompeuses et accrocs d'affichage corrigés, puis défauts trouvés par un audit de la détection, de la lecture des moteurs et des relances.
+Publié sur `master`, avec les retours d'Adam sur son premier parcours réel : création guidée, mesure en cours et fin annoncée, échecs relançables, concurrents ajoutés par leur site, prompts à date passée signalés, chiffres cliquables et réponses mises en forme, chiffres vérifiés depuis de vraies réponses brutes, phrases trompeuses et accrocs d'affichage corrigés, puis défauts trouvés par un audit de la détection, de la lecture des moteurs et des relances.
 
 Il contient aussi : [tenue sur un an de mesures](connaissances/charge.md), planification sans passage perdu, sauvegardes automatiques et correction des prompts à date passée.
 
@@ -25,13 +25,12 @@ Et la notation des réponses :
 
 Essayé avec des données fictives, sans vraie clé. Restent les lots 2 (marques nommées mais non suivies) et 3 (Claude comme moteur) de la notation, qui attendent l'accord d'Adam.
 
-Sur `travail/relais`, pas encore dans `master` : [travail à deux entre Claude et Codex](relais.md), avec boîte commune hors du repo, verrou, avis, pause et reprise. Testé sur des dépôts fictifs. Relu par Codex, son point bloquant est corrigé. Reste un aller-retour réel depuis le téléphone.
+`master` contient aussi le [travail à deux entre Claude et Codex](relais.md) et son [mémo des commandes](memo.md). Relu par Codex, corrigé, essayé dans les deux sens depuis le téléphone. La pause suivie d'une reprise par l'autre agent n'a été testée que sur des dépôts fictifs.
 
 ## En attente
 
 | Quoi | Qui |
 | --- | --- |
-| Essayer un aller-retour depuis le téléphone, puis fusionner `travail/relais` | Adam |
 | Dire oui ou non aux lots 2 et 3 de la notation | Adam |
 | Essayer l'écran Sources | Adam |
 | Valider les choix marqués « à valider » dans [decisions.md](decisions.md) | Adam |

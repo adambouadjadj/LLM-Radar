@@ -58,7 +58,7 @@ Une seule place par information. Ailleurs, un lien, pas une copie.
 | Ce qui s'est passé, session par session | `docs/journal/` |
 | Faits vérifiés, tests, règles apprises | `docs/connaissances/` |
 | Étapes de construction | `KICKOFF.md` |
-| Travail à deux agents | `docs/relais.md` |
+| Travail à deux agents | `docs/relais.md`, mémo d'Adam dans `docs/memo.md` |
 | Procédures répétables | `.claude/skills/`, raccourcis Codex dans `.agents/skills/` |
 
 `docs/` s'ouvre comme coffre Obsidian : markdown standard, liens relatifs, pas de liens entre doubles crochets.
