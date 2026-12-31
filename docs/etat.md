@@ -29,6 +29,8 @@ Essayé avec des données fictives, sans vraie clé. Restent les lots 2 (marques
 
 ## En attente
 
+Sur `travail/codex-fiabilite`, en attente de fusion : interruptions accessibles après rattrapage, première sauvegarde utile restaurée en test et lecture des évolutions corrigée. Voir le [journal de vérification](journal/2026-12-31-adam-fiabilite-suivi.md).
+
 | Quoi | Qui |
 | --- | --- |
 | Dire oui ou non aux lots 2 et 3 de la notation | Adam |

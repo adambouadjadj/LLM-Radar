@@ -16,7 +16,7 @@ const citent = (noms: string[], p: ReturnType<typeof part>, dit = false) => {
 const points = (e: Ecart) => { const p = Math.round(e.points * 100); return `${p > 0 ? '+' : p < 0 ? '\u2212' : ''}${Math.abs(p)} point${Math.abs(p) > 1 ? 's' : ''}`; };
 const ordre = ['', 'un seul écart net', 'deux écarts nets'];
 
-export type MoteurDit = { nom: string; presence: Taux; evolution: Ecart | null };
+export type MoteurDit = { nom: string; presence: Taux; evolution: (Ecart & { tropPeu?: boolean }) | null };
 
 // `rang` : la place de la marque, quand un seul moteur est affiché.
 export function phrase(tous: MoteurDit[], jours: number, { seul = false, rang = '' } = {}): { presence: string; evolution: string } {
@@ -24,6 +24,10 @@ export function phrase(tous: MoteurDit[], jours: number, { seul = false, rang = 
   const [haut, bas] = [l[0], l.at(-1)];
   if (!haut || !bas) {
     if (!tous.length) return { presence: '', evolution: '' };
+    if (tous.some((x) => x.evolution && !x.evolution.tropPeu)) {
+      return { presence: seul ? `Chez ${tous[0]!.nom}, votre marque apparaît dans ${nb(tous[0]!.presence.oui)} réponse${tous[0]!.presence.oui > 1 ? 's' : ''} sur ${nb(tous[0]!.presence.n)}.`
+        : `Trop peu de réponses pour comparer les moteurs entre eux : il en faut au moins ${MIN_COMPARER} par moteur.`, evolution: '' };
+    }
     return { presence: seul ? `${nb(tous[0]!.presence.n)} réponse${tous[0]!.presence.n > 1 ? 's' : ''} chez ${tous[0]!.nom} : trop peu pour conclure, il en faut au moins ${MIN_COMPARER}.` : `Trop peu de réponses pour conclure : il en faut au moins ${MIN_COMPARER} par moteur.`, evolution: '' };
   }
 
@@ -48,11 +52,12 @@ export function phrase(tous: MoteurDit[], jours: number, { seul = false, rang = 
       : `${enListe(noms(ph))} vous cite${noms(ph).length > 1 ? 'nt' : ''} le plus, ${ph.cle}. ${enListe(noms(pb))} le moins, ${pb.court}.`;
   }
 
-  const connus = l.filter((x) => x.evolution);
+  const connus = l.filter((x) => x.evolution && !x.evolution.tropPeu);
   const nets = connus.filter((x) => x.evolution!.net).sort((a, b) => Math.abs(b.evolution!.points) - Math.abs(a.evolution!.points));
   const face = `face aux ${jours} jours d'avant`;
   let evolution = '';
-  if (seul && connus.length) evolution = nets.length ? `${points(nets[0]!.evolution!)} ${face}, écart net.` : `Rien de net n'a bougé ${face}.`;
+  if (!connus.length && l.some((x) => x.evolution?.tropPeu)) evolution = `Trop peu de réponses pour conclure ${face}.`;
+  else if (seul && connus.length) evolution = nets.length ? `${points(nets[0]!.evolution!)} ${face}, écart net.` : `Rien de net n'a bougé ${face}.`;
   else if (connus.length) {
     const dits = enListe(nets.slice(0, 2).map((x) => `${points(x.evolution!)} chez ${x.nom}`));
     evolution = !nets.length ? `Rien de net n'a bougé ${face}.` : `F${face.slice(1)}, ${nets.length > 2 ? `${nets.length} écarts nets, dont ${dits}` : `${ordre[nets.length]} : ${dits}`}.`;

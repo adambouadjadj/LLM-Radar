@@ -6,7 +6,7 @@ import { wilson } from '@/kpi/stats';
 import type { ReactNode } from 'react';
 import { Lien, Zone } from './base';
 import { Suite } from './etapes';
-import { dollars, JOURS, marge, nb, pluriel } from './format';
+import { dollars, JOURS, margeAttendue, nb, pluriel } from './format';
 import { Envoyer, Message, type Etat } from './formulaire';
 import { Intervalle } from './signes';
 
@@ -81,7 +81,7 @@ export function Composeur({ projet, demo, moteurs, prompts, promptsHorsMarque, m
             <div style={{ marginTop: 14 }}><Intervalle t={attendu} l={300} /></div>
           </div>
           <dl className="bilan">
-            <div><dt>Marge</dt><dd>{attendu ? marge(attendu) : '\u2013'}</dd></div>
+            <div><dt>Marge</dt><dd>{attendu ? margeAttendue(attendu) : '\u2013'}</dd></div>
             <div><dt>Appels</dt><dd>{nb(appels)}</dd></div>
             <div><dt>Coût estimé</dt><dd>{dollars(prix)}</dd></div>
           </dl>

@@ -1,6 +1,6 @@
 // Calculs purs des KPI, définis dans docs/brief.md. Aucune lecture de base ici.
 import type { Moteur, TypePrompt } from '@/base/types';
-import { ecartMoyen, wilson, type Ecart, type Taux, partageNet } from './stats';
+import { ecartMoyen, wilson, type Ecart, type Taux, partageNet, tauxDifferents } from './stats';
 
 export type Ligne = {
   id: number; prompt_id: number; lancement_id: number; repetition: number; type: TypePrompt; moteur: Moteur; modele: string; jour: string; recherche_web: boolean;
@@ -118,15 +118,31 @@ export function quatreCas(l: Ligne[], marque: number): QuatreCas {
 
 // À périmètre constant : seuls comptent les couples prompt et modèle présents dans les deux périodes,
 // avec le même poids. Ajouter un prompt ou changer de modèle ne passe donc pas pour une évolution.
-export function evolution(avant: Ligne[], apres: Ligne[], marque: number): Ecart | null {
+export const MIN_PAR_PERIODE = 4;
+export function couplesCommuns(avant: Ligne[], apres: Ligne[], marque: number) {
   const cle = (x: Ligne) => `${x.prompt_id}|${x.moteur}|${x.modele}`;
-  const a = grouper(avant, cle);
-  const paires = [...grouper(apres, cle)].flatMap(([k, l]) => {
+  const a = grouper(organiques(avant), cle);
+  return [...grouper(organiques(apres), cle)].flatMap(([k, l]) => {
     const ta = presence(a.get(k) ?? [], marque);
     const tb = presence(l, marque);
-    return ta && tb ? [{ avant: ta, apres: tb }] : [];
+    if (!ta || !tb) return [];
+    const { prompt_id, moteur, modele } = l[0]!;
+    return [{ prompt_id, moteur, modele, avant: ta, apres: tb, tropPeu: Math.min(ta.n, tb.n) < MIN_PAR_PERIODE }];
   });
-  return ecartMoyen(paires);
+}
+
+// Garder tous les couples dans la moyenne. Un seul couple fragile pèse autant que les autres.
+// Quand il n'y en a qu'un, le verdict est exactement celui de « Ce qui a bougé ».
+export function ecartPeriodes(paires: ReturnType<typeof couplesCommuns>): Ecart & { tropPeu: boolean } {
+  const e = ecartMoyen(paires)!;
+  const tropPeu = paires.some((p) => p.tropPeu);
+  const net = !tropPeu && e.net && (paires.length > 1 || tauxDifferents(paires[0]!.avant, paires[0]!.apres));
+  return { ...e, net, tropPeu };
+}
+
+export function evolution(avant: Ligne[], apres: Ligne[], marque: number) {
+  const paires = couplesCommuns(avant, apres, marque);
+  return paires.length ? ecartPeriodes(paires) : null;
 }
 
 // Combien de fois `autre` apparaît avant la marque suivie, quand la réponse nomme les deux.

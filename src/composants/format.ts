@@ -16,7 +16,9 @@ const entier = (t: number) => `${Math.round(t * 100)}\u00a0%`;
 export const pct = (t: number) => (t > 0 && t < 0.005 ? 'moins de 1\u00a0%' : t < 1 && t >= 0.995 ? 'plus de 99\u00a0%' : entier(t));
 export const bornesPct = (t: Taux) => [entier(t.bas), entier(t.haut)] as const;
 export const intervalle = (t: Taux) => `entre ${entier(t.bas)} et ${entier(t.haut)}`;
-export const marge = (t: Taux) => `\u00b1\u00a0${Math.round((t.haut - t.bas) * 50)}\u00a0pts`;
+// La marge prévisionnelle est centrée sur 50 %. Une mesure observée peut être très asymétrique.
+export const marge = (t: Taux) => bornesPct(t).join(' à ');
+export const margeAttendue = (t: Taux) => `\u00b1\u00a0${Math.round((t.haut - t.bas) * 50)}\u00a0pts`;
 export const dollars = (n: number) => (n > 0 && n < 0.01 ? 'moins de 0,01\u00a0$' : `${monnaie.format(n)}\u00a0$`);
 export const dateHeure = (iso: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 export const jourCourt = (jour: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${jour}T12:00:00`));

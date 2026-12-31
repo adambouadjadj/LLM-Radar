@@ -1,6 +1,6 @@
 // Assemble les KPI affichés sur une période, moteur par moteur. Les moteurs ne sont jamais additionnés.
 import { base, etatBase } from '@/base/connexion';
-import { listerMarques, listerPrompts } from '@/base/donnees';
+import { lireLancement, listerMarques, listerPrompts } from '@/base/donnees';
 import type { Marque, Moteur } from '@/base/types';
 import { CATALOGUE } from '@/moteurs/catalogue';
 import { classer, domainesCites, domainesConsultes, duel, evolution, grouper, nonSoufflee, noter, organiques, parJour, partDeVoix, position, presence, quatreCas, rangDe, siteCite, type Ligne } from './calcul';
@@ -27,7 +27,8 @@ function mesurer(moteur: Moteur, toutes: Ligne[], avant: Ligne[], erreurs: Erreu
     organiques: l.length,
     erreurs: erreurs.length,
     presence: presence(l, cible.id),
-    evolution: evolution(organiques(avant), l, cible.id),
+    periodePrecedente: avant.length > 0,
+    evolution: evolution(avant, l, cible.id),
     // Perplexity ou OpenAI peuvent répondre sans chercher : on le dit au lieu de le cacher.
     sansRecherche: CATALOGUE[moteur].rechercheWeb ? l.filter((x) => !x.recherche_web).length : 0,
     position: position(l, cible.id),
@@ -63,13 +64,19 @@ export function vue(projet: number, jours: number, maintenant = new Date()): Vue
   return v;
 }
 
-function assembler(projet: number, jours: number, maintenant: Date) {
+// Une mesure choisie dans Moniteurs peut dater de plus d'un an. Ne charger que ses réponses.
+export function vueMesure(projet: number, lancement: number) {
+  const l = lireLancement(lancement);
+  return assembler(projet, 1, l?.projet_id === projet ? new Date(l.cree_le) : new Date(), lancement);
+}
+
+function assembler(projet: number, jours: number, maintenant: Date, lancement?: number) {
   const marques = listerMarques(projet);
   const cible = marques.find((m) => m.cible)!;
   const b = bornes(jours, maintenant);
   // Rien avant la période de comparaison : le temps d'ouverture ne dépend pas de l'âge du suivi.
-  const toutes = chargerLignes(projet, { depuis: b.avantDu, sitesDepuis: b.du });
-  const echecs = chargerErreurs(projet, { depuis: b.du });
+  const toutes = chargerLignes(projet, { depuis: b.avantDu, sitesDepuis: b.du, lancement });
+  const echecs = chargerErreurs(projet, { depuis: b.du, lancement });
   const moteurs = moteursVus(projet);
   const dedans = <T extends { jour: string }>(l: T[]) => l.filter((x) => x.jour >= b.du && x.jour <= b.au);
   const lignes = dedans(toutes);

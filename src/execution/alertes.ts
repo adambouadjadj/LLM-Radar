@@ -5,7 +5,7 @@ import { lireReglage, listerMoniteurs, listerProjets, listerPrompts } from '@/ba
 import type { Moniteur, Moteur } from '@/base/types';
 import { resumerEchecs } from '@/moteurs/causes';
 import { empechement, type Empechement } from './lancements';
-import { listerEchecs, listerLancements, type Bilan } from './lecture';
+import { interruptions, listerEchecs, listerLancements, type Bilan } from './lecture';
 
 // En dessous, quelques échecs isolés ne changent pas la lecture : la fin de mesure les annonce déjà.
 const PART_GRAVE = 1 / 5;
@@ -25,9 +25,9 @@ export function listerAlertes(ouvert?: number): Alerte[] {
     const commun = { projet: p.id, nom: p.nom };
     const alertes: Alerte[] = [];
     const moniteurs = listerMoniteurs(p.id).filter((m) => m.actif);
-    // Seule la dernière mesure compte : une nouvelle, réussie, règle la précédente.
+    for (const mesure of interruptions(p.id)) alertes.push({ ...commun, genre: 'interrompue', mesure });
+    // Pour les échecs seulement, une nouvelle mesure réussie règle la précédente.
     const mesure = listerLancements(p.id, 1)[0];
-    if (mesure?.statut === 'interrompu') alertes.push({ ...commun, genre: 'interrompue', mesure });
     if (mesure?.statut === 'termine' && mesure.erreurs && mesure.surveille) {
       // Un moteur sans clé, ou que plus aucun moniteur actif n'interroge, ne reviendra pas échouer : c'est réglé.
       const encoreUtilise = (m: Moteur) => cles[m] && moniteurs.some((x) => x.moteurs.includes(m));

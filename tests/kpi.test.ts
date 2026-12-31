@@ -28,6 +28,12 @@ describe('statistiques', () => {
 });
 
 describe('KPI', () => {
+  it('ne qualifie pas de net un passage de 0 sur 1 à 12 sur 12', () => {
+    const avant = [l({})];
+    const apres = Array.from({ length: 12 }, () => l({ rangs: [1] }));
+    expect(evolution(avant, apres, 1)).toMatchObject({ points: 1, net: false, tropPeu: true });
+    expect(evolution(apres, avant, 1)).toMatchObject({ points: -1, net: false, tropPeu: true });
+  });
   it('juge chaque marque sur les questions qui ne la nomment pas', () => {
     // Visibilité égale partout : la part de voix doit rester 50/50 malgré « alternatives à 2 ».
     const lignes = [l({ rangs: [2, 1] }), l({ rangs: [1, 2] }), l({ rangs: [2, 1], nommees: [2] }), l({ rangs: [1], nommees: [2] })];

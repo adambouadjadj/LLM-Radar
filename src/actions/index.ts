@@ -287,12 +287,14 @@ export async function lancerAction(_: Etat, f: FormData): Promise<Etat> {
 export async function piloterLancementAction(_: Etat, f: FormData): Promise<Etat> {
   return essayer(() => {
     const n = id.parse(f.get('lancement'));
-    const quoi = z.enum(['reprendre', 'relancer', 'arreter']).parse(f.get('quoi'));
+    const projet = id.parse(f.get('projet'));
+    if (d.lireLancement(n)?.projet_id !== projet) throw new Error('Mesure introuvable.');
+    const quoi = z.enum(['reprendre', 'relancer', 'arreter', 'abandonner']).parse(f.get('quoi'));
     if (quoi === 'reprendre') l.reprendre(n);
     else if (quoi === 'relancer') l.relancerEchecs(n);
-    else l.annuler(n);
-    rafraichir(id.parse(f.get('projet')));
-    return { reprendre: 'Mesure reprise.', relancer: 'Échecs relancés.', arreter: 'Arrêt demandé.' }[quoi];
+    else l.annuler(n, quoi === 'abandonner');
+    rafraichir(projet);
+    return { reprendre: 'Mesure reprise.', relancer: 'Échecs relancés.', arreter: 'Arrêt demandé.', abandonner: 'Reprise abandonnée.' }[quoi];
   });
 }
 export async function marquerVueAction(lancement: number, termine: string, recharger: boolean): Promise<void> {

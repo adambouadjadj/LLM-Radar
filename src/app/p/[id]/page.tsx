@@ -19,7 +19,8 @@ export default async function Dashboard({ params, searchParams }: PropsPage) {
   const lancer = <Lien className="btn fort etroit" href={`${projet.chemin}/moniteurs`}>Lancer une mesure</Lien>;
   const suivis = v.prompts.filter((p) => p.prompt.statut === 'actif').length;
   const active = v.vide && mesureActive(projet.id);
-  const [etape, vers, bouton, dit] = active ? [4, '/moniteurs', 'Suivre la mesure', 'La première mesure est lancée. Les chiffres arrivent ici dès la première réponse.'] as const
+  const [etape, vers, bouton, dit] = active && active.statut === 'interrompu' ? [4, '/moniteurs#reprises', 'Voir la mesure', 'La première mesure a été interrompue. Vous pouvez la reprendre ou l’abandonner.'] as const
+    : active ? [4, '/moniteurs', 'Suivre la mesure', 'La première mesure est lancée. Les chiffres arrivent ici dès la première réponse.'] as const
     : suivis ? [4, '/moniteurs', 'Passer à la première mesure', `${pluriel(suivis, 'prompt')} à interroger. Il reste à choisir les moteurs et à lancer.`] as const
       : [3, '/prompts', 'Choisir vos prompts', 'Il manque les questions que vos clients posent aux IA.'] as const;
   if (v.vide) return (

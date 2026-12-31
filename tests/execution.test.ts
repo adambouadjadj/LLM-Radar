@@ -13,13 +13,13 @@ import { reanalyser } from '@/analyse/analyser';
 import { relireSources } from '@/analyse/relire';
 import { listerAlertes, partieEnRetard, retirerMoteur } from '@/execution/alertes';
 import { annuler, attente, creerLancement, executerLancement, nettoyerOrphelins, relancerEchecs, reprendre } from '@/execution/lancements';
-import { aDesReponses, finNonVue, listerEchecs, listerLancements, marquerVue, resteEstime, suivreMesure } from '@/execution/lecture';
+import { aDesReponses, derniereFin, finNonVue, listerEchecs, listerLancements, marquerVue, mesureActive, resteEstime, suivreMesure } from '@/execution/lecture';
 import { pauses } from '@/moteurs/http';
 import { prochainPassage, verifierMoniteurs } from '@/execution/planificateur';
 import { creerDemo } from '@/generation/demo';
 import { filtrer, type Filtre } from '@/kpi/filtre';
 import { jourLocal } from '@/kpi/lignes';
-import { vue } from '@/kpi/vue';
+import { vue, vueMesure } from '@/kpi/vue';
 import { resumerEchecs } from '@/moteurs/causes';
 
 type Recu = { chemin: string; entetes: Record<string, unknown>; corps: Record<string, unknown> };
@@ -368,6 +368,31 @@ describe('lancement', () => {
     expect(lireLancement(id)!.statut).toBe('interrompu');
     expect(statuts()).toEqual({ erreur: 1, attente: 1 });
   });
+  it('ne propose pas de reprise quand tout a été reçu avant la coupure', () => {
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    executer("UPDATE reponses SET statut='ok', cout=0");
+    nettoyerOrphelins(Date.now() + 120_000);
+    expect(derniereFin(projet)).toMatchObject({ id, cout: 0, coutIncomplet: 0, statut: 'termine' });
+    expect(listerAlertes()).toEqual([]);
+    executer('UPDATE reponses SET cout=NULL WHERE id=1');
+    expect(derniereFin(projet)).toMatchObject({ cout: 0, coutIncomplet: 1 });
+    executer('UPDATE reponses SET cout=NULL');
+    expect(derniereFin(projet)).toMatchObject({ cout: null, coutIncomplet: 1 });
+  });
+  it('garde la reprise disponible quand une clé manque et conserve les succès après abandon', () => {
+    const id = creerLancement(projet, { moteurs: ['gemini'], repetitions: 1, origine: 'manuel' });
+    executer("UPDATE reponses SET statut='ok', cout=0.07 WHERE id=1");
+    nettoyerOrphelins(Date.now() + 120_000);
+    enregistrerCle('gemini', null);
+    try {
+      expect(() => reprendre(id)).toThrow(/Clé manquante/);
+      expect(mesureActive(projet)).toMatchObject({ id, restantes: 1, statut: 'interrompu' });
+      annuler(id, true);
+      reprendre(id);
+      expect(derniereFin(projet)).toMatchObject({ valides: 1, annulees: 1, cout: 0.07, coutIncomplet: 0 });
+      expect(recus).toHaveLength(0);
+    } finally { enregistrerCle('gemini', 'cle-essai-gemini'); }
+  });
   it('un lancement orphelin ne bloque ni l annulation ni un nouveau lancement', () => {
     const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
     annuler(id);
@@ -419,6 +444,43 @@ describe('historique', () => {
 });
 
 describe('planification', () => {
+  it('garde les 66 appels restants accessibles après rattrapage, même hors historique', async () => {
+    repondre = ok('Escale Bleue');
+    for (let i = 0; i < 2; i++) creerPrompt(projet, 'info', `Question ${i} ?`);
+    const id = creerLancement(projet, { moteurs: ['openai'], repetitions: 18, origine: 'manuel' });
+    executer("UPDATE lancements SET cree_le='2020-01-01T10:00:00.000Z' WHERE id=?", id);
+    executer("UPDATE reponses SET statut='ok', texte='Déjà reçu', cout=0.01 WHERE id<=6");
+    executer("UPDATE reponses SET statut='en_cours' WHERE id=7");
+    executer("UPDATE lancements SET battement='2020-01-01T00:00:00.000Z'");
+    nettoyerOrphelins();
+    executer(`INSERT INTO moniteurs (projet_id, nom, moteurs, repetitions, frequence, prochain_le) VALUES (?, 'M', '["openai"]', 1, 'quotidien', '2020-01-01T00:00:00.000Z')`, projet);
+    verifierMoniteurs();
+    expect(() => reprendre(id)).toThrow(/déjà en cours/);
+    await expect.poll(() => lireLancement(2)!.statut).toBe('termine');
+    expect(recus).toHaveLength(4);
+    expect(mesureActive(projet)).toMatchObject({ id, valides: 6, restantes: 66 });
+    const autre = creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' });
+    nettoyerOrphelins(Date.now() + 120_000);
+    for (let i = 0; i < 31; i++) annuler(creerLancement(projet, { moteurs: ['openai'], repetitions: 1, origine: 'manuel' }));
+    expect(listerLancements(projet).some((l) => l.id === id)).toBe(false);
+    expect(listerAlertes()).toMatchObject([{ mesure: { id: autre } }, { mesure: { id, restantes: 66, coutIncomplet: 1 } }]);
+    reprendre(id);
+    reprendre(id);
+    expect(() => annuler(id, true)).toThrow(/plus interrompue/);
+    expect(mesureActive(projet)).toMatchObject({ id, statut: 'en_cours' });
+    expect(() => reprendre(autre)).toThrow(/déjà en cours/);
+    annuler(autre, true);
+    expect(lireLancement(autre)!.statut).toBe('annule');
+    await expect.poll(() => lireLancement(id)!.statut).toBe('termine');
+    expect(recus).toHaveLength(4 + 66);
+    expect(derniereFin(projet)).toMatchObject({ id, valides: 72, coutIncomplet: 1 });
+    expect(vueMesure(projet, id).lignes).toHaveLength(72);
+    expect(vue(projet, 365).lignes).toHaveLength(4);
+    expect(un("SELECT count(*) n FROM reponses WHERE texte='Déjà reçu'")).toEqual({ n: 6 });
+    expect(listerAlertes()).toEqual([]);
+    expect(mesureActive(projet)).toBeUndefined();
+    expect(un('SELECT actif FROM moniteurs')).toEqual({ actif: 1 });
+  });
   it('calcule le prochain passage à l heure locale', () => {
     const mercredi = new Date(2026, 11, 30, 10, 0);
     expect(prochainPassage('quotidien', 0, '09:00', mercredi)).toEqual(new Date(2026, 11, 31, 9, 0));

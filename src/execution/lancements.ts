@@ -23,8 +23,7 @@ const enCours = (partage.__radarEnCours ??= new Map());
 export const modeleChoisi = (m: Moteur) => trouverModele(m, lireReglage(`modele.${m}`) ?? '').id;
 
 // Coût moyen constaté sur les 200 derniers appels de ce modèle, sinon un ordre de grandeur calculé depuis les prix publics.
-export function coutUnitaire(m: Moteur): { dollars: number; constate: boolean } {
-  const modele = modeleChoisi(m);
+export function coutUnitaire(m: Moteur, modele = modeleChoisi(m)): { dollars: number; constate: boolean } {
   const r = un<{ moyenne: number | null; n: number }>(
     `SELECT avg(cout) moyenne, count(cout) n FROM (SELECT r.cout FROM reponses r JOIN projets p ON p.id = r.projet_id
      WHERE p.demo = 0 AND r.moteur = ? AND r.modele = ? AND r.cout IS NOT NULL ORDER BY r.id DESC LIMIT 200)`, m, modele);
@@ -152,7 +151,7 @@ export async function executerLancement(id: number): Promise<void> {
     executer('UPDATE lancements SET statut=?, termine_le=?, vue=? WHERE id=?', statut, new Date().toISOString(), arrete ? 1 : 0, id);
   } catch (err) {
     console.error('Lancement interrompu', id, err instanceof Error ? err.message : '');
-    marquerInterrompu(id);
+    transaction(() => marquerInterrompu(id));
   } finally {
     clearInterval(coeur);
     enCours.delete(id);
@@ -166,7 +165,13 @@ export function demarrer(projet: number, o: OptionsLancement): number {
   return id;
 }
 
-export function annuler(id: number) {
+export function annuler(id: number, abandon = false) {
+  // Un ancien formulaire d'abandon ne doit jamais arrêter une mesure déjà reprise.
+  if (abandon) return transaction(() => {
+    if (!executer("UPDATE lancements SET statut='annule', termine_le=?, vue=1 WHERE id=? AND statut='interrompu'", new Date().toISOString(), id).changements)
+      throw new Error("Cette mesure n'est plus interrompue.");
+    executer("UPDATE reponses SET statut='annule' WHERE lancement_id=? AND statut='attente'", id);
+  });
   const c = enCours.get(id);
   if (c) return c.abort();
   // Personne ne l'exécute ici : on le clôt directement, sinon il bloquerait le projet.
@@ -188,11 +193,15 @@ function marquerInterrompu(id: number) {
       executer("UPDATE reponses SET statut='erreur', erreur=? WHERE id=?", err instanceof ErreurMoteur ? err.message : 'Réponse reçue, analyse impossible.', r.id);
     }
   }
-  transaction(() => {
-    executer("UPDATE reponses SET statut='attente' WHERE lancement_id=? AND statut='en_cours'", id);
-    executer("UPDATE lancements SET statut='interrompu' WHERE id=? AND statut='en_cours'", id);
-  });
+  const incertains = executer("UPDATE reponses SET statut='attente' WHERE lancement_id=? AND statut='en_cours'", id).changements;
+  const reste = un("SELECT 1 FROM reponses WHERE lancement_id=? AND statut='attente'", id);
+  executer(`UPDATE lancements SET statut=?, termine_le=?, cout_incertain=cout_incertain OR ? WHERE id=? AND statut='en_cours'`,
+    reste ? 'interrompu' : 'termine', reste ? null : new Date().toISOString(), incertains, id);
 }
+
+// Une reprise garde les modèles de la mesure, même si les réglages ont changé.
+export const aReprendre = (id: number) => tous<{ moteur: Moteur; modele: string; n: number }>(
+  "SELECT moteur, modele, count(*) n FROM reponses WHERE lancement_id=? AND statut='attente' GROUP BY moteur, modele", id);
 
 // Reprise volontaire seulement : relancer tout seul au démarrage dépenserait sans prévenir.
 export function reprendre(id: number) {
@@ -201,6 +210,11 @@ export function reprendre(id: number) {
     const l = lireLancement(id);
     if (!l || l.statut !== 'interrompu') return false;
     if (un("SELECT 1 FROM lancements WHERE projet_id=? AND statut='en_cours'", l.projet_id)) throw new Error('Un lancement est déjà en cours sur ce projet.');
+    if (!lireProjet(l.projet_id)!.demo) {
+      for (const { moteur } of aReprendre(id)) {
+        if (!lireCle(moteur)) throw new Error(`Clé manquante pour ${CATALOGUE[moteur].nom}. Ajoutez-la dans les réglages.`);
+      }
+    }
     executer("UPDATE lancements SET statut='en_cours', battement=? WHERE id=?", new Date().toISOString(), id);
     return true;
   });
@@ -222,7 +236,9 @@ export function relancerEchecs(id: number) {
     const sansCle = projet.demo ? [] : moteurs.filter((m) => !lireCle(m));
     if (sansCle.length) throw new Error(`Clé manquante pour ${sansCle.map((m) => CATALOGUE[m].nom).join(', ')}. Ajoutez-la dans les réglages.`);
     // Un échec peut avoir été facturé : son coût reste dans celui de la mesure.
-    executer("UPDATE lancements SET cout_echecs = cout_echecs + (SELECT coalesce(sum(cout), 0) FROM reponses WHERE lancement_id=? AND statut='erreur') WHERE id=?", id, id);
+    executer(`UPDATE lancements SET (cout_echecs, cout_incertain) = (
+      SELECT cout_echecs + total(cout), cout_incertain OR count(cout)<count(*) FROM reponses
+      WHERE lancement_id=lancements.id AND statut='erreur') WHERE id=?`, id);
     for (const m of moteurs) {
       executer("UPDATE reponses SET statut='attente', modele=?, texte=NULL, brut=NULL, erreur=NULL, cout=NULL, duree_ms=NULL, recu_le=NULL WHERE lancement_id=? AND moteur=? AND statut='erreur'", modeleChoisi(m), id, m);
     }
@@ -235,6 +251,8 @@ export function nettoyerOrphelins(maintenant = Date.now()) {
   const limite = new Date(maintenant - PERIME_MS).toISOString();
   for (const l of tous<{ id: number }>("SELECT id FROM lancements WHERE statut='en_cours' AND battement < ?", limite)) {
     // Un PC qui sort de veille a un battement vieux, mais le lancement tourne toujours ici.
-    if (!enCours.has(l.id)) marquerInterrompu(l.id);
+    if (!enCours.has(l.id)) transaction(() => {
+      if (un("SELECT 1 FROM lancements WHERE id=? AND statut='en_cours' AND battement < ?", l.id, limite)) marquerInterrompu(l.id);
+    });
   }
 }

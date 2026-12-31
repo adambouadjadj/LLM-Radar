@@ -51,15 +51,27 @@ export function copierAvantMigration(db: DatabaseSync, chemin: string, version: 
 let enCours = false;
 // Par petits morceaux : l'application et une mesure continuent pendant la copie.
 export async function copierSiBesoin(db: DatabaseSync, dossier: string, maintenant = new Date()): Promise<boolean> {
-  const derniere = listerCopies(dossier)[0]; // une copie faite avant une mise à jour compte aussi
-  if (enCours || (derniere && maintenant.getTime() - derniere.date.getTime() < SEMAINE_MS)) return false;
+  if (enCours || !db.prepare('SELECT 1 FROM projets LIMIT 1').get()) return false;
+  const copies = listerCopies(dossier);
+  const recente = copies[0] && maintenant.getTime() - copies[0].date.getTime() < SEMAINE_MS;
+  // Une copie de la configuration, de la démo ou d'avant migration ne garantit pas
+  // la présence des premières réponses. Attendre la fin du lancement pour les réunir.
+  const temoin = db.prepare("SELECT valeur FROM reglages WHERE cle='sauvegarde.reponses'").get();
+  if (recente && copies.some((c) => c.nom === temoin?.valeur)) return false;
+  const utile = db.prepare(`SELECT 1 FROM projets p JOIN lancements l ON l.projet_id=p.id
+    WHERE p.demo=0 AND l.statut<>'en_cours' AND EXISTS (
+      SELECT 1 FROM reponses WHERE lancement_id=l.id AND statut='ok') LIMIT 1`).get();
+  if (recente && !utile) return false;
   enCours = true;
   const provisoire = join(dossier, 'semaine.partielle');
   try {
     mkdirSync(dossier, { recursive: true });
     rmSync(provisoire, { force: true });
     await backup(db, provisoire, { rate: 500 });
-    finir(dossier, provisoire, `radar-${horodatage(maintenant)}.sqlite`, 'semaine');
+    const nom = `radar-${horodatage(maintenant)}.sqlite`;
+    finir(dossier, provisoire, nom, 'semaine');
+    // Seulement après le renommage : une panne ne doit pas reporter le prochain essai.
+    if (utile) db.prepare("INSERT OR REPLACE INTO reglages VALUES ('sauvegarde.reponses', ?)").run(nom);
     return true;
   } catch (err) {
     jeter(provisoire);

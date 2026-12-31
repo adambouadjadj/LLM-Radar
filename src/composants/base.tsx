@@ -40,7 +40,7 @@ export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = 
 }) {
   return (
     <div className="filtres">
-      <Seg nom="Période" valeur={String(jours)} options={PERIODES.map((j) => [String(j), NOMS_PERIODE[j]!])} vers={(v) => adresse(chemin, { ...params, jours: v, moteur })} />
+      {!params.lancement && <Seg nom="Période" valeur={String(jours)} options={PERIODES.map((j) => [String(j), NOMS_PERIODE[j]!])} vers={(v) => adresse(chemin, { ...params, jours: v, moteur })} />}
       {moteurs.length > 1 && <Seg nom="Moteur" valeur={moteur ?? ''} options={[...(tous ? [['', 'Tous'] as [string, string]] : []), ...moteurs.map((m) => [m, CATALOGUE[m].nom] as [string, string])]}
         vers={(v) => adresse(chemin, { ...params, jours, moteur: v, modele: undefined })} />}
       {children}
@@ -50,10 +50,10 @@ export function Filtres({ chemin, jours, moteur, moteurs, tous = true, params = 
 
 // Un écart n'est dit net que si son intervalle à 95 % ne contient pas zéro. Ni vert ni rouge.
 // `peu` : trop peu de réponses pour qu'un écart puisse être net, même total.
-export function Evolution({ e, peu = false }: { e: Pick<Ecart, 'points' | 'net'> | null; peu?: boolean }) {
-  if (!e) return <>{'\u2013'} <small className="sous">pas de période d&apos;avant</small></>;
+export function Evolution({ e, peu = false, precedente }: { e: (Pick<Ecart, 'points' | 'net'> & { tropPeu?: boolean }) | null; peu?: boolean; precedente?: boolean }) {
+  if (!e || e.tropPeu) return <>{'\u2013'} <small className="sous">{e ? 'trop peu de réponses' : precedente ? 'rien de comparable' : 'aucune réponse avant'}</small></>;
   const p = Math.round(e.points * 100);
-  return <>{p > 0 ? '+' : p < 0 ? '\u2212' : ''}{Math.abs(p)}&nbsp;pts <small className="sous">{e.net ? 'écart net' : peu ? 'trop peu de réponses' : 'dans la marge'}</small></>;
+  return <>{p > 0 ? '+' : p < 0 ? '\u2212' : ''}{Math.abs(p)}&nbsp;pts <small className="sous">{peu ? 'trop peu de réponses' : e.net ? 'écart net' : 'dans la marge'}</small></>;
 }
 
 export const Barres = ({ lignes }: { lignes: { cle: string | number; nom: string; valeur: number; texte: string; moi?: boolean; href: string }[] }) => {

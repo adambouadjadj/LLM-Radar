@@ -49,7 +49,7 @@ export function Mesure({ moteurs, presences, tourne, reste, children }: {
             <div>
               <h3>{nom}</h3>
               <p className="doux">{nb(m.recues)} sur {nb(m.cases.length)}, {etatDe(m, tourne)}</p>
-              {t ? <><p>Présence <b>{pct(t.taux)}</b> <span className="doux">{marge(t)}</span></p><Intervalle t={t} l={220} /></> : <p className="pale">Présence : pas encore de réponse</p>}
+              {t ? <><p>Présence <b>{pct(t.taux)}</b></p><p className="doux">Intervalle à 95 % : {marge(t)}</p><Intervalle t={t} l={220} /></> : <p className="pale">Présence : pas encore de réponse</p>}
             </div>
             <Mur m={m} nom={nom} />
           </li>

@@ -56,7 +56,7 @@ export default async function Reglages({ searchParams }: { searchParams: Promise
           </Zone>
         );
       })}
-      <Zone titre="Sauvegardes" note={<>Une copie de la base par semaine, et une avant chaque mise à jour qui la modifie, dans <span className="code">data/sauvegardes</span>. Les clés n&apos;y sont jamais copiées.</>}>
+      <Zone titre="Sauvegardes" note={<>La base est copiée chaque semaine, après les premières réponses hors démo et avant chaque changement de structure, dans <span className="code">data/sauvegardes</span>. Les clés n&apos;y sont jamais copiées.</>}>
         <p>{copies[0] ? `${pluriel(copies.length, 'copie')}, ${poids(copies.reduce((a, c) => a + c.octets, 0))} en tout. Dernière : ${dateHeure(copies[0].date.toISOString())}.` : "Aucune copie pour l'instant."}</p>
         {echecCopie && <p className="message err">Dernière copie impossible : {echecCopie}</p>}
         <p className="aide">Ces copies sont sur le même disque. Copiez ce dossier ailleurs pour vous protéger d&apos;une panne.</p>

@@ -133,4 +133,11 @@ export const MIGRATIONS: string[] = [
   -- surveille : les mesures d'avant l'alerte valent 0, un vieil échec ne se rappelle pas à l'ouverture.
   ALTER TABLE lancements ADD COLUMN surveille INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- Après une reprise, le prix du nouvel appel ne dit rien du premier.
+  ALTER TABLE lancements ADD COLUMN cout_incertain INTEGER NOT NULL DEFAULT 0;
+  UPDATE lancements SET statut='termine', termine_le=battement WHERE statut='interrompu'
+    AND NOT EXISTS (SELECT 1 FROM reponses WHERE lancement_id=lancements.id AND statut IN ('attente','en_cours'));
+  UPDATE lancements SET cout_incertain=1 WHERE statut='interrompu';
+  `,
 ];

@@ -1,27 +1,16 @@
 // Ce qui a bougé, et qui est cité prompt par prompt. Calculs purs : aucune lecture de base ici.
 import type { Moteur, Prompt } from '@/base/types';
-import { avantage, concurrentSansVous, grouper, nomme, organiques, presence, type Ligne } from './calcul';
-import { ecartMoyen, tauxDifferents, type Ecart, type Taux } from './stats';
+import { avantage, concurrentSansVous, couplesCommuns, ecartPeriodes, nomme, organiques, type Ligne } from './calcul';
+import type { Ecart, Taux } from './stats';
 
 export type Bouge = { prompt_id: number; moteur: Moteur; modele: string; avant: Taux; apres: Taux; ecart: Ecart };
-
-const MIN_REPONSES = 4; // Par période. En dessous, un seul essai fait basculer le résultat.
 
 // Mêmes couples que l'évolution : un prompt, un modèle, présents dans les deux périodes.
 // Pris un par un, ces couples ont peu de réponses. L'intervalle seul y donne jusqu'à 12 % de faux écarts :
 // un test exact à 5 % doit confirmer. Un écart net ici l'est donc aussi selon la règle de l'évolution.
 export function comparerPeriodes(avant: Ligne[], apres: Ligne[], cible: number): { comparaisons: number; tropPeu: number; nets: Bouge[] } {
-  const cle = (x: Ligne) => `${x.prompt_id}|${x.moteur}|${x.modele}`;
-  const a = grouper(organiques(avant), cle);
-  const tous = [...grouper(organiques(apres), cle)].flatMap(([k, l]): Bouge[] => {
-    const ta = presence(a.get(k) ?? [], cible);
-    const tb = presence(l, cible);
-    if (!ta || !tb) return [];
-    const e = ecartMoyen([{ avant: ta, apres: tb }])!;
-    const { prompt_id, moteur, modele } = l[0]!;
-    return [{ prompt_id, moteur, modele, avant: ta, apres: tb, ecart: { ...e, net: e.net && tauxDifferents(ta, tb) } }];
-  });
-  const assez = tous.filter((x) => Math.min(x.avant.n, x.apres.n) >= MIN_REPONSES);
+  const tous = couplesCommuns(avant, apres, cible);
+  const assez = tous.filter((x) => !x.tropPeu).map((x) => ({ ...x, ecart: ecartPeriodes([x]) }));
   return {
     comparaisons: assez.length,
     tropPeu: tous.length - assez.length,

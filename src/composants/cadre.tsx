@@ -44,7 +44,7 @@ function lire(a: Alerte, ouvert?: number): AlerteLue {
   if (a.genre === 'interrompue') return {
     projet: a.projet,    cle: `interrompue ${m.id}`, ailleurs, sauf: moniteurs, titre: `La mesure du ${dateHeure(m.cree_le)}${pour} s'est arrêtée en route.`,
     lignes: [`L'application s'est fermée pendant la mesure. ${recues} Il reste ${pluriel(m.restantes, 'appel')} à faire.`, ...tard],
-    gestes: [{ nom: 'Reprendre ou arrêter', href: `${moniteurs}#mesure` }],
+    gestes: [{ nom: 'Reprendre ou abandonner', href: `${moniteurs}#interruption-${m.id}` }],
   };
   const cles = a.causes.filter((c) => c.geste === 'reglages');
   const comptes = a.causes.filter((c) => c.geste === 'compte');

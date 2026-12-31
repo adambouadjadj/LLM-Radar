@@ -56,7 +56,7 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 
 - L'outil interroge les API, pas les applications grand public. Les réponses peuvent différer de celles de ChatGPT, de Perplexity ou de Gemini à l'écran.
 - Gemini est interrogé sans recherche web, car les conditions de Google interdisent d'analyser ses réponses appuyées sur Search. Il n'a donc pas de sources.
-- Les relances programmées partent seulement si l'application est ouverte. Plusieurs passages manqués sont rattrapés par une seule mesure à la réouverture, datée de ce moment. Une mesure coupée en cours se reprend à la main.
+- Les relances programmées partent seulement si l'application est ouverte. Plusieurs passages manqués sont rattrapés par une seule mesure à la réouverture, datée de ce moment. Dans **Moniteurs**, chaque mesure interrompue reste à reprendre ou à abandonner, même après un rattrapage. Les réponses déjà reçues sont conservées. Un appel coupé avant réception peut être facturé deux fois si vous le renvoyez. Un coût partiel ne comprend que les montants connus.
 - La détection cherche les noms et les variantes de la fiche. Une écriture non listée n'est pas comptée. Un écran permet de la tester.
 - OpenAI, Perplexity et Gemini ont été essayés avec de vraies clés, sur peu de mesures. Une partie des refus et des limites n'a été essayée qu'avec des réponses simulées.
 - Perplexity peut consulter des pages sans les citer dans son texte : c'est arrivé dans 2 réponses sur 3 pendant l'essai, trop peu pour en tirer une fréquence. Seules les sources citées comptent dans « Site cité » et « Domaines cités » ; les sites consultés sont comptés à part, sur le dashboard et dans Sources.
@@ -68,7 +68,7 @@ Définitions complètes : [docs/brief.md](docs/brief.md).
 - L'application n'écoute que sur votre machine et refuse les requêtes adressées à un autre nom d'hôte.
 - Une clé enregistrée n'est jamais renvoyée au navigateur.
 - Next.js collecte des statistiques techniques anonymes. Pour les couper : `npx next telemetry disable`.
-- La base est copiée chaque semaine et avant chaque mise à jour qui la modifie, dans `data/sauvegardes/`, sans les clés. Les 4 dernières copies de la semaine et les 2 dernières d'avant mise à jour sont gardées. Elles sont sur le même disque : copiez-les ailleurs pour vous protéger d'une panne.
+- La base est copiée chaque semaine et avant chaque mise à jour qui la modifie, dans `data/sauvegardes/`, sans les clés. Après les premières réponses hors démo, une copie est faite au prochain contrôle, même si une copie récente existe déjà. Les 4 dernières copies courantes et les 2 dernières d'avant mise à jour sont gardées. Elles sont sur le même disque : copiez-les ailleurs pour vous protéger d'une panne.
 - Pour restaurer, fermer l'application, supprimer `radar.sqlite`, `radar.sqlite-wal` et `radar.sqlite-shm` dans `data/`, puis y copier une sauvegarde sous le nom `radar.sqlite`.
 - Pour tout effacer, supprimer `data/`.
 

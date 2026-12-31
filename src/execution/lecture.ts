@@ -6,24 +6,29 @@ import { PARALLELE } from './lancements';
 
 export type Bilan = Lancement & {
   total: number; valides: number; erreurs: number; annulees: number; restantes: number; recues: number;
-  prompts: number; repetitions: number; cout: number | null; moteurs: Moteur[];
+  prompts: number; repetitions: number; cout: number | null; coutIncomplet: number; moteurs: Moteur[];
 };
 
-export function listerLancements(projet: number, limite = 30): Bilan[] {
+function bilans(projet: number, selection: string, limite: number): Bilan[] {
   return tous<Omit<Bilan, 'moteurs' | 'recues'> & { moteurs: string }>(
     `SELECT l.*, count(r.id) total, sum(r.statut='ok') valides, sum(r.statut='erreur') erreurs, sum(r.statut='annule') annulees,
        sum(r.statut IN ('attente','en_cours')) restantes, count(DISTINCT r.prompt_id) prompts, max(r.repetition) repetitions,
-       CASE WHEN count(r.cout) + l.cout_echecs > 0 THEN total(r.cout) + l.cout_echecs END cout, group_concat(DISTINCT r.moteur) moteurs
+       CASE WHEN count(r.cout) + l.cout_echecs > 0 THEN total(r.cout) + l.cout_echecs END cout,
+       l.cout_incertain OR max(r.cout IS NULL AND (r.statut IN ('ok','erreur') OR r.duree_ms IS NOT NULL)) coutIncomplet,
+       group_concat(DISTINCT r.moteur) moteurs
      FROM lancements l JOIN reponses r ON r.lancement_id = l.id
-     WHERE l.id IN (SELECT id FROM lancements WHERE projet_id = ? ORDER BY id DESC LIMIT ?) GROUP BY l.id ORDER BY l.id DESC`, projet, limite)
+     WHERE l.id IN (SELECT id FROM lancements WHERE projet_id = ? ${selection} LIMIT ?) GROUP BY l.id ORDER BY l.id DESC`, projet, limite)
     .map((l) => ({ ...l, moteurs: MOTEURS.filter((m) => l.moteurs.split(',').includes(m)), recues: l.total - l.restantes }));
 }
 
-// La mesure qui tourne, sinon la dernière si elle a été coupée.
-export function mesureActive(projet: number): Bilan | undefined {
-  const l = listerLancements(projet, 10);
-  return l.find((x) => x.statut === 'en_cours') ?? (l[0]?.statut === 'interrompu' ? l[0] : undefined);
-}
+export const listerLancements = (projet: number, limite = 30) => bilans(projet, 'ORDER BY id DESC', limite);
+// Les reprises restent accessibles indépendamment de la fenêtre d'historique.
+export const interruptions = (projet: number) => bilans(projet, "AND statut='interrompu'", -1);
+export const mesureActive = (projet: number) => bilans(projet,
+  "AND statut IN ('en_cours','interrompu') ORDER BY statut='en_cours' DESC, id DESC", 1)[0];
+// Une reprise peut finir aujourd'hui, bien après la dernière mesure créée.
+export const derniereFin = (projet: number) => bilans(projet,
+  "AND statut IN ('termine','annule') ORDER BY termine_le DESC, id DESC", 1)[0];
 
 // Fin de mesure pas encore vue : la dernière de chaque projet, celle du projet ouvert d'abord.
 export function finNonVue(projet?: number): Bilan | undefined {

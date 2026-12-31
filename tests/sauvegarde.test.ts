@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,12 +45,38 @@ it('ne touche pas à la base si la copie échoue', () => {
   expect(a.prepare('PRAGMA user_version').get()).toEqual({ user_version: MIGRATIONS.length - 1 });
   a.close();
 });
-it('ne copie pas une base neuve', () => {
+it('ne copie pas une base neuve', async () => {
   db = ouvrir(chemin());
+  expect(await copierSiBesoin(db, copies())).toBe(false);
   expect(listerCopies(copies())).toEqual([]);
+});
+it('restaure les premières réponses hors démo malgré les copies récentes sans mesure utile', async () => {
+  ancienne();
+  db = ouvrir(chemin());
+  db.exec(`INSERT INTO projets (nom,url,cree_le,demo) VALUES ('Démo','https://demo.example',datetime(),1);
+    INSERT INTO prompts (projet_id,type,texte,cree_le) VALUES (1,'info','Où partir ?',datetime());
+    INSERT INTO lancements (projet_id,origine,statut,battement,cree_le) VALUES (1,'manuel','termine',datetime(),datetime());
+    INSERT INTO reponses (projet_id,lancement_id,prompt_id,type,moteur,modele,repetition,statut,brut)
+    VALUES (1,1,1,'info','openai','test',1,'ok','exemple')`);
+  const demain = new Date(Date.now() + 86_400_000);
+  expect(await copierSiBesoin(db, copies(), demain)).toBe(false);
+  const semaine = new Date(Date.now() + 8 * 86_400_000);
+  expect(await copierSiBesoin(db, copies(), semaine)).toBe(true);
+  db.exec("UPDATE projets SET demo=0; UPDATE reponses SET brut='témoin'");
+  const apres = new Date(semaine.getTime() + 60_000);
+  expect(await copierSiBesoin(db, copies(), apres)).toBe(true);
+  expect(await copierSiBesoin(db, copies(), apres)).toBe(false);
+  const cheminRestaure = join(dossier, 'restauree.sqlite');
+  copyFileSync(join(copies(), listerCopies(copies())[0]!.nom), cheminRestaure);
+  const restauree = ouvrir(cheminRestaure);
+  try {
+    expect(restauree.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' });
+    expect(restauree.prepare('SELECT statut, brut FROM reponses').get()).toEqual({ statut: 'ok', brut: 'témoin' });
+  } finally { restauree.close(); }
 });
 it('copie une fois par semaine et garde les dernières', async () => {
   db = ouvrir(chemin());
+  db.exec("INSERT INTO projets (nom,url,cree_le) VALUES ('Exemple','https://test.example',datetime())");
   const jour = (n: number) => new Date(Date.UTC(2027, 0, 1 + n, 9));
   expect(await copierSiBesoin(db, copies(), jour(0))).toBe(true);
   expect(await copierSiBesoin(db, copies(), jour(6))).toBe(false);

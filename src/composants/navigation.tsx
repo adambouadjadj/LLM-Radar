@@ -42,7 +42,7 @@ export function Navigation({ projet, projets, mesure, creation }: { projet?: num
         )}
         {projet && ECRANS.map(([titre, liens]) => (
           <div className="bloc" key={titre}><h2>{titre}</h2>{liens.map(([s, nom]) => lien(`/p/${projet}${s}`, nom, titre === 'Lire' ? garde : ''))}
-            {titre === 'Mesurer' && <Mesurer href={`/p/${projet}/moniteurs#mesure`} mesure={mesure} fort={!creation && !/\/moniteurs$|^\/nouveau$/.test(chemin)} />}</div>
+            {titre === 'Mesurer' && <Mesurer href={`/p/${projet}/moniteurs#${mesure?.statut === 'interrompu' ? 'reprises' : 'mesure'}`} mesure={mesure} fort={!creation && !/\/moniteurs$|^\/nouveau$/.test(chemin)} />}</div>
         ))}
         <div className="bas">{lien('/nouveau', 'Nouveau suivi', fin)}{lien('/reglages', 'Réglages', fin)}</div>
       </nav>

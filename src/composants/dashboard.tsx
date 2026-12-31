@@ -1,7 +1,7 @@
 // Blocs du dashboard, d'après design/dashboard.md. Tout part des moteurs déjà interrogés : en ajouter un ne demande rien ici.
 import type { ReactNode } from 'react';
 import { NOM_TYPE } from '@/base/types';
-import { avantage, MIN_NOTE, nonSoufflee, organiques, presence, rangDe } from '@/kpi/calcul';
+import { avantage, MIN_NOTE, MIN_PAR_PERIODE, nonSoufflee, organiques, presence, rangDe } from '@/kpi/calcul';
 import type { Taux } from '@/kpi/stats';
 import { duelParJour, partages, pistes } from '@/kpi/tableau';
 import { periodeSuffisante } from '@/kpi/lignes';
@@ -12,6 +12,7 @@ import { Barres, Evolution, Lien, Seg } from './base';
 import { bornesPct, dec, enListe, intervalle, MIN_COMPARER, nb, pct, phraseRang, pluriel, REGLE, tauxOuCompte, typo } from './format';
 import { CourbeDuel, Echogramme, Vues, type Colonne, type LigneEcho } from './graphiques';
 import { bareme, CaseNote, direManque, NommeOuSource, Places } from './notation';
+import { Trace } from './trace';
 import { phrase } from './phrase';
 import { Croix, ERREUR, Legende } from './signes';
 
@@ -64,13 +65,10 @@ function Mini({ m, jours }: { m: Mesure; jours: [string, string] }) {
   const y = (p: number) => 2 + (1 - p) * 30;
   const s = m.serie;
   if (!s.length) return null;
-  const ligne = (q: (p: Taux) => number, l = s) => l.map((p) => `${x(p.jour).toFixed(1)} ${y(q(p.presence)).toFixed(1)}`).join('L');
-  const der = s.at(-1)!;
   return (
     <svg className="mini" width="160" height="34" viewBox="0 0 160 34" aria-hidden="true">
       <rect x="3" y={y(0.5)} width="154" height="1" fill="var(--trait)" />
-      {s.length > 1 && <><path d={`M${ligne((p) => p.haut)}L${ligne((p) => p.bas, s.toReversed())}Z`} fill="var(--lavis)" /><path d={`M${ligne((p) => p.taux)}`} fill="none" stroke="var(--signal)" strokeWidth="2" strokeLinejoin="round" /></>}
-      <circle cx={x(der.jour)} cy={y(der.presence.taux)} r="2.5" fill="var(--signal)" />
+      <Trace mini points={s.map((p) => ({ ...p, x: x(p.jour) }))} y={y} />
     </svg>
   );
 }
@@ -136,7 +134,7 @@ function ARegarder({ v, chemin, moteurs, seul }: { v: Vue; chemin: string; moteu
   return (
     <section className="pistes">
       <div className="entete"><h2>À regarder{seul && ` chez ${nom(moteurs[0]!)}`}</h2></div>
-      {l.length ? <ol>{l.map((x) => <li key={x.cle}><Lien href={x.href}><b>{x.titre}</b><span>{x.quoi}</span><small>{x.dit}</small></Lien></li>)}</ol> : <p className="doux">Aucun écart net sur cette période.</p>}
+      {l.length ? <ol>{l.map((x) => <li key={x.cle}><Lien href={x.href}><b>{x.titre}</b><span>{x.quoi}</span><small>{x.dit}</small></Lien></li>)}</ol> : <p className="doux">Aucune piste à signaler sur cette période.</p>}
       {(p.bouge || p.retard) && <p className="aide">Le plus grand écart net de chaque sorte. Sur {pluriel(p.comparaisons, 'comparaison')}, le hasard seul peut en faire paraître {faux > 1 ? `environ ${nb(faux)} nettes` : 'une nette'} : lisez les réponses avant d&apos;agir.</p>}
     </section>
   );
@@ -182,13 +180,15 @@ function Partages({ v, chemin }: { v: Vue; chemin: string }) {
   );
 }
 
-const Conseil = () => <p className="aide">Être cité ne veut pas dire être recommandé : une réponse qui vous déconseille compte aussi. {REGLE}</p>;
+const Conseil = () => <>
+  <p className="aide">L’évolution compare les mêmes prompts sur les mêmes modèles à la période précédente. Il faut au moins {MIN_PAR_PERIODE} réponses par couple et par période pour conclure.</p>
+  <p className="aide">Être cité ne veut pas dire être recommandé : une réponse qui vous déconseille compte aussi. {REGLE}</p>
+</>;
 const Deux = ({ gauche, droite }: { gauche: ReactNode; droite: ReactNode }) => <div className="appui"><div>{gauche}</div><aside aria-label="Pistes et sources">{droite}</aside></div>;
 
 // Un moteur par ligne, donc autant de moteurs qu'on veut. Pas de ligne de total : leurs taux se comparent, ils ne s'additionnent pas.
 export function Ensemble({ v, chemin, etat }: Props) {
   const ms = [...v.moteurs].sort(parTaux);
-  const jours = ms.flatMap((m) => m.serie.map((s) => s.jour)).sort();
   const concurrents = v.marques.length > 1;
   const erreurs = ms.filter((m) => m.erreurs);
   const { lignes, mesures } = preparer(v, v.moteurs, etat.tri);
@@ -211,8 +211,8 @@ export function Ensemble({ v, chemin, etat }: Props) {
                 <td className="num">{m.presence ? <><b className="tx">{tauxOuCompte(m.presence)}</b><small className="serres">{bornesPct(m.presence).join(' à ')}</small>{enPanne(m) && <small className="err">{panne(m)}</small>}</> : sansTaux(m)}</td>
                 <td className="num">{moi?.presence ? <CaseNote x={moi} reponses={`${chemin}/reponses`} ici={{ jours: v.jours, moteur: m.moteur }} /> : tiret}</td>
                 <td className="lint">{m.presence && <><Bande t={m.presence} moi /><small className="bornes">{bornesPct(m.presence).join(' à ')}</small></>}</td>
-                <td className="l1">{jours.length > 0 && <Mini m={m} jours={[jours[0]!, jours.at(-1)!]} />}</td>
-                <td className="num">{m.presence ? <Evolution e={m.evolution} peu={!assez(m)} /> : tiret}</td>
+                <td className="l1"><Mini m={m} jours={[v.bornes.du, v.bornes.au]} /></td>
+                <td className="num">{m.presence ? <Evolution e={m.evolution} precedente={m.periodePrecedente} /> : tiret}</td>
                 {concurrents && <td className="l3">{rival?.presence ? <>{rival.marque.nom}, {tauxOuCompte(rival.presence)}<small>{Math.min(rival.presence.n, m.presence?.n ?? 0) < MIN_COMPARER ? 'trop peu pour comparer' : !net ? 'proche de vous' : sens > 0 ? 'devant vous' : 'derrière vous'}</small></> : tiret}</td>}
                 {concurrents && <td className="num l2">{moi?.part === null || moi?.part === undefined ? tiret : pct(moi.part)}</td>}
                 <td className="num l2">{!web(m) ? <span className="pale">sans objet</span> : m.siteCite ? tauxOuCompte(m.siteCite) : tiret}</td>
@@ -221,6 +221,7 @@ export function Ensemble({ v, chemin, etat }: Props) {
           })}</tbody>
         </table>
         {erreurs.length > 0 && <p className="etat err erreurs"><Croix /><span>Appels en erreur, hors calcul : {erreurs.map((m, i) => <span key={m.moteur}>{i > 0 && ', '}<Lien href={adresse(`${chemin}/reponses`, { jours: v.jours, moteur: m.moteur, etat: 'erreur' })}>{nom(m)} {nb(m.erreurs)}</Lien></span>)}</span></p>}
+        <p className="aide">Les courbes s’interrompent les jours sans taux mesurable. <Lien href={adresse(`${chemin}/analytics`, { jours: v.jours }) + '#jours'}>Voir chaque jour</Lien></p>
         <Conseil />
         <p className="aide">Note sur 100 : votre place parmi les marques suivies, seulement quand vous êtes nommé. {typo(`Barème : ${bareme()}.`)}</p>
       </section>
@@ -254,10 +255,11 @@ export function UnMoteur({ v, chemin, etat, m }: Props & { m: Mesure }) {
       {p ? (
         <div className="foyer">
           <section>
-            <div className="entete"><div><h2>Présence chez {nom(m)}, à chaque mesure</h2>
-              <p>{nb(p.oui)} sur {nb(p.n)}{rival?.presence ? <> pour vous, {nb(rival.presence.oui)} sur {nb(rival.presence.n)} pour {rival.marque.nom}. <Lien href={adresse(chemin, { ...etat, contre: undefined })} replace scroll={false}>Voir ma marque seule</Lien></> : ' sur la période.'}</p></div>
+            <div className="entete"><div><h2>Présence chez {nom(m)}, par jour</h2>
+              <p>{nb(p.oui)} sur {nb(p.n)}{rival?.presence ? <> pour vous, {nb(rival.presence.oui)} sur {nb(rival.presence.n)} pour {rival.marque.nom}. <Lien href={adresse(chemin, { ...etat, contre: undefined })} replace scroll={false}>Voir ma marque seule</Lien></> : ' pendant la période.'}</p></div>
               <div className="legende"><span><i className="tl soi" />{v.cible.nom}</span>{rival?.presence && <span><i className="tl" />{rival.marque.nom}</span>}</div></div>
             <CourbeDuel points={duel} nom={v.cible.nom} rival={rival?.presence ? rival.marque.nom : undefined} moteur={nom(m)} vers={adresse(reponses, { ...ici, base: 'organique' })} />
+            <p className="aide">{pluriel(v.jours - m.serie.length, 'jour')} sans taux mesurable sur {v.jours}. <Lien href={adresse(`${chemin}/analytics`, ici) + '#jours'}>Voir chaque jour</Lien></p>
           </section>
           <section>
             <div className="entete"><h2>Face aux autres</h2>{autres.length > 0 && <span className="colr"><span>Présence</span><span>Part de voix</span></span>}</div>
@@ -279,7 +281,7 @@ export function UnMoteur({ v, chemin, etat, m }: Props & { m: Mesure }) {
         </div>
       ) : <p className="absent">{m.erreurs ? <>Tous les appels à {nom(m)} ont échoué sur la période : aucun taux à donner.</> : m.reponses ? <>Chez {nom(m)}, tous les prompts contiennent votre nom : la présence ne se mesure pas.</> : <>Aucune réponse de {nom(m)} sur ces {v.jours} jours.</>}</p>}
       <dl className="reste">
-        <div><dt>Évolution</dt><dd>{p ? <Evolution e={m.evolution} peu={!assez(m)} /> : tiret}</dd></div>
+        <div><dt>Évolution</dt><dd>{p ? <Evolution e={m.evolution} precedente={m.periodePrecedente} /> : tiret}</dd></div>
         <div><dt>Réponses qui vous citent</dt><dd>{p ? <>{p.oui ? <Lien href={adresse(reponses, { ...ici, base: 'organique', etat: 'citee' })}>{nb(p.oui)}</Lien> : 0} <small>sur <Lien href={adresse(reponses, { ...ici, base: 'organique', etat: 'valide' })}>{nb(p.n)}</Lien></small>
           {/* Être cité seulement aux questions « alternative à » ne dit pas la même chose qu'aux questions générales. */}
           <small className="autre">{m.parType.filter((x) => x.presence).map((x, i) => <span key={x.type}>{i > 0 && ', '}{NOM_TYPE[x.type].toLowerCase()} <Lien href={organique({ type: x.type, etat: x.presence!.oui ? 'citee' : 'valide' })}>{nb(x.presence!.oui)} sur {nb(x.presence!.n)}</Lien></span>)}</small></> : tiret}</dd></div>

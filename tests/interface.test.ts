@@ -1,7 +1,8 @@
 // Phrases du dashboard et barrière d'entrée de l'application.
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { pct, tauxOuCompte, typo } from '@/composants/format';
+import { marge, pct, tauxOuCompte, typo } from '@/composants/format';
+import { calendrier, segments, zoneJour } from '@/composants/jours';
 import { phrase } from '@/composants/phrase';
 import { wilson, type Ecart } from '@/kpi/stats';
 import { proxy } from '@/proxy';
@@ -11,6 +12,28 @@ const m = (nom: string, oui: number, n: number, evolution: Ecart | null = null) 
 const dit = (l: ReturnType<typeof m>[], o = {}) => { const p = phrase(l, 30, o); return [p.presence, p.evolution].filter(Boolean).join(' ').replace(/\u00a0%/g, '_%'); };
 
 describe('phrase du dashboard', () => {
+  it('ne présente pas un manque de données comme une stabilité', () => {
+    const moteur = { ...m('A', 12, 12), evolution: { ...net(1, false), tropPeu: true } };
+    expect(phrase([moteur], 7, { seul: true }).evolution).toMatch(/^Trop peu de réponses/);
+  });
+  it('distingue la comparaison entre moteurs du test sur un prompt commun', () => {
+    const moteur = m('A', 4, 4, net(1));
+    expect(dit([moteur], { seul: true })).toContain('4 réponses sur 4');
+    expect(dit([moteur, m('B', 0, 3)])).toContain('comparer les moteurs entre eux');
+  });
+  it('donne les bornes de Wilson, même aux extrêmes', () => {
+    expect(marge(wilson(0, 10)!)).toBe('0\u00a0% à 28\u00a0%');
+    expect(marge(wilson(10, 10)!)).toBe('72\u00a0% à 100\u00a0%');
+    expect(marge(wilson(1, 10)!)).toBe('2\u00a0% à 40\u00a0%');
+  });
+  it('laisse un trou sans point cliquable entre deux mesures, même au changement d’heure', () => {
+    const jours = calendrier('2026-03-28', '2026-03-31');
+    expect(jours).toEqual(['2026-03-28', '2026-03-29', '2026-03-30', '2026-03-31']);
+    const points = jours.filter((_, i) => i !== 2).map((jour) => ({ jour, taux: 0 }));
+    expect(segments(points)).toEqual([points.slice(0, 2), points.slice(2)]);
+    expect(zoneJour(40, 40, 0, 120)).toEqual({ x: 20, width: 40 });
+    expect(segments([])).toEqual([]);
+  });
   it('dit chaque moteur jusqu à quatre, du plus au moins présent', () => {
     expect(dit([m('C', 3, 30), m('A', 15, 30), m('B', 14, 30)])).toBe('A vous cite dans 50_% des réponses, B dans 47_%, C dans 10_%.');
     expect(dit([m('A', 27, 30), m('B', 1, 40), m('C', 0, 30), m('D', 30, 30)])).toBe('D vous cite à chaque fois, A vous cite dans 90_% des réponses, B dans 3_%, C ne vous cite jamais.');

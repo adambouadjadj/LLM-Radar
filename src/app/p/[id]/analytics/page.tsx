@@ -3,10 +3,11 @@ import { NOM_TYPE } from '@/base/types';
 import { adresse, lireJours, lireMoteur } from '@/composants/adresse';
 import { Compte, Evolution, Filtres, Lien, Tete, Vide, Zone } from '@/composants/base';
 import { bornesPct, jourLong, nb, pct, pluriel, typo } from '@/composants/format';
+import { calendrier } from '@/composants/jours';
 import { Courbe } from '@/composants/graphiques';
 import { bareme, CaseNote, nomPlace } from '@/composants/notation';
 import { projetDe, type PropsPage } from '@/composants/projet';
-import { BAREME, pointsDe } from '@/kpi/calcul';
+import { BAREME, MIN_PAR_PERIODE, pointsDe } from '@/kpi/calcul';
 import { comparerPeriodes } from '@/kpi/ecarts';
 import { vue } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
@@ -21,7 +22,13 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
   const ms = v.moteurs.filter((m) => !moteur || m.moteur === moteur);
   const reponses = `${projet.chemin}/reponses`;
   const nom = (m: (typeof ms)[number]) => CATALOGUE[m.moteur].nom;
-  const jours = [...new Set(ms.flatMap((m) => m.serie.map((s) => s.jour)))].sort().reverse();
+  const jours = calendrier(v.bornes.du, v.bornes.au).reverse();
+  const parJour = ms.map((m) => ({
+    moteur: m.moteur,
+    taux: new Map(m.serie.map((s) => [s.jour, s.presence])),
+    erreurs: new Set(v.erreurs.filter((l) => l.moteur === m.moteur).map((l) => l.jour)),
+    reponses: new Set(v.lignes.filter((l) => l.moteur === m.moteur).map((l) => l.jour)),
+  }));
   const garde = (l: typeof v.lignes) => l.filter((x) => ms.some((m) => m.moteur === x.moteur));
   const bouge = comparerPeriodes(garde(v.avant), garde(v.lignes), v.cible.id);
   const textes = new Map(v.prompts.map((p) => [p.prompt.id, typo(p.prompt.texte)]));
@@ -39,8 +46,8 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
         ))}
       </div>
       <Zone titre="Ce qui a bougé" note={!bouge.comparaisons && !bouge.tropPeu ? `Rien à comparer : aucun prompt n'a de réponse du même modèle sur ces ${v.jours} jours et sur les ${v.jours} d'avant.`
-        : !bouge.comparaisons ? `Trop peu de réponses pour conclure sur ces ${v.jours} jours, comparés aux ${v.jours} d'avant. Il en faut au moins 4 par prompt, par modèle et par période.`
-        : !bouge.nets.length ? `Aucun écart net sur ${pluriel(bouge.comparaisons, 'comparaison')} avec les ${v.jours} jours d'avant : tout tient dans la marge.`
+        : !bouge.comparaisons ? `Trop peu de réponses pour conclure sur ces ${v.jours} jours, comparés aux ${v.jours} d'avant. Il en faut au moins ${MIN_PAR_PERIODE} par prompt, par modèle et par période.`
+        : !bouge.nets.length ? `Aucun écart net sur ${pluriel(bouge.comparaisons, 'comparaison')} avec les ${v.jours} jours d'avant. ${bouge.tropPeu ? `${pluriel(bouge.tropPeu, 'autre comparaison')} avec trop peu de réponses.` : ''}`
         : `Votre présence sur ${v.jours} jours, contre les ${v.jours} d'avant. ${pluriel(bouge.nets.length, 'écart net')} sur ${pluriel(bouge.comparaisons, 'comparaison')} d'un même prompt sur un même modèle, le reste tient dans la marge. ${bouge.tropPeu ? `${pluriel(bouge.tropPeu, 'autre')} sans assez de réponses. ` : ''}Le hasard seul en produit ${hasard} en moyenne si les réponses sont indépendantes, davantage si votre présence varie d'un jour à l'autre.`}>
         {bouge.nets.length > 0 && <div className="scroll" role="group" aria-label="Ce qui a bougé" tabIndex={0}><table className="sources">
           <thead><tr><th>Prompt</th><th className="num">Avant</th><th>De 0 à 100 %</th><th className="num">Maintenant</th><th className="num">Écart</th></tr></thead>
@@ -84,13 +91,13 @@ export default async function Analytics({ params, searchParams }: PropsPage) {
           })}</tbody>
         </table></div>
       </Zone>
-      <Zone titre="Valeurs par jour de mesure" note="Les mêmes chiffres que les courbes.">
-        <div className="scroll" role="group" aria-label="Valeurs par jour de mesure" tabIndex={0}><table style={{ minWidth: 640 }}>
-          <thead><tr><th>Jour</th>{ms.map((m) => [<th key={m.moteur} className="num">{nom(m)}</th>, <th key={`${m.moteur}i`} className="num">Intervalle</th>])}</tr></thead>
-          <tbody>{jours.map((j) => <tr key={j}><td>{jourLong(j)}</td>{ms.map((m) => {
-            const p = m.serie.find((s) => s.jour === j)?.presence;
-            return p ? [<td key={m.moteur} className="num"><Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', jour: j })}><b>{pct(p.taux)}</b></Lien></td>, <td key={`${m.moteur}i`} className="num doux">{bornesPct(p).join(' à ')}</td>]
-              : [<td key={m.moteur} className="num pale">{'\u2013'}</td>, <td key={`${m.moteur}i`} />];
+      <Zone id="jours" titre="Valeurs par jour" note={typo("Chaque taux est suivi de son intervalle à 95 %. À 0 %, aucune des réponses retenues ne vous nomme. « Sans mesure » indique une journée sans données, même si rien n’était prévu.")}>
+        <div className="scroll" role="group" aria-label="Valeurs par jour" tabIndex={0}><table>
+          <thead><tr><th>Jour</th>{ms.map((m) => <th key={m.moteur} scope="col" className="num">{nom(m)}</th>)}</tr></thead>
+          <tbody>{jours.map((j) => <tr key={j}><td>{jourLong(j)}</td>{parJour.map((m) => {
+            const p = m.taux.get(j);
+            return p ? <td key={m.moteur} className="num"><Lien href={adresse(reponses, { jours: v.jours, moteur: m.moteur, base: 'organique', jour: j, etat: 'valide' })}><b>{pct(p.taux)}</b></Lien><br /><small className="doux">{bornesPct(p).join(' à ')}</small></td>
+              : <td key={m.moteur} className="num pale">{m.reponses.has(j) ? 'Hors base de calcul' : m.erreurs.has(j) ? 'En erreur' : 'Sans mesure'}</td>;
           })}</tr>)}</tbody>
         </table></div>
       </Zone>

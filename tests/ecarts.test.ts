@@ -4,7 +4,7 @@ import { ouvrir, utiliserBase } from '@/base/connexion';
 import type { Prompt } from '@/base/types';
 import { lireFiltre } from '@/composants/adresse';
 import { creerDemo } from '@/generation/demo';
-import type { Ligne } from '@/kpi/calcul';
+import { evolution, type Ligne } from '@/kpi/calcul';
 import { comparerPeriodes, croiser } from '@/kpi/ecarts';
 import { filtrer, type Filtre } from '@/kpi/filtre';
 import { tauxDifferents } from '@/kpi/stats';
@@ -20,6 +20,20 @@ const fois = (k: number, marques: number[], x: Partial<Ligne> = {}): Ligne[] => 
 }));
 
 describe('ce qui a bougé', () => {
+  it('donne le même verdict par moteur et par prompt sur un seul couple commun', () => {
+    for (const [a, b, oui] of [[1, 12, 12], [4, 4, 4], [4, 4, 3], [12, 3, 3], [12, 12, 6]] as const) {
+      const avant = [...fois(a, []), ...fois(40, [1], { modele: 'ancien' })];
+      const apres = [...fois(oui, [1]), ...fois(b - oui, []), ...fois(40, [], { prompt_id: 2 })];
+      const detail = comparerPeriodes(avant, apres, 1);
+      expect(evolution(avant, apres, 1)).toMatchObject({ net: detail.nets.length === 1, tropPeu: detail.tropPeu === 1 });
+    }
+  });
+  it('ne masque pas un couple fragile derrière de nombreux autres appels', () => {
+    const avant = [...fois(20, []), ...fois(1, [], { prompt_id: 2 })];
+    const apres = [...fois(20, [1]), ...fois(20, [1], { prompt_id: 2 })];
+    expect(evolution(avant, apres, 1)).toMatchObject({ points: 1, net: false, tropPeu: true });
+    expect(comparerPeriodes(avant, apres, 1)).toMatchObject({ comparaisons: 1, tropPeu: 1 });
+  });
   it('suit le test exact de Fisher', () => {
     const t = (a: number, na: number, b: number, nb: number) => tauxDifferents({ oui: a, n: na }, { oui: b, n: nb });
     // 0 sur 3 contre 3 sur 3 : p = 0,1. 0 sur 4 contre 4 sur 4 : p = 0,029.

@@ -296,6 +296,8 @@ progress::-webkit-progress-bar{background:var(--creux)}progress::-webkit-progres
 @media(min-width:941px){.etroit{display:none!important}}
 /* Mesure en cours : les traits poussent à droite, moteur par moteur. */
 .mesure{display:grid;gap:18px}
+#reprises .mesure{gap:8px;overflow-wrap:anywhere;scroll-margin-top:24px}
+#reprises .mesure + .mesure{margin-top:20px;padding-top:20px;border-top:1px solid var(--trait)}
 .avance{display:grid;gap:6px;max-width:760px}.avance .grand{font-size:var(--t-6);font-weight:650;font-stretch:112%;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}.avance progress{height:8px}
 .mesure li{display:grid;grid-template-columns:minmax(230px,280px) minmax(0,1fr);gap:12px var(--e-6);align-items:center;border-top:1px solid var(--trait);padding-block:14px}
 .mur{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:8px 0;max-width:calc(var(--c)*44px);forced-color-adjust:none}

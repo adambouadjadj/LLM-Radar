@@ -3,13 +3,13 @@ import { NOM_TYPE } from '@/base/types';
 import { adresse, lireEntier, lireFiltre, lireJours, lirePage } from '@/composants/adresse';
 import { Lien, Seg, Tete, Vide, Filtres } from '@/composants/base';
 import { Fiche, verdict } from '@/composants/fiche-reponse';
-import { jourCourt, NOMS_CAS, pluriel, rang, typo } from '@/composants/format';
+import { jourCourt, jourLong, NOMS_CAS, pluriel, rang, typo } from '@/composants/format';
 import { projetDe, type PropsPage } from '@/composants/projet';
 import { ChoixPrompt, Liste } from '@/composants/reponses';
 import { ERREUR, Picto } from '@/composants/signes';
 import { lireReponse } from '@/execution/lecture';
 import { chercher } from '@/kpi/chercher';
-import { vue } from '@/kpi/vue';
+import { vue, vueMesure } from '@/kpi/vue';
 import { CATALOGUE } from '@/moteurs/catalogue';
 
 export const metadata: Metadata = { title: 'Réponses' };
@@ -21,7 +21,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const projet = await projetDe(params);
   const sp = await searchParams;
   const f = lireFiltre(sp);
-  const v = vue(projet.id, lireJours(sp));
+  const v = f.lancement ? vueMesure(projet.id, f.lancement) : vue(projet.id, lireJours(sp));
   const chemin = `${projet.chemin}/reponses`;
   const trouvees = chercher(v, f);
   const choisie = trouvees.findIndex((x) => x.id === lireEntier(sp, 'r'));
@@ -31,7 +31,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
   const lue = montrees.find((x) => x.id === trouvees[choisie]?.id) ?? montrees[0];
   const detail = lue && lireReponse(projet.id, lue.id);
 
-  const etat = { jours: v.jours, ...f };
+  const etat = { jours: lireJours(sp), ...f };
   const textes = new Map(v.prompts.map((p) => [p.prompt.id, typo(p.prompt.texte)]));
   const autre = f.marque && f.marque !== v.cible.id ? v.marques.find((m) => m.id === f.marque)?.nom : undefined;
   // Filtres venus d'un chiffre cliqué ailleurs : dits en clair, retirables d'un clic.
@@ -39,7 +39,7 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
     f.etat === 'valide' && 'Hors appels en erreur',
     f.base === 'organique' && `Hors prompts qui nomment ${autre ?? 'votre marque'}`,
     f.etat === 'ensemble' ? `Vous et ${autre} nommés` : f.etat === 'devant-vous' ? `${autre} nommé avant vous` : autre && `Marque : ${autre}`, f.modele && `Modèle : ${court(f.modele)}`, f.type && `Type : ${NOM_TYPE[f.type].toLowerCase()}`, f.lancement && 'Une seule mesure', f.jour && `Le ${jourCourt(f.jour)}`,
-    f.etat === 'sans-vous' && 'Un concurrent nommé, pas vous', f.web && 'Avec recherche web',
+    f.lancement && jourLong(v.bornes.au), f.etat === 'sans-vous' && 'Un concurrent nommé, pas vous', f.web && 'Avec recherche web',
     f.site && `Source ${USAGE[f.usage ?? '']} : ${f.site}`, f.url && `Page ${USAGE[f.usage ?? '']} : ${court(f.url)}`, f.requete && `Recherche : ${court(f.requete)}`,
     f.cas && `Cas : ${NOMS_CAS[f.cas].toLowerCase()}`, f.rang && `Apparition : ${f.rang === 4 ? '4e ou après' : rang(f.rang)}`,
   ].filter(Boolean).join(', ');
@@ -50,10 +50,10 @@ export default async function Reponses({ params, searchParams }: PropsPage) {
       <Tete titre="Réponses" outils={<span className="pale clavier">Flèches haut et bas pour passer de l&apos;une à l&apos;autre</span>}>
         {pluriel(trouvees.length, 'réponse')}. Le texte est celui renvoyé par le moteur, enregistré avant toute analyse.
       </Tete>
-      <Filtres chemin={chemin} jours={v.jours} moteur={f.moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ ...f, moteur: undefined }}>
+      <Filtres chemin={chemin} jours={etat.jours} moteur={f.moteur} moteurs={v.moteurs.map((m) => m.moteur)} params={{ ...f, moteur: undefined }}>
         <Seg nom="Résultat" valeur={f.etat ?? ''} options={[['', 'Toutes'], ['citee', 'Citée'], ['absente', 'Absente'], ['erreur', 'Erreur']]} vers={(x) => adresse(chemin, { ...etat, etat: x })} />
         <ChoixPrompt prompts={v.prompts.map(({ prompt }) => ({ id: prompt.id, texte: prompt.texte }))} valeur={f.prompt} base={base} />
-        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: v.jours, moteur: f.moteur, etat: autre || !['citee', 'absente', 'erreur'].includes(f.etat ?? '') ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
+        {plus && <Lien className="btn nu" replace href={adresse(chemin, { jours: etat.jours, moteur: f.moteur, etat: autre || !['citee', 'absente', 'erreur'].includes(f.etat ?? '') ? undefined : f.etat, prompt: f.prompt })}>{plus}. Retirer</Lien>}
       </Filtres>
       {!detail || !lue ? (
         <Vide titre={v.vide ? "Aucune réponse pour l'instant" : 'Aucune réponse avec ces filtres'}>
